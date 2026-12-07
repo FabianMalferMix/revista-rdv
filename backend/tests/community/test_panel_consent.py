@@ -3,8 +3,8 @@
 El doble opt-in es la única prueba del consentimiento: el panel no deja marcar a nadie como
 confirmado a mano ni cambiar el correo de quien se suscribió, y un alta desde el panel manda el
 correo de confirmación. En los envíos, el
-panel no reescribe lo que mandó la autora, y resolver uno le pone la fecha de la que depende la
-purga.
+panel no reescribe lo que mandó la autora, resolver uno le pone la fecha de la que depende la
+purga, y mover los que ya estaban en un estado no se anuncia como un éxito.
 """
 
 import pytest
@@ -135,3 +135,17 @@ def test_moving_submissions_says_how_many_moved(panel):
     assert _messages(soup(panel, SUBMISSIONS)) == ["1 envío pasó a «Rechazado»."]
     panel.post(SUBMISSIONS, {"action": "move_to_rejected", "_selected_action": [two.pk, three.pk]})
     assert _messages(soup(panel, SUBMISSIONS)) == ["2 envíos pasaron a «Rechazado»."]
+
+
+def test_moving_submissions_that_were_already_there_says_none_changed(panel):
+    """Si los elegidos ya estaban en el estado de la acción, el aviso no es un éxito: dice que no
+    cambió ninguno, y el historial no suma nada."""
+    submission = _submission()
+    panel.post(SUBMISSIONS, {"action": "move_to_rejected", "_selected_action": [submission.pk]})
+    first = soup(panel, SUBMISSIONS).select("ul.messagelist li")
+    assert [item["class"] for item in first] == [["success"]]  # control: el primer cambio sí
+    panel.post(SUBMISSIONS, {"action": "move_to_rejected", "_selected_action": [submission.pk]})
+    again = soup(panel, SUBMISSIONS)
+    assert _messages(again) == ["Ningún envío cambió de estado: ya estaban en «Rechazado»."]
+    assert [item["class"] for item in again.select("ul.messagelist li")] == [["warning"]]
+    assert LogEntry.objects.filter(object_id=str(submission.pk)).count() == 1

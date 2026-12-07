@@ -48,11 +48,11 @@ class NewsletterSubscriberAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         if change:
             return super().save_model(request, obj, form, change)
+        # El formulario ya rechazó un correo que existe: el alta es nueva y lleva su confirmación.
         sub = services.subscribe(obj.email)
-        obj.pk = (sub or NewsletterSubscriber.objects.get(email=obj.email)).pk
-        if sub is not None:
-            send_confirmation_email.delay_on_commit(sub.pk)
-            self.message_user(request, f"Se envió la confirmación a {sub.email}.")
+        obj.pk = sub.pk
+        send_confirmation_email.delay_on_commit(sub.pk)
+        self.message_user(request, f"Se envió la confirmación a {sub.email}.")
 
     @admin.action(description="Reenviar la confirmación", permissions=["change"])
     def do_resend(self, request, queryset):

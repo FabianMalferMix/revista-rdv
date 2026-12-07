@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import admin as auth_admin
 from django.contrib.auth.models import Group, User
 
-from config.panel import PanelWordingMixin, account_name
+from config.panel import AccountColumnsMixin, PanelWordingMixin, account_name
 from config.publishing import FrozenSlugAdminMixin, ViewOnSiteIfVisibleMixin
 
 from .models import Contributor, SocialLink
@@ -30,9 +30,14 @@ class SocialLinkInline(admin.TabularInline):
 
 @admin.register(Contributor)
 class ContributorAdmin(
-    ViewOnSiteIfVisibleMixin, FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin
+    ViewOnSiteIfVisibleMixin,
+    FrozenSlugAdminMixin,
+    PanelWordingMixin,
+    AccountColumnsMixin,
+    admin.ModelAdmin,
 ):
     list_display = ["display_name", "is_member", "active", "role", "member_since", "user"]
+    account_columns = ["user"]
     list_filter = ["is_member", "active"]
     search_fields = ["display_name", "bio", "short_bio"]
     prepopulated_fields = {"slug": ("display_name",)}

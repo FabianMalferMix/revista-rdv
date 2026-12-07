@@ -1,4 +1,4 @@
-"""Lo que el panel de Django dice con sus propias palabras, dicho como el resto del panel.
+"""El panel de Django, como el resto del panel: lo que dice y lo que deja ver de las cuentas.
 
 Django arma algunos textos del panel con el nombre interno de un campo o con una mayúscula a
 media frase. `PanelWordingMixin`, en cada ModelAdmin con inlines o con selectores dobles, los
@@ -11,16 +11,87 @@ dice con los rótulos de cada modelo:
   «Control», que es de la lista de selección múltiple.
 
 `account_name` nombra una cuenta de solo lectura sin enlazarla, y `moved_message` dice cuántas
-piezas cambiaron de estado. tests/config/test_panel.py lo vigila.
+piezas cambiaron de estado.
+
+Las cuentas solo las ve quien las administra. Aun así, `PanelSite` deja que quien llena en una
+ficha el campo de una cuenta la busque por su nombre de usuario. `AccountColumnsMixin` le quita a
+quien solo lee un modelo las columnas de la lista que nombran una cuenta.
+
+tests/config/test_panel.py lo vigila.
 """
 
 import json
 
 from django.contrib import admin
 from django.contrib.admin import helpers
+from django.contrib.admin.exceptions import NotRegistered
+from django.contrib.admin.views.autocomplete import AutocompleteJsonView
 from django.contrib.admin.widgets import FilteredSelectMultiple
+from django.contrib.auth import get_user_model
 from django.utils.text import get_text_list
 from django.utils.translation import gettext
+
+
+class PanelAutocompleteView(AutocompleteJsonView):
+    """La búsqueda de los campos con autocompletado.
+
+    Django solo deja buscar a quien puede ver el modelo que se busca, y las cuentas solo las ve
+    quien las administra. Pero una ficha puede pedir una cuenta: el dueño de un texto o de un
+    poema, la cuenta de una persona del colectivo. Quien llena ese campo en la ficha busca la
+    cuenta por su nombre de usuario, y solo por él: ni por su nombre ni por su correo.
+    """
+
+    def has_perm(self, request, obj=None):
+        return super().has_perm(request, obj) or self.fills_an_account_field(request)
+
+    def fills_an_account_field(self, request):
+        """Si el campo es una cuenta con autocompletado y la ficha se lo deja llenar a quien
+        busca: la ficha que arma el panel para esa persona trae el campo."""
+        if self.source_field.remote_field.model is not get_user_model():
+            return False
+        try:
+            source_admin = self.admin_site.get_model_admin(self.source_field.model)
+        except NotRegistered:
+            return False
+        if not (
+            source_admin.has_add_permission(request) or source_admin.has_change_permission(request)
+        ):
+            return False
+        name = self.source_field.name
+        return (
+            name in source_admin.get_autocomplete_fields(request)
+            and name in source_admin.get_form(request).base_fields
+        )
+
+    def get_queryset(self):
+        if super().has_perm(self.request):
+            return super().get_queryset()
+        accounts = self.model_admin.get_queryset(self.request).complex_filter(
+            self.source_field.get_limit_choices_to()
+        )
+        username = get_user_model().USERNAME_FIELD
+        return accounts.filter(**{f"{username}__icontains": self.term.strip()})
+
+
+class PanelSite(admin.AdminSite):
+    """El sitio del panel: el de Django, con la búsqueda de `PanelAutocompleteView`."""
+
+    def autocomplete_view(self, request):
+        return PanelAutocompleteView.as_view(admin_site=self)(request)
+
+
+class AccountColumnsMixin:
+    """Las columnas de la lista que nombran una cuenta (`account_columns`), solo para quien
+    gestiona el modelo. A quien solo lo lee, la lista le enumeraría los nombres de usuario del
+    equipo."""
+
+    account_columns = ()
+
+    def get_list_display(self, request):
+        list_display = super().get_list_display(request)
+        if self.has_change_permission(request):
+            return list_display
+        return [column for column in list_display if column not in self.account_columns]
 
 
 class LabeledDuplicatesFormSetMixin:
