@@ -117,8 +117,11 @@ guiones ejecutándose de verdad. Comprueba que:
   escribir. No guarda nada.
 
 Cada comprobación falla también ante un error de página o de consola, ante un recurso propio que
-no carga y ante una petición a un tercero que nadie pidió. La corre el job `navegador` del CI, sobre
-el stack de desarrollo poblado con `datos_de_desarrollo cargar`, el mismo comando que en local.
+no carga y ante una petición a un tercero que nadie pidió. Hay una excepción: el aviso de Chrome
+cuando el guion de Django que cierra las ventanas emergentes del panel (`RelatedObjectLookups.js`)
+registra `unload`, que Chrome ya no deja registrar. Se tolera ese aviso exacto, y solo si sale de
+ese guion. La corre el job `navegador` del CI, sobre el stack de desarrollo poblado con
+`datos_de_desarrollo cargar`, el mismo comando que en local.
 
 Al panel entra con la cuenta que dicen `DJANGO_SUPERUSER_USERNAME` y `DJANGO_SUPERUSER_PASSWORD`,
 las variables con que `createsuperuser --noinput` crea una. El CI la crea así, con una clave

@@ -3,8 +3,9 @@
 // teléfono), con el editor de un texto en el panel, y lo que pide cada imagen y el aire antes de
 // los títulos de sección (en las fichas, el dossier y la agenda) a 951 y a 390 px, con los guiones
 // de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
-// cumple, y también ante un error de página o de consola, un recurso propio que no carga o una
-// petición a un tercero que nadie pidió. La corre el job `navegador` del CI.
+// cumple, y también ante un error de página o de consola (salvo el aviso de `unload` del panel de
+// Django, más abajo), un recurso propio que no carga o una petición a un tercero que nadie pidió.
+// La corre el job `navegador` del CI.
 //
 //   node tools/ux/browser-smoke.js [--base URL]
 //
@@ -45,6 +46,22 @@ const PANEL_ACCOUNT = ['DJANGO_SUPERUSER_USERNAME', 'DJANGO_SUPERUSER_PASSWORD']
 
 const routeOf = (url) => (url.startsWith(ORIGIN) ? url.slice(ORIGIN.length) : url);
 
+// Chrome no deja que una página registre `unload` y lo avisa como error de consola. El guion de
+// Django que cierra las ventanas emergentes del panel (RelatedObjectLookups.js, con su hash en
+// producción) lo registra en cada página del panel que lo carga, así que, en Chrome, esas ventanas
+// ya no se cierran solas al salir de la página que las abrió. Se tolera solo ese aviso, y solo si
+// sale de ese guion del sitio.
+const DJANGO_UNLOAD_NOTICE = 'Permissions policy violation: unload is not allowed in this document.';
+const DJANGO_POPUPS_SCRIPT = /\/admin\/js\/admin\/RelatedObjectLookups(\.[0-9a-f]{12})?\.js$/;
+const isDjangoUnloadNotice = (message) => {
+  const source = message.location().url;
+  return (
+    message.text() === DJANGO_UNLOAD_NOTICE &&
+    source.startsWith(ORIGIN + '/') &&
+    DJANGO_POPUPS_SCRIPT.test(new URL(source).pathname)
+  );
+};
+
 // Una pestaña nueva por comprobación, que anota todo lo que cuenta como fallo.
 async function openTab(browser, width) {
   const context = await browser.newContext(WINDOWS[width]);
@@ -58,7 +75,7 @@ async function openTab(browser, width) {
   const note = (text) => problems.push(`${routeOf(page.url())}: ${text}`);
   page.on('pageerror', (error) => note(`error de página: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') note(`consola: ${message.text()}`);
+    if (message.type() === 'error' && !isDjangoUnloadNotice(message)) note(`consola: ${message.text()}`);
   });
   page.on('requestfailed', (request) => {
     // Al navegar, el navegador corta lo que quedaba por cargar de la página anterior.
