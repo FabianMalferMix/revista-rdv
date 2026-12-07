@@ -151,15 +151,22 @@ node tools/ux/contraste.js --base http://127.0.0.1:8000
 
 ## ESLint de los guiones
 
-`eslint.config.mjs` fija el dialecto de `backend/static/js/` y de
-`backend/static/admin/richtext_init.js`: ES2020, en guiones clásicos sin módulos. Además de las
-reglas recomendadas, exige lo que ES2020 ya tiene: `let` y `const` (y `const` si no se reasigna),
-flechas en las llamadas de vuelta, plantillas en vez de concatenar, la forma corta de los objetos,
-`...` y `**`. Ningún guion deja nombres en el ámbito global, que comparten todos: lo común va en
-`window.common`, de `common.js`. Desde la raíz del repositorio:
+`eslint.config.mjs` fija dos dialectos, y el CI corre los dos.
+
+- El de `backend/static/js/` y `backend/static/admin/richtext_init.js`: ES2020, en guiones
+  clásicos sin módulos. Además de las reglas recomendadas, exige lo que ES2020 ya tiene: `let` y
+  `const` (y `const` si no se reasigna), flechas en las llamadas de vuelta, plantillas en vez de
+  concatenar, la forma corta de los objetos, `...` y `**`. Ningún guion deja nombres en el ámbito
+  global, que comparten todos: lo común va en `window.common`, de `common.js`.
+- El de las herramientas de esta carpeta, que corre Node: CommonJS, con las reglas recomendadas y
+  los globales de Node y del navegador (las funciones que pasan a `page.evaluate` corren en la
+  página). Lo que escriben en `out/` no se revisa.
+
+Desde la raíz del repositorio, que es desde donde se leen las rutas de la configuración:
 
 ```bash
 tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin/richtext_init.js
+tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs tools/ux
 ```
 
 ## Lo demás que hay en esta carpeta

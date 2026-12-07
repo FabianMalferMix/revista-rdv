@@ -64,7 +64,9 @@ def main():
         if html and salto < SALTOS:
             cola.extend((u, salto + 1) for u in enlaces(html, url) if u not in vistos)
     redirigen = sum(1 for e in vistos.values() if e in (301, 302))
-    print(f"{len(vistos)} rutas: {len(vistos) - len(fallos) - redirigen} con 200, {redirigen} redirigen, {len(fallos)} fallan")
+    print(
+        f"{len(vistos)} rutas: {len(vistos) - len(fallos) - redirigen} con 200, {redirigen} redirigen, {len(fallos)} fallan"
+    )
     for url, estado in fallos:
         print(f"  FALLA {estado}  {url}")
     sys.exit(1 if fallos else 0)

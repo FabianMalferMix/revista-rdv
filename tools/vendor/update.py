@@ -31,7 +31,7 @@ REGISTRY = "https://registry.npmjs.org"
 
 def _fetch(url):
     # Solo abre el registro de npm: la dirección de REGISTRY y los tarballs que ella nombra.
-    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310
+    with urllib.request.urlopen(url, timeout=60) as response:
         return response.read()
 
 

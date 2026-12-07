@@ -27,7 +27,20 @@ import json
 import sys
 from pathlib import Path
 
-COLUMNAS = ["razon", "h1", "cuerpo", "cpl", "img1", "desv", "mono%", "MAY", "<12", "<24", "desb", "alto"]
+COLUMNAS = [
+    "razon",
+    "h1",
+    "cuerpo",
+    "cpl",
+    "img1",
+    "desv",
+    "mono%",
+    "MAY",
+    "<12",
+    "<24",
+    "desb",
+    "alto",
+]
 # Los campos de `provenance` que se muestran, con su nombre en la cabecera.
 PROVENANCE = (("commit", "commit"), ("browser", "navegador"), ("devDataSha256", "datos"))
 
