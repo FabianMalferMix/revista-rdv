@@ -1,5 +1,5 @@
 {
- "exported_at": "2026-11-05T14:21:08Z",
+ "exported_at": "2026-12-07T20:11:31Z",
  "objects": [
   {
    "model": "people.contributor",
@@ -1598,6 +1598,30 @@
      1,
      15
     ]
+   }
+  },
+  {
+   "model": "media.recording",
+   "pk": 12,
+   "fields": {
+    "created_at": "2026-12-07T20:11:23.911Z",
+    "updated_at": "2026-12-07T20:11:23.911Z",
+    "slug": "zz-largo-maraton-de-poesia-joven",
+    "title": "Maratón de poesía joven en la Sala del Ancla: veinte autoras y autores de cinco regiones leen su obra inédita durante una tarde entera de recital abierto, con música en vivo entre lecturas y una conversación final con el público",
+    "kind": "video",
+    "file": "",
+    "embed_url": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "poster": null,
+    "description": "",
+    "transcript": "",
+    "recorded_on": "2026-03-14",
+    "duration_minutes": 240,
+    "event": null,
+    "featured": false,
+    "published": true,
+    "published_at": "2026-12-07T20:11:23.911Z",
+    "position": 99,
+    "participants": []
    }
   },
   {
