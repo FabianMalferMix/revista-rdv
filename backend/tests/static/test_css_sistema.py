@@ -73,16 +73,22 @@ def test_toda_imagen_con_proporcion_forzada_deja_el_alto_en_auto():
 # El glifo ▾ del desplegable del menú: es un adorno, no texto que haya que leer.
 EXENTOS_DEL_MINIMO = {".nav-disclosure summary::after"}
 
+# Un texto que hereda su paso de la escala (`1em`) y solo lo baja si no le cabe un renglón en su
+# caja: al alto del contenedor (`cqh`) entre su interlineado.
+HASTA_QUE_CABE = r"min\(1em, \d+cqh / var\(--[\w-]+\)\)"
+
 
 def test_ningun_texto_baja_de_12px():
     """Ningún texto baja de 12 px, el mínimo legible del sistema (el glifo del desplegable es
-    un adorno). Los tamaños son tokens: se resuelven antes de comparar."""
+    un adorno). Los tamaños son tokens: se resuelven antes de comparar. Lo que baja hasta que
+    cabe depende de su caja, así que no se lee aquí: lo mide la prueba de humo
+    (tools/ux/browser-smoke.js), en la placa más baja."""
     tamanos = [
         (r.selector, tam)
         for r in css.rules()
         if r.selector not in EXENTOS_DEL_MINIMO and r.selector != "html"
         for tam in r.values("font-size")
-        if not tam.endswith("pt")
+        if not tam.endswith("pt") and not re.fullmatch(HASTA_QUE_CABE, tam)
     ]
     assert tamanos, "la prueba dejó de encontrar los tamaños de letra de la hoja"
     pequenos = [(sel, tam) for sel, tam in tamanos if css.px_range(tam)[0] < 12]
@@ -93,13 +99,18 @@ def test_la_escala_es_la_unica_fuente_de_tamanos():
     """Cada `font-size` es un paso de la escala: con tamaños escritos a mano, 17, 18, 19 y
     20 px convivirían sin que ninguno significara nada. Quedan fuera el cuerpo base de
     `html`, que crece con el monitor y del que cuelgan los `rem`, y la hoja de impresión, que
-    mide en puntos. Son diez pasos, de menor a mayor."""
+    mide en puntos. Son diez pasos, de menor a mayor.
+
+    Un texto puede bajar de su paso solo si no le cabe un renglón en su caja
+    (`HASTA_QUE_CABE`). Es lo que hace el título de la carátula en la placa más baja."""
     sueltos = [
         (r.selector, tam)
         for r in css.rules()
         if r.selector != "html"
         for tam in r.values("font-size")
-        if not re.fullmatch(r"var\(--t-?\d\)", tam) and not tam.endswith("pt")
+        if not re.fullmatch(r"var\(--t-?\d\)", tam)
+        and not tam.endswith("pt")
+        and not re.fullmatch(HASTA_QUE_CABE, tam)
     ]
     assert not sueltos, f"tamaños fuera de la escala: {sueltos}"
     escala = {nombre for nombre in css.tokens() if re.fullmatch(r"--t-?\d", nombre)}
@@ -963,7 +974,10 @@ def test_el_mando_de_la_placa_es_un_panel_solido_con_la_marca_del_indice():
     """El aviso tiene que leerse sobre cualquier póster: va en un panel del azul de la
     placa. El botón es la marca de reproducción del índice, cuadrada (sin círculos)."""
     mando = css.rule((), ".player-mando")
-    assert mando["position"] == "absolute" and mando["bottom"] == "0"
+    # El póster va en posición absoluta, a sangre: el mando necesita posición y z-index o queda
+    # debajo. Dónde queda, abajo a la izquierda y bajo el título, lo mide la prueba de humo.
+    assert mando.get("position", "static") != "static", "el póster taparía el mando"
+    assert css.resolve(mando["z-index"]) == "1", "el póster taparía el mando"
     aviso = css.rule((), ".embed-note")
     assert aviso["background"] == "var(--caratula)" and aviso["color"] == "#fff"
     boton = css.rule((), ".embed-play")

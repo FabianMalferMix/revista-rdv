@@ -533,13 +533,16 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    colectivo. Nunca vacía (ver «La placa azul del reproductor, nunca vacía» en
    docs/deferidos-y-decisiones.md): lleva el póster del registro, impreso a una tinta
    como las fotos de los listados, o la carátula tipográfica con su título. */
-.player-consent{background:var(--caratula)}
+/* La placa es una rejilla de dos filas: arriba la carátula y abajo el mando, que conserva su
+   alto, el que le dé el aviso con los guiones o sin ellos. Así el mando nunca tapa el título.
+   El póster va debajo de las dos filas, a sangre. */
+.player-consent{display:grid; grid-template:minmax(0, 1fr) auto / minmax(0, 1fr); background:var(--caratula)}
 .player-consent > .riso-duo{position:absolute; inset:0}
 .player-consent > .riso-duo img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
 /* El mando: un panel sólido abajo a la izquierda, con la misma marca que la miniatura
-   del índice. Sólido para que el aviso se lea sobre cualquier póster. */
-.player-mando{position:absolute; z-index:var(--z-encima); left:0; bottom:0; display:flex; align-items:stretch;
-  max-width:100%}
+   del índice. Sólido para que el aviso se lea sobre cualquier póster, y por encima de él. */
+.player-mando{position:relative; z-index:var(--z-encima); grid-area:2 / 1; justify-self:start;
+  display:flex; align-items:stretch; max-width:100%}
 /* El botón es la marca de reproducción: un cuadrado blanco de 64 px con su triángulo, que
    pasa a magenta al señalarlo. Blanco porque sobre el azul el blanco no se lee como otro
    color sino como ausencia de color, y se apoya sin competir. Cuadrado: la hoja no
@@ -566,8 +569,9 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .embed-note{display:flex; flex-direction:column; justify-content:center; gap:2px; margin:0;
   padding:var(--s1) var(--s2); max-width:44ch; background:var(--caratula); color:#fff;
   font-family:var(--serif); font-size:var(--t-1); line-height:var(--lh-ui); letter-spacing:0}
-/* La carátula del registro en la placa: más grande que en la miniatura del índice. */
-.player-consent .rec-caratula{padding:var(--s3) var(--s3) calc(64px + var(--s3))}
+/* La carátula del registro en la placa: la primera fila, sobre el mando, y más grande que en
+   la miniatura del índice. */
+.player-consent > .rec-caratula{grid-area:1 / 1; min-height:0; padding:var(--margen-caratula) var(--margen-caratula) var(--s1)}
 .player-consent .rec-caratula-titulo{font-size:var(--t5)}
 /* El título crece con la placa, no con la ventana. */
 @container placa (min-width:600px){
@@ -590,20 +594,45 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .recording-card h2{margin:14px 0 4px; font-size:var(--t3)}
 .recording-card h2 a{text-decoration:none; color:var(--ink)}
 .recording-card .meta{margin:0}
-.rec-miniatura{position:relative; aspect-ratio:16/9; overflow:hidden; background:var(--caratula)}
+/* `--lado-marca` es el lado de la marca de reproducción de la esquina: lo dibuja `::before`, y la
+   carátula lo deja libre debajo del título. */
+.rec-miniatura{--lado-marca:52px; position:relative; aspect-ratio:16/9; overflow:hidden; background:var(--caratula);
+  container:miniatura / inline-size}
 .rec-miniatura > .riso-duo{position:absolute; inset:0}
 .rec-miniatura img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
 /* Sin cartel, la placa lleva qué es y su título: nunca un rectángulo azul vacío. La
-   comparten la miniatura y la placa del reproductor (media/partials/_caratula.html). */
-.rec-caratula{position:absolute; inset:0; display:flex; flex-direction:column; gap:var(--s1);
-  padding:var(--s3) var(--s3) 72px; color:#fff}
+   comparten la miniatura y la placa del reproductor (media/partials/_caratula.html). En la
+   miniatura cubre la placa y deja abajo el alto de la marca, que va encima. */
+.rec-caratula{--margen-caratula:var(--s3); display:flex; flex-direction:column; gap:var(--s1); color:#fff}
+.rec-miniatura > .rec-caratula{position:absolute; inset:0; padding:var(--margen-caratula) var(--margen-caratula) calc(var(--lado-marca) + var(--s1))}
+/* En una placa angosta, la del teléfono, menos margen: cabe un renglón más del título. */
+@container (max-width:419px){
+  .rec-caratula{--margen-caratula:var(--s2)}
+}
 .rec-caratula .rotulo{color:#fff}
-.rec-caratula-titulo{font-weight:700; font-size:var(--t4); line-height:1.1}
+/* El título ocupa lo que queda de la carátula y se corta en el último renglón entero que cabe,
+   con puntos suspensivos: su caja es un contenedor que mide su alto en renglones (`lh`) y le
+   dice al texto de dentro cuántos enseñar. Si no cabe ni uno, la letra baja hasta que cabe.
+   Interlineado de 1,2: con menos, los acentos de las mayúsculas (Á, Ó, Ñ) se salen del renglón,
+   y bajo el corte asoma el del primer renglón escondido. */
+.rec-caratula-titulo{--interlineado:1.2; flex:1 1 0; min-height:0; overflow:hidden; container:titulo / size;
+  font-weight:700; font-size:var(--t4); line-height:var(--interlineado)}
+.rec-caratula-titulo > span{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden;
+  font-size:min(1em, 100cqh / var(--interlineado))}
+@container titulo (min-height:2lh){ .rec-caratula-titulo > span{-webkit-line-clamp:2} }
+@container titulo (min-height:3lh){ .rec-caratula-titulo > span{-webkit-line-clamp:3} }
+@container titulo (min-height:4lh){ .rec-caratula-titulo > span{-webkit-line-clamp:4} }
+@container titulo (min-height:5lh){ .rec-caratula-titulo > span{-webkit-line-clamp:5} }
+@container titulo (min-height:6lh){ .rec-caratula-titulo > span{-webkit-line-clamp:6} }
+@container titulo (min-height:7lh){ .rec-caratula-titulo > span{-webkit-line-clamp:7} }
+@container titulo (min-height:8lh){ .rec-caratula-titulo > span{-webkit-line-clamp:8} }
+@container titulo (min-height:9lh){ .rec-caratula-titulo > span{-webkit-line-clamp:9} }
+@container titulo (min-height:10lh){ .rec-caratula-titulo > span{-webkit-line-clamp:10} }
 /* La marca de reproducción es un dibujo, no un botón: aquí no se reproduce nada, se va
    a la ficha. Un bloque blanco en la esquina con su triángulo, que pasa a magenta al
    señalar la tarjeta. Va por encima de la capa del enlace total y deja pasar el pulsado:
    pulsar la marca lleva al registro. */
-.rec-miniatura::before{content:""; position:absolute; z-index:var(--z-encima); left:0; bottom:0; width:52px; height:52px;
+.rec-miniatura::before{content:""; position:absolute; z-index:var(--z-encima); left:0; bottom:0; width:var(--lado-marca); height:var(--lado-marca);
   pointer-events:none; background-color:#fff; transition:background-color var(--dur-base) var(--ease)}
 .rec-miniatura::after{content:""; position:absolute; z-index:var(--z-encima); left:20px; bottom:17px; width:14px; height:18px;
   pointer-events:none; background-color:var(--caratula-rotulo); clip-path:polygon(0 0, 100% 50%, 0 100%);

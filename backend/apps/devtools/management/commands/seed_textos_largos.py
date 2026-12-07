@@ -1,6 +1,7 @@
-"""Textos y poemas largos, cercanos a los reales, para probar las vistas de lectura.
+"""Textos, poemas y un registro largos, cercanos a los reales, para probar las vistas de lectura
+y la carátula de los registros.
 
-Seis textos y cinco poemas, con libros y autores inventados:
+Seis textos, cinco poemas y un registro, con libros, autores y sala inventados:
 
 - una reseña larga, con subtítulos, citas de poemas y una nota al pie;
 - un ensayo muy largo a dos firmas, con subtítulos de dos niveles, listas, una partitura
@@ -14,11 +15,15 @@ Seis textos y cinco poemas, con libros y autores inventados:
 - una reseña breve de dos libros, con títulos y editoriales largos;
 - una letanía de más de cien líneas con epígrafe, un poema en prosa a cuatro manos, una oda de
   versos que no caben en una línea, un poema escalonado con sangrías y uno breve de título
-  larguísimo.
+  larguísimo;
+- un registro de video sin póster y con un título de más de doscientas letras: su placa lleva
+  la carátula con el título, en la ficha y en la miniatura del índice, y el título no cabe
+  entero. No es destacado, así que no sale en la tirada de la portada, y su posición lo deja al
+  final del índice de registros.
 
 Todo lo que crea lleva el prefijo `zz-largo-` en el slug, para encontrarlo y borrarlo:
 
-    python manage.py seed_textos_largos            # siembra (o pone al día) los once
+    python manage.py seed_textos_largos            # siembra (o pone al día) los doce
     python manage.py seed_textos_largos --borrar   # los borra, con lo que creó para ellos
 
 Las firmas son integrantes del colectivo si existen (por su slug); si no, firmas invitadas que
@@ -29,7 +34,7 @@ como todo comando de desarrollo, solo corre con DEBUG y fuera de producción
 """
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 from django.db import transaction
@@ -48,6 +53,7 @@ from apps.content.models import (
     Tag,
 )
 from apps.devtools.management.base import DevelopmentCommand
+from apps.media.models import Recording
 from apps.people.models import Contributor
 from apps.reviews.models import BookAuthor, Publisher, Work
 from config.text import strip_accents
@@ -227,6 +233,19 @@ POEMAS = (
     },
 )
 
+REGISTRO = {
+    "slug": "maraton-de-poesia-joven",
+    "titulo": "Maratón de poesía joven en la Sala del Ancla: veinte autoras y autores de cinco "
+    "regiones leen su obra inédita durante una tarde entera de recital abierto, con música en "
+    "vivo entre lecturas y una conversación final con el público",
+    # El mismo video que los registros de la demostración.
+    "enlace": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "grabado": date(2026, 3, 14),
+    "minutos": 240,
+    # El índice se ordena por posición: los de la demostración van del 0 al 4.
+    "posicion": 99,
+}
+
 
 def _slug(texto):
     """«Ediciones Pájaro de Cemento» → «zz-largo-ediciones-pajaro-de-cemento»."""
@@ -337,6 +356,24 @@ class Command(DevelopmentCommand):
                     poem=poema, contributor=self._firma(slug, nombre), position=posicion
                 )
             self.stdout.write(f"poema: {poema.get_absolute_url()}")
+        self._sembrar_registro()
+
+    def _sembrar_registro(self):
+        registro, _ = Recording.objects.update_or_create(
+            slug=PREFIJO + REGISTRO["slug"],
+            defaults={
+                "title": REGISTRO["titulo"],
+                "kind": Recording.Kind.VIDEO,
+                "embed_url": REGISTRO["enlace"],
+                "poster": None,
+                "recorded_on": REGISTRO["grabado"],
+                "duration_minutes": REGISTRO["minutos"],
+                "featured": False,
+                "position": REGISTRO["posicion"],
+                "published": True,
+            },
+        )
+        self.stdout.write(f"registro: {registro.get_absolute_url()}")
 
     # ── Borrar ───────────────────────────────────────────────────────────
 
@@ -352,6 +389,7 @@ class Command(DevelopmentCommand):
         borrados = {
             "textos": borrar(Article),
             "poemas": borrar(Poem),
+            "registros": borrar(Recording),
             "obras": borrar(Work),
             "editoriales": borrar(Publisher),
             "autores": borrar(BookAuthor),

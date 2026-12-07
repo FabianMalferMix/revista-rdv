@@ -4,12 +4,13 @@
    azul vacía no dice qué registro es. Es un adorno: el título ya se lee en la página,
    así que no se anuncia dos veces. El año sale de la grabación o, si no la
    tiene, de su evento; en un argumento de filtro, un evento que falta rompería la
-   plantilla.
+   plantilla. El título va en dos cajas: la de fuera mide lo que queda de la placa, y la de
+   dentro se corta en el último renglón que cabe (static/css/componentes.css).
 
    Parámetros (se incluye con `only`):
      r    el registro (obligatorio)
 {% endcomment %}
 <span class="rec-caratula" aria-hidden="true">
   <span class="rotulo">{% joined %}{{ r.get_kind_display }}{% part %}{% if r.public_event %}{{ r.public_event.get_type_display }}{% endif %}{% part %}{% if r.recorded_on %}{{ r.recorded_on|date:"Y" }}{% elif r.public_event %}{{ r.public_event.starts_at|date:"Y" }}{% endif %}{% endjoined %}</span>
-  <span class="rec-caratula-titulo">{{ r.title }}</span>
+  <span class="rec-caratula-titulo"><span>{{ r.title }}</span></span>
 </span>

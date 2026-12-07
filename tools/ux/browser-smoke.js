@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Prueba de humo en navegador: el sitio en Chrome a 951 px (la ventana del dueño) y a 375 px (un
-// teléfono), con el editor de un texto en el panel, y lo que pide cada imagen y el aire antes de
-// los títulos de sección (en las fichas, el dossier y la agenda) a 951 y a 390 px, con los guiones
-// de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
+// teléfono), con el editor de un texto en el panel; lo que pide cada imagen y el aire antes de
+// los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px, y la carátula
+// de los registros, a 951, a 390 y a 320 px (el teléfono más angosto). Con los guiones de
+// backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
 // cumple, y también ante un error de página o de consola (salvo el aviso de `unload` del panel de
 // Django, más abajo), un recurso propio que no carga o una petición a un tercero que nadie pidió.
 // La corre el job `navegador` del CI.
@@ -28,6 +29,7 @@ const WINDOWS = {
   951: { viewport: { width: 951, height: 900 } },
   390: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   375: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  320: { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 };
 // Lo que pide una imagen (`sizes`) vale si cae entre lo que mide su caja y lo que mide dibujada
 // (con object-fit puede desbordarla), con un 5 % y 2 px de margen. El navegador elige la copia más
@@ -302,6 +304,49 @@ function measureCorners([kinds, onlyActive]) {
     });
   }
   return found;
+}
+
+// En la página: el título de la carátula que señala `selector`, en su placa; con `short`, antes se
+// cambia por ese. Cada renglón mide su interlineado (las letras de la de titulares lo desbordan un
+// poco, y eso no es un corte), y se ve el que empieza antes de lo que lo recorta: el título o un
+// antepasado con overflow. Lo que no debe taparlo es el mando, en la placa de la ficha, o la marca
+// que la miniatura del índice dibuja en `::before`, en la esquina de abajo a la izquierda; `drawn`
+// es el alto con que se dibuja: sin alto, no tapa nada y no hay nada que medir.
+function measureTitle([selector, short]) {
+  const title = document.querySelector(selector);
+  if (!title) return null;
+  const text = title.firstElementChild;
+  if (short) text.textContent = short;
+  const plate = title.closest('.player-consent, .rec-miniatura');
+  const frame = plate.getBoundingClientRect();
+  const mando = plate.querySelector('.player-mando')?.getBoundingClientRect();
+  const mark = getComputedStyle(plate, '::before');
+  const obstacle = mando ? mando.top : frame.top + parseFloat(mark.top);
+  let clip = Infinity;
+  for (let node = text; node; node = node.parentElement) {
+    if (getComputedStyle(node).overflowY !== 'visible') clip = Math.min(clip, node.getBoundingClientRect().bottom);
+  }
+  const style = getComputedStyle(text);
+  const lineHeight = parseFloat(style.lineHeight);
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const tops = [...range.getClientRects()].filter((r) => r.width >= 1).map((r) => r.top).sort((a, b) => a - b);
+  const lines = tops.filter((top, i) => i === 0 || top - tops[i - 1] > lineHeight / 2).length;
+  const first = text.getBoundingClientRect().top + parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+  let shown = 0;
+  while (shown < lines && first + shown * lineHeight < clip - 0.5) shown += 1;
+  const bottom = first + shown * lineHeight;
+  return {
+    obstacle: mando ? 'el mando' : 'la marca',
+    drawn: mando ? mando.height : parseFloat(mark.height),
+    fontSize: parseFloat(style.fontSize),
+    lines,
+    shown,
+    partial: bottom > clip + 0.5 ? Math.round(bottom - clip) : 0,
+    covered: Math.round((Math.min(bottom, clip) - obstacle) * 10) / 10,
+    clamp: style.webkitLineClamp,
+    corner: mando ? [mando.left - frame.left, frame.bottom - mando.bottom] : null,
+  };
 }
 
 const CHECKS = [
@@ -1146,6 +1191,65 @@ const CHECKS = [
       } finally {
         await noScripts.close();
       }
+    },
+  },
+  {
+    name: 'El título de la carátula se ve entero o cortado al final de un renglón, por encima del mando y de la marca, con los guiones y sin ellos',
+    widths: [951, 390, 320],
+    async run({ context, page }, width) {
+      // Los registros sin póster: su miniatura del índice y su placa llevan la carátula.
+      await visit(page, '/registros/');
+      const routes = await page
+        .locator('.recording-card:has(.rec-caratula) .enlace-total')
+        .evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+      expect(routes.length, '/registros/: no hay un registro sin póster con el que medir la carátula');
+      // Cada carátula, con su título y con uno corto, el control: se ve al menos un renglón, y el
+      // último, entero; nada lo tapa; la letra no baja de 12 px y, si el título se corta, los
+      // puntos suspensivos (`-webkit-line-clamp`) van en el último renglón que se ve. El corto
+      // se ve entero.
+      let cuts = 0;
+      const measure = async (tab, route, selector, label) => {
+        await visit(tab, route);
+        await tab.evaluate(() => document.fonts.ready.then(() => true));
+        for (const short of [null, 'Recital de invierno']) {
+          const seen = await tab.evaluate(measureTitle, [selector, short]);
+          const name = `${label}, ${short ? 'con un título corto' : 'con su título'}`;
+          expect(seen, `${name}: no hay carátula`);
+          expect(seen.drawn > 0, `${name}: ${seen.obstacle} no se dibuja`);
+          expect(seen.shown >= 1, `${name}: no se ve ni un renglón del título`);
+          expect(seen.covered <= 0.5, `${name}: ${seen.obstacle} tapa ${seen.covered} px del título`);
+          expect(!seen.partial, `${name}: el último renglón que se ve queda cortado ${seen.partial} px`);
+          expect(seen.fontSize >= 12, `${name}: la letra del título baja a ${seen.fontSize} px`);
+          if (seen.shown < seen.lines) {
+            expect(
+              seen.clamp === String(seen.shown),
+              `${name}: se ven ${seen.shown} de ${seen.lines} renglones, y los puntos suspensivos van en el ${seen.clamp}`
+            );
+            expect(!short, `${name}: se ven ${seen.shown} de ${seen.lines} renglones`);
+            cuts += 1;
+          }
+          if (seen.corner) {
+            expect(
+              seen.corner.every((gap) => Math.abs(gap) <= 0.5),
+              `${name}: el mando no va en la esquina de abajo a la izquierda de la placa`
+            );
+          }
+        }
+      };
+      const noScripts = await context.browser().newContext({ ...WINDOWS[width], javaScriptEnabled: false });
+      try {
+        const bare = await noScripts.newPage();
+        for (const [tab, label] of [[page, 'con los guiones'], [bare, 'sin los guiones']]) {
+          for (const route of routes) {
+            const card = `.recording-card:has(.enlace-total[href="${route}"]) .rec-caratula-titulo`;
+            await measure(tab, '/registros/', card, `${label}, en /registros/`);
+            await measure(tab, route, '.player-consent .rec-caratula-titulo', `${label}, en ${route}`);
+          }
+        }
+      } finally {
+        await noScripts.close();
+      }
+      expect(cuts, 'ningún título de carátula se corta: falta uno largo con el que probar el corte');
     },
   },
   {
