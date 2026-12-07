@@ -35,7 +35,7 @@ from apps.devtools.placeholders import PLACEHOLDER_CREDIT, is_placeholder
 from apps.media.models import MediaAsset, Recording
 from apps.people.models import Contributor
 from apps.reviews.models import Work
-from apps.showcase.models import Partner, PressMention, Publication, SiteProfile
+from apps.showcase.models import Partner, Publication, SiteProfile
 
 PAPEL = (217, 232, 247)
 TINTA = (18, 24, 35)
@@ -421,7 +421,7 @@ class Command(DevelopmentCommand):
                 partial(_caratula_registro, r, r.slug),
             )
 
-        # Aliados y medios: logo.
+        # Aliados: logo.
         for a in Partner.objects.all():
             self._colocar(
                 a,
@@ -430,15 +430,6 @@ class Command(DevelopmentCommand):
                 f"logo-aliado-{a.pk}",
                 partial(_logo, a.name, f"aliado:{a.pk}"),
             )
-        for pm in PressMention.objects.all():
-            self._colocar(
-                pm,
-                "logo",
-                f"Logo provisional · {pm.outlet}",
-                f"logo-medio-{pm.pk}",
-                partial(_logo, pm.outlet, f"medio:{pm.pk}"),
-            )
-
         # Textos y obras reseñadas.
         for art in Article.objects.all():
             self._colocar(

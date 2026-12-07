@@ -1,9 +1,10 @@
-"""El panel solo ofrece los destacados que cambian algo en el sitio.
+"""El panel solo ofrece los destacados, y los demás campos, que cambian algo en el sitio.
 
 Los registros y las publicaciones tienen su casilla, porque la tirada y el estante de la
 portada la leen. Los textos, los poemas, las actividades y las menciones de prensa no la
-tienen, y el panel tampoco ofrece la obra principal de una reseña ni el idioma de una obra:
-nada los leería.
+tienen, y el panel tampoco ofrece la obra principal de una reseña, el idioma de una obra ni el
+logo de una mención de prensa: nada los leería. El logo de un aliado sí, porque `/aliados/` y el
+dossier lo pintan.
 """
 
 import pytest
@@ -33,6 +34,7 @@ def _campos(panel, vista):
         ("admin:content_poem_add", "featured"),
         ("admin:agenda_event_add", "featured"),
         ("admin:showcase_pressmention_add", "featured"),
+        ("admin:showcase_pressmention_add", "logo"),
         ("admin:reviews_work_add", "language"),
     ],
 )
@@ -51,3 +53,7 @@ def test_review_form_does_not_mark_a_primary_work(panel):
 @pytest.mark.parametrize("vista", ["admin:media_recording_add", "admin:showcase_publication_add"])
 def test_panel_keeps_the_featured_boxes_the_home_page_reads(panel, vista):
     assert "featured" in _campos(panel, vista)
+
+
+def test_panel_keeps_the_partner_logo_the_partners_page_paints(panel):
+    assert "logo" in _campos(panel, "admin:showcase_partner_add")

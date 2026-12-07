@@ -380,14 +380,6 @@ class PressMention(TimestampedModel):
         verbose_name="cita",
         help_text="Cita destacada para la página de prensa y el dossier.",
     )
-    logo = models.ForeignKey(
-        "media.MediaAsset",
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="+",
-        verbose_name="logo",
-    )
     published = models.BooleanField(default=True, verbose_name="publicada")
     position = models.PositiveSmallIntegerField(default=0, verbose_name="posición")
 

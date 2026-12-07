@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from apps.people.models import Contributor
 from apps.showcase.models import PressMention, WhereToBuy
-from tests.factories import make_image, make_publication  # noqa: E402
+from tests.factories import make_publication  # noqa: E402
 
 pytestmark = pytest.mark.django_db
 
@@ -44,14 +44,12 @@ def test_press_index_lists_published_mentions(client):
 
 
 def test_the_press_page_asks_the_same_with_one_mention_as_with_four(client):
-    """Cada mención sale de la consulta de su lista, también las que tienen logo: con cuatro, la
-    página de prensa hace las mismas consultas que con una."""
+    """Cada mención sale de la consulta de su lista: con cuatro, la página de prensa hace las
+    mismas consultas que con una."""
     url = reverse("showcase:press_index")
 
     def mention(n):
-        PressMention.objects.create(
-            title=f"Nota {n}", outlet=f"Medio {n}", quote="Cita.", logo=make_image(f"logo{n}")
-        )
+        PressMention.objects.create(title=f"Nota {n}", outlet=f"Medio {n}", quote="Cita.")
 
     mention(0)
     client.get(url)  # en caliente: el perfil ya existe
