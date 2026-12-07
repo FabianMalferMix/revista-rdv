@@ -452,9 +452,10 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .timeline-year{margin:var(--s4) 0 0}
 .year-mark{margin:0 0 var(--s2); font-size:var(--t5); font-weight:700; line-height:1;
   letter-spacing:-.02em; font-variant-numeric:tabular-nums}
-/* Desde 1040 px: por debajo, la columna de filas mediría menos de 700 y cada fila se
-   apilaría como en un teléfono teniendo sitio de sobra; ahí el año va encima. */
-@media (min-width:1040px){
+/* Desde 1041 px, el primer ancho en que la columna de filas (tres cuartos del carril, tras
+   el hueco) llega a los 700 px de `@container filas`: por debajo, cada fila se apilaría como
+   en un teléfono teniendo sitio de sobra, y ahí el año va encima. */
+@media (min-width:1041px){
   .timeline-year{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr);
     column-gap:var(--s3); align-items:start; margin-top:var(--s5)}
   /* El número acompaña mientras se recorren sus filas. */

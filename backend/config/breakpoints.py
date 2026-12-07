@@ -14,6 +14,9 @@ hoja corta en cada corte y que sus carriles miden lo mismo que los de aquí.
 PHONE = 720
 # Desde aquí, la ficha de un texto o de un poema va a dos columnas: el ancla al lado del texto.
 LECTURA_SALA = 840
+# Desde aquí, la obra de la portada pone sus dos listas lado a lado, y un catálogo corto (cuatro
+# títulos o menos) llena su fila con columnas más anchas.
+OBRA_WIDE = 900
 # Desde aquí, la tirada de la portada pone su hoja de contactos al lado de los pliegos.
 TIRADA_WIDE = 1100
 # Desde aquí, el estante de la portada pone sus libros más grandes.
@@ -21,12 +24,17 @@ ESTANTE_WIDE = 1400
 # Desde aquí, el carril ancho pasa de WIDE a WIDE_FROM_CARRIL.
 CARRIL_WIDE = 1600
 
-CUTS = (PHONE, LECTURA_SALA, TIRADA_WIDE, ESTANTE_WIDE, CARRIL_WIDE)
+CUTS = (PHONE, LECTURA_SALA, OBRA_WIDE, TIRADA_WIDE, ESTANTE_WIDE, CARRIL_WIDE)
+
+# Un ancho de contenedor, no de ventana: desde aquí, una lista de filas (`@container filas`) pone
+# cada fila en columnas y su miniatura más grande.
+FILAS_WIDE = 700
 
 # El carril ancho: `--wide` y `--gutter` en tokens.css.
 WIDE = 1320
 WIDE_FROM_CARRIL = 1440
-GUTTER = "clamp(20px, 4vw, 64px)"
+GUTTER_MIN, GUTTER_VW, GUTTER_MAX = 20, 4, 64
+GUTTER = f"clamp({GUTTER_MIN}px, {GUTTER_VW}vw, {GUTTER_MAX}px)"
 # El carril de lectura: `--measure`.
 MEASURE = 780
 
@@ -46,3 +54,9 @@ def lane(wide=WIDE):
     dos medianiles cuando no cabe. El ancho es `lane()` y, desde CARRIL_WIDE,
     `lane(WIDE_FROM_CARRIL)`; el de lectura, `lane(MEASURE)`."""
     return f"min({wide}px, 100vw - 2 * {GUTTER})"
+
+
+def lane_px(viewport, wide=WIDE):
+    """Lo que mide `lane(wide)` en una ventana de `viewport` px de ancho, en px."""
+    gutter = min(max(GUTTER_MIN, viewport * GUTTER_VW / 100), GUTTER_MAX)
+    return min(wide, viewport - 2 * gutter)

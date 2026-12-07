@@ -1,10 +1,11 @@
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 
+from config.uncommitted_files import TransactionalFileSystemStorage
 
-class PrivateFileSystemStorage(FileSystemStorage):
+
+class PrivateFileSystemStorage(TransactionalFileSystemStorage):
     """Archivos sin URL pública: se descargan solo por una vista que comprueba permisos.
 
     FileSystemStorage, sin `base_url`, toma MEDIA_URL y devolvería `/media/…`, una

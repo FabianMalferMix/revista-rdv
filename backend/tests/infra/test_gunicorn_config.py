@@ -18,7 +18,8 @@ import pytest
 from django.conf import settings
 from gunicorn.config import Config
 
-from tests.repo_root import services
+from apps.content.services import SAVE_SECONDS
+from tests.repo_root import read, services
 
 BACKEND = settings.BASE_DIR
 
@@ -71,3 +72,11 @@ def test_docker_waits_for_gunicorn_to_finish_its_requests():
         r"^    stop_grace_period: (\d+)s$", _service("docker-compose.prod.yml", "web"), re.M
     )
     assert grace and int(grace.group(1)) > _options()["graceful_timeout"]
+
+
+def test_a_deploy_lets_finish_every_answer_caddy_still_waits_for():
+    """Al parar web, gunicorn da graceful_timeout a las peticiones en curso, y Caddy espera una
+    respuesta hasta su `write`. Un guardado que copia imágenes de otro sitio deja de pedirlas
+    antes (tests/content/test_remote_images.py): un despliegue no lo corta a medias."""
+    write = int(re.search(r"\bwrite (\d+)s\b", read("infra/caddy/Caddyfile")).group(1))
+    assert SAVE_SECONDS < write <= _options()["graceful_timeout"]

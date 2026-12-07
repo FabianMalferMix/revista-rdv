@@ -9,7 +9,7 @@
   {% include "partials/_index_head.html" with titulo="Publicaciones" territorio="obra" cuenta=publications|length singular="publicación" plural="publicaciones" dek="Libros, plaquettes y fanzines del colectivo." subnav=subnav only %}
   <ul class="pub-grid">
     {% for pub in publications %}
-      {% include "partials/_publication_card.html" with pub=pub only %}
+      {% include "partials/_publication_card.html" with pub=pub piezas=publications|length only %}
     {% empty %}
       <li class="empty">Aún no hay publicaciones en el catálogo.</li>
     {% endfor %}

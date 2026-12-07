@@ -73,9 +73,10 @@ la recorre. La ficha que nombra tiene que estar en los datos de desarrollo:
 guiones ejecutándose de verdad. Comprueba que:
 
 - las páginas de `pages.txt` no desbordan a lo ancho;
-- a 951 y a 390 px, cada imagen pide con su `sizes` el ancho al que se pinta, o al que se dibuja
-  si desborda su caja, con un 5 % y 2 px de margen: en `pages.txt`, en la ficha de una editorial y
-  en un registro de audio;
+- a 951 y a 390 px, y a 600, 1050, 1366 y 1600 px, donde las rejillas tienen otra cuenta de
+  columnas, cada imagen pide con su `sizes` el ancho al que se pinta, o al que se dibuja si desborda
+  su caja, con un 5 % y 2 px de margen: en `pages.txt`, en la ficha de una editorial y en un
+  registro de audio;
 - los controles de la cabecera miden 44 px o más;
 - «Menú» abre y cierra, también al salir el foco, sin moverlo ni dejar lo enfocado tapado;
 - la lupa busca en vivo, no busca con una letra y anuncia una sola vez el recuento, sin leer los
@@ -114,7 +115,8 @@ guiones ejecutándose de verdad. Comprueba que:
   campos, el campo de la lupa, los lomos del estante, las miniaturas de la tirada, el botón del
   reproductor) conserva sus esquinas, y el anillo de foco se ve;
 - en el panel, el editor del primer texto de la lista abre habilitado, muestra su cuerpo y deja
-  escribir. No guarda nada.
+  escribir, y enviaría desde la raíz (`/media/…`) la dirección de una imagen o de un enlace del
+  sitio, también la relativa de un cuerpo viejo. No guarda nada.
 
 Cada comprobación falla también ante un error de página o de consola, ante un recurso propio que
 no carga y ante una petición a un tercero que nadie pidió. Hay una excepción: el aviso de Chrome

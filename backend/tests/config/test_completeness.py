@@ -1,9 +1,9 @@
 """Lo que hay que acordarse de registrar, comprobado contra el código.
 
-Un campo de archivo nuevo borra su archivo con la fila, una ficha nueva se anuncia en el
-sitemap (o dice por qué no), un modelo nuevo decide si viaja a la copia de desarrollo, una tarea
-de beat apunta a una tarea que existe y una ruta nueva tiene categoría. Si alguien añade una de
-esas cosas sin decidir, la suite falla.
+Un campo de archivo nuevo borra su archivo con la fila y con el guardado que se deshace, una
+ficha nueva se anuncia en el sitemap (o dice por qué no), un modelo nuevo decide si viaja a la
+copia de desarrollo, una tarea de beat apunta a una tarea que existe y una ruta nueva tiene
+categoría. Si alguien añade una de esas cosas sin decidir, la suite falla.
 """
 
 import pytest
@@ -22,6 +22,7 @@ from apps.media.filecleanup import EXEMPT
 from apps.people.models import Contributor
 from apps.site.sitemaps import EXCLUDED_FROM_SITEMAP, SITEMAPS, StaticViewSitemap
 from config.celery import app as celery_app
+from config.uncommitted_files import TransactionalFileSystemStorage
 from tests.factories import publish
 
 INDEX, ENTITY, UTILITY = "índice", "ficha", "utilidad"
@@ -132,6 +133,23 @@ def test_every_file_field_deletes_its_file_with_the_row():
             assert key in {receiver[0] for receiver in signal.receivers}, f"{label} ({kind})"
     declared = {f"{model._meta.label}.{name}" for model, name in fields}
     assert set(EXEMPT) <= declared, "an exemption names a field that does not exist"
+
+
+def test_every_file_field_discards_what_a_failed_save_wrote():
+    """Lo escribe un almacenamiento que anota cada archivo de la petición
+    (config/uncommitted_files.py): uno propio no lo haría."""
+    fields = {
+        f"{model._meta.label}.{field.name}": field.storage
+        for model in _project_models()
+        for field in model._meta.fields
+        if isinstance(field, FileField)
+    }
+    assert {"media.MediaAsset.file", "submissions.Submission.file"} <= set(fields)
+    assert [
+        label
+        for label, storage in fields.items()
+        if not isinstance(storage, TransactionalFileSystemStorage)
+    ] == []
 
 
 def test_every_named_route_has_a_category():

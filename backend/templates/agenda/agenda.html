@@ -10,7 +10,7 @@
   {% if events %}
     <ul class="event-list">
       {% for e in events %}
-        {% include "agenda/partials/_event_card.html" with e=e only %}
+        {% include "agenda/partials/_event_card.html" with e=e piezas=events|length only %}
       {% endfor %}
     </ul>
   {% else %}
@@ -30,7 +30,7 @@
       <h2 class="subhead">Lo más reciente</h2>
       <ul class="event-list">
         {% for e in recientes %}
-          {% include "agenda/partials/_event_card.html" with e=e only %}
+          {% include "agenda/partials/_event_card.html" with e=e piezas=recientes|length only %}
         {% endfor %}
       </ul>
       <p><a href="{% url 'agenda:trayectoria' %}">Ver toda la trayectoria →</a></p>

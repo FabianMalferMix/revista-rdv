@@ -11,17 +11,21 @@ import re
 import pytest
 from django.conf import settings
 
-from apps.media.templatetags.images import SIZES, sizes
+from apps.media.templatetags.images import GRIDS, SIZES, Grid, sizes
 from config.breakpoints import (
     CARRIL_WIDE,
     CUTS,
     ESTANTE_WIDE,
+    FILAS_WIDE,
     MEASURE,
+    OBRA_WIDE,
     PHONE,
+    WIDE,
     WIDE_FROM_CARRIL,
     below,
     from_cut,
     lane,
+    lane_px,
 )
 from tests import css
 
@@ -29,6 +33,25 @@ BACKEND = settings.BASE_DIR
 SCRIPTS = sorted((BACKEND / "static" / "js").glob("*.js"))
 # Una consulta de ancho escrita a mano: «(max-width: 719px)», «(min-width:1400px)».
 HAND_WRITTEN_CUT = re.compile(r"\((?:max|min)-width:\s*\d+px\)")
+MIN_WIDTH = re.compile(r"@media \(min-width:(\d+)px\)")
+# Las columnas de una rejilla: tantas como caben, `repeat(auto-fill, minmax(150px, 1fr))` o, con
+# el tope del carril, `repeat(auto-fit, minmax(min(100%, 440px), 1fr))`; o unas fijas,
+# `repeat(4, minmax(0, 1fr))`.
+TRACKS = re.compile(r"repeat\((auto-fill|auto-fit), minmax\((?:min\(100%, )?(\d+)px\)?, 1fr\)\)")
+FIXED = re.compile(r"repeat\((\d+), minmax\(0, 1fr\)\)")
+# La regla de una lista corta: `.pub-grid:not(:has(> :nth-child(5)))` es la de cuatro o menos.
+SHORT = re.compile(r"(?:\.lienzo > )?(\.[\w-]+):not\(:has\(> :nth-child\((\d+)\)\)\)")
+# La rejilla de la hoja que reparte las piezas de cada imagen de GRIDS, y la pieza que llena.
+GRID_OF = {
+    "afiche-agenda": (".event-list", ".event-card"),
+    "galeria-primera": (".album-grid", ".album-card"),
+    "galeria-resto": (".album-grid", ".album-card"),
+    "galeria-sola": (".album-grid", ".album-card"),
+    "poster-indice": (".recording-list", ".recording-card"),
+    "retrato-colectivo": (".member-grid", ".member-card"),
+    "tapa-catalogo": (".pub-grid", ".pub-card"),
+    "tapa-editorial": (".pub-grid", ".pub-card"),
+}
 
 
 def _media_queries():
@@ -123,11 +146,233 @@ def test_the_lanes_of_the_sizes_are_the_lanes_of_the_sheet(viewport, wide, conte
         )
         # Control: lo que mide el carril en Chrome a ese ancho.
         assert css.length_at(resolved, viewport) == pytest.approx(measured), name
+    # Con lo mismo en px cuenta la etiqueta las columnas de cada rejilla.
+    assert lane_px(viewport, WIDE_FROM_CARRIL if large else WIDE) == pytest.approx(wide)
+    assert lane_px(viewport, MEASURE) == pytest.approx(content)
 
 
 def test_an_unknown_sizes_name_is_an_error():
     with pytest.raises(ValueError, match="tapa-de-nada"):
         sizes("tapa-de-nada")
+
+
+def test_an_image_whose_grid_depends_on_its_pieces_needs_them_counted():
+    """Con `auto-fit` o con una regla de lista corta, las columnas dependen de cuántas piezas
+    hay: sin contarlas, la imagen pediría lo de una lista larga, y es un error de la plantilla."""
+    with pytest.raises(ValueError, match="cuéntalas"):
+        sizes("tapa-catalogo")
+    # Control: contadas, sí; y una rejilla que no depende de eso no pide la cuenta.
+    assert css.sizes_at(sizes("tapa-catalogo", 3), 1200) > css.sizes_at(
+        sizes("tapa-catalogo", 9), 1200
+    )
+    assert sizes("retrato-colectivo") == sizes("retrato-colectivo", 12)
+
+
+def _px(value):
+    return float(css.resolve(value).removesuffix("px"))
+
+
+def _column_gap(rule):
+    """El hueco entre columnas que declara una regla, en px, o None."""
+    if "column-gap" in rule:
+        return _px(rule["column-gap"])
+    if "gap" in rule:
+        return _px(css.resolve(rule["gap"]).split()[-1])
+    return None
+
+
+def _sheet_grids(selector):
+    """Las rejillas que la hoja da a `selector`, desde el ancho de ventana en que empieza cada
+    una: lo que declara para todos los anchos, lo que cambia desde cada `@media (min-width)` y
+    las reglas de una lista corta (`:not(:has(> :nth-child(5)))`)."""
+    found = []
+    for rule in css.rules():
+        if not rule.context:
+            since = 0
+        elif len(rule.context) == 1 and (cut := MIN_WIDTH.fullmatch(rule.context[0])):
+            since = int(cut.group(1))
+        else:
+            continue
+        for chosen in rule.selectors:
+            if chosen == selector:
+                found.append((since, rule, None))
+            elif (short := SHORT.fullmatch(chosen)) and short.group(1) == selector:
+                found.append((since, rule, int(short.group(2)) - 1))
+    grids, track, gap, few = [], None, None, ()
+    for since in sorted({since for since, _, _ in found}):
+        for _, rule, most in [entry for entry in found if entry[0] == since]:
+            columns = rule.get("grid-template-columns")
+            if most is not None:
+                few = tuple(sorted({*few, (most, int(FIXED.fullmatch(columns).group(1)))}))
+                continue
+            if columns:
+                track = TRACKS.fullmatch(columns)
+            gap = _column_gap(rule) if _column_gap(rule) is not None else gap
+        if track:
+            grids.append(
+                (since, Grid(int(track.group(2)), int(gap), track.group(1) == "auto-fit", few))
+            )
+    return grids
+
+
+@pytest.mark.parametrize("slot", sorted(GRID_OF))
+def test_the_grids_of_the_sizes_are_the_grids_of_the_sheet(slot):
+    """Una imagen de una rejilla mide lo que su pieza: el carril repartido en tantas columnas como
+    caben, con su hueco, y no más que el tope de la pieza. La etiqueta no puede leer la hoja y lo
+    repite (GRIDS): en cada ancho desde el que la hoja cambia la rejilla, la misma columna mínima,
+    el mismo hueco, `auto-fit` donde la hoja lo dice y las mismas reglas de una lista corta."""
+    grid, piece = GRID_OF[slot]
+    assert GRIDS[slot].grids == tuple(_sheet_grids(grid))
+    cap = css.rule((), piece).get("max-width")
+    assert GRIDS[slot].cap == (_px(cap) if cap else 0)
+
+
+def test_every_image_of_a_grid_names_its_grid_in_the_sheet():
+    rows = {slot for slot, measure in GRIDS.items() if not hasattr(measure, "grids")}
+    assert set(GRID_OF) == set(GRIDS) - rows
+    # Control: se leen las de la hoja, también las de una lista corta desde un corte.
+    assert _sheet_grids(".pub-grid")[-1] == (OBRA_WIDE, Grid(240, 28, few=((3, 3), (4, 4))))
+    assert {GRIDS[slot].cap for slot in GRID_OF} == {0, 720, 880}
+
+
+def _of(length, whole):
+    """Una longitud de la hoja con cada porcentaje tomado de `whole` px."""
+    return re.sub(r"([\d.]+)%", lambda match: f"{whole * float(match.group(1)) / 100}px", length)
+
+
+def _part(slot, piece):
+    """Lo que mide la imagen de `slot` en una pieza de `piece` px."""
+    return css.length_at(GRIDS[slot].part.format(f"{piece}px"), 0)
+
+
+def test_each_image_takes_its_part_of_its_piece_as_the_sheet_says():
+    """Dentro de su pieza, el afiche de una fecha mide lo que dice la hoja (un porcentaje de la
+    tarjeta, con tope), y las fotos de un álbum se reparten su hoja de contactos: la primera, la
+    primera columna; las demás, la segunda; una sola, la hoja entera."""
+    afiche = css.rule((), ".event-afiche")["width"]
+    hoja = css.rule((), ".hoja")
+    fractions = [float(f.removesuffix("fr")) for f in hoja["grid-template-columns"].split()]
+    gap = _px(hoja["gap"])
+    assert css.rule((), ".hoja > :only-child")["grid-column"] == "1 / -1"
+    for piece in (300, 446, 880):
+        # El porcentaje de la hoja es de la tarjeta, que mide lo que su pieza.
+        assert _part("afiche-agenda", piece) == pytest.approx(css.length_at(_of(afiche, piece), 0))
+        first, rest = ((piece - gap) * fraction / sum(fractions) for fraction in fractions)
+        assert _part("galeria-primera", piece) == pytest.approx(first)
+        assert _part("galeria-resto", piece) == pytest.approx(rest)
+        assert _part("galeria-sola", piece) == piece
+    # Control: el tope del afiche llega en una tarjeta ancha, y no en una estrecha.
+    assert _part("afiche-agenda", 880) < 880 / 4 and _part("afiche-agenda", 300) == 300 / 4
+
+
+def test_the_thumbnail_of_a_row_grows_where_its_list_puts_the_row_in_columns():
+    """La miniatura de una fila crece donde su lista mide FILAS_WIDE o más (`@container filas`),
+    que pone la fila en columnas. La lista llena su carril, el ancho o el de lectura, y los dos
+    pasan de FILAS_WIDE en la misma ventana: la etiqueta mira el ancho."""
+    small = _px(css.rule((), ".fila-miniatura")["width"])
+    large = _px(
+        css.rule((f"@container filas (min-width:{FILAS_WIDE}px)",), ".fila-miniatura")["width"]
+    )
+    since = next(viewport for viewport in range(1, 3000) if lane_px(viewport) >= FILAS_WIDE)
+    assert lane_px(since, MEASURE) >= FILAS_WIDE > lane_px(since - 1, MEASURE)
+    assert css.sizes_at(sizes("miniatura-fila"), since - 1) == small
+    assert css.sizes_at(sizes("miniatura-fila"), since) == large
+    # Control: en ningún ancho mayor vuelve a ser pequeña.
+    assert {css.sizes_at(sizes("miniatura-fila"), v) for v in range(since, 3000, 7)} == {large}
+
+
+def test_beside_the_poems_the_list_of_texts_keeps_its_small_thumbnails():
+    """En la portada, desde que los poemas y los textos van lado a lado, cada lista tiene media
+    obra tras el hueco y en ningún ancho llega a FILAS_WIDE: la miniatura de un texto se queda
+    pequeña (`miniatura-obra`). Por debajo, la lista llena el carril y es la de cualquier fila."""
+    obra = css.rule((f"@media {from_cut(OBRA_WIDE)}",), ".home-obra-columnas:has(> :nth-child(2))")
+    assert FIXED.fullmatch(obra["grid-template-columns"]).group(1) == "2"
+    small = _px(css.rule((), ".fila-miniatura")["width"])
+    for viewport in range(OBRA_WIDE, 3000):
+        wide = WIDE_FROM_CARRIL if viewport >= CARRIL_WIDE else WIDE
+        half = (lane_px(viewport, wide) - css.length_at(obra["column-gap"], viewport)) / 2
+        assert half < FILAS_WIDE, f"a {viewport} px, la lista de textos mide {half:.1f}"
+        assert css.sizes_at(sizes("miniatura-obra"), viewport) == small, viewport
+    below_obra = [
+        css.sizes_at(sizes(slot), OBRA_WIDE - 1) for slot in ("miniatura-obra", "miniatura-fila")
+    ]
+    # Control: antes del corte, la lista llena un carril de FILAS_WIDE o más, y la miniatura crece.
+    assert below_obra[0] == below_obra[1] > small
+
+
+def test_the_years_of_the_trajectory_go_beside_their_rows_where_the_rows_fit_in_columns():
+    """Desde su corte, la trayectoria pone cada año al lado de sus filas, que ocupan lo que le
+    queda del carril tras el año y el hueco. El corte es la primera ventana en que eso llega a
+    FILAS_WIDE: un píxel antes, las filas se apilarían como en un teléfono teniendo sitio, y
+    desde ahí la miniatura de cada fila es la grande, como en cualquier lista que llena su
+    carril (`miniatura-fila`)."""
+    (context,) = {
+        rule.context
+        for rule in css.rules()
+        if rule.selectors == (".timeline-year",) and "grid-template-columns" in rule
+    }
+    since = int(MIN_WIDTH.fullmatch(context[0]).group(1))
+    year = css.rule(context, ".timeline-year")
+    fractions = [
+        float(f) for f in re.findall(r"minmax\(0, ([\d.]+)fr\)", year["grid-template-columns"])
+    ]
+    gap = _column_gap(year)
+
+    def rows(viewport):
+        return (lane_px(viewport) - gap) * fractions[-1] / sum(fractions)
+
+    assert rows(since) >= FILAS_WIDE > rows(since - 1)
+    # Antes del corte, las filas llenan el carril, que ya mide FILAS_WIDE o más.
+    assert lane_px(since - 1) >= FILAS_WIDE
+    # Control: lo que dice la hoja y lo que mide Chrome a 1050 px, ya con el año al lado.
+    assert len(fractions) == 2 and rows(1050) == pytest.approx(706.5)
+
+
+@pytest.mark.parametrize(
+    "slot,pieces,viewport,painted",
+    [
+        # Cuatro álbumes: dos por fila a 1000 px y tres desde 1600.
+        ("galeria-primera", 4, 1000, 293.33),
+        ("galeria-resto", 4, 1000, 146.67),
+        ("galeria-primera", 4, 1600, 303.55),
+        # Seis registros: uno por fila a 800 px, con su tope, y tres a 1366.
+        ("poster-indice", 6, 800, 720),
+        ("poster-indice", 6, 1366, 400.25),
+        # Doce integrantes: tres por fila a 600 px y cuatro a 1050.
+        ("retrato-colectivo", 12, 600, 168),
+        ("retrato-colectivo", 12, 1050, 223.5),
+        # Tres fechas: dos por fila a 1000 px y tres desde 1600.
+        ("afiche-agenda", 3, 1000, 111.5),
+        ("afiche-agenda", 3, 1600, 115.33),
+        # Diez publicaciones, cuatro por fila a 1200 px; dos de una editorial, en las tres
+        # columnas de una lista corta del carril de lectura. La tapa lleva un filete de 1 px a
+        # cada lado: Chrome pinta la imagen 2 px más estrecha que la columna, que es lo que pide.
+        ("tapa-catalogo", 10, 1200, 253 + 2),
+        ("tapa-editorial", 2, 951, 239.33 + 2),
+        # Una fila, antes y después de que su lista la ponga en columnas; en la portada, también
+        # al lado de los poemas.
+        ("miniatura-fila", None, 720, 56),
+        ("miniatura-fila", None, 800, 72),
+        ("miniatura-obra", None, 860, 72),
+        ("miniatura-obra", None, 951, 56),
+    ],
+)
+def test_each_image_of_a_grid_asks_for_what_chrome_paints(slot, pieces, viewport, painted):
+    """Lo que pide cada imagen de una rejilla o de una fila, contra lo que pintó Chrome en las
+    páginas de desarrollo, con tantas piezas, a ese ancho."""
+    assert css.sizes_at(sizes(slot, pieces), viewport) == pytest.approx(painted, abs=0.05)
+
+
+@pytest.mark.parametrize("slot", sorted(GRIDS))
+def test_from_the_widest_cut_no_image_of_a_grid_changes(slot):
+    """La etiqueta mide cada imagen hasta CARRIL_WIDE y da a las ventanas más anchas lo que mide
+    allí: desde ese corte, ningún carril crece y ninguna rejilla cambia de columnas."""
+    for pieces in (1, 2, 3, 4, 5, 12):
+        for viewport in (CARRIL_WIDE, 1920, 2560, 3840):
+            measured = css.length_at(GRIDS[slot].length(viewport, pieces), viewport)
+            assert css.sizes_at(sizes(slot, pieces), viewport) == pytest.approx(measured), (
+                f"{pieces} piezas a {viewport} px"
+            )
 
 
 def test_the_scripts_read_their_curves_from_the_stylesheet():

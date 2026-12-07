@@ -2,6 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
@@ -44,7 +45,10 @@ def submit(request):
                 return redirect("submissions:submit_thanks")
             submission = form.save(commit=False)
             submission.call = _open_call()
-            submission.save()
+            # En una transacción: si la fila no se guarda, el adjunto, que se escribe antes, se
+            # borra al terminar la petición (config/uncommitted_files.py).
+            with transaction.atomic():
+                submission.save()
             return redirect("submissions:submit_thanks")
     else:
         form = SubmissionForm()

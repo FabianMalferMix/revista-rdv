@@ -21,8 +21,12 @@ from tests.factories import make_event, soup
 
 pytestmark = pytest.mark.django_db
 
+# El ancho de cada imagen de prueba, y sus copias: una por cada ancho menor.
+WIDTH = 1000
+COPIES = len([width for width in MediaAsset.SRCSET_WIDTHS if width < WIDTH])
 
-def _upload(name, fmt="JPEG", size=(1000, 600)):
+
+def _upload(name, fmt="JPEG", size=(WIDTH, 600)):
     buf = BytesIO()
     Image.new("RGB", size, (120, 130, 140)).save(buf, format=fmt)
     with TestCase.captureOnCommitCallbacks(execute=True):
@@ -67,7 +71,7 @@ def test_deleting_foto_jpg_keeps_the_copies_of_foto_png():
     )
     png_copies = [png.file.name, *png.derivative_names()]
     jpg_copies = jpg.derivative_names()
-    assert len(png_copies) == 4 and len(jpg_copies) == 3
+    assert len(png_copies) == COPIES + 1 and len(jpg_copies) == COPIES
     _delete(jpg)
     assert not any(storage.exists(name) for name in jpg_copies)
     assert all(storage.exists(name) for name in png_copies)
@@ -97,7 +101,7 @@ def test_a_new_file_never_serves_the_copies_of_the_old_one(monkeypatch):
         raise OSError("disco de solo lectura")
 
     buf = BytesIO()
-    Image.new("RGB", (1000, 600), (200, 30, 30)).save(buf, format="JPEG")
+    Image.new("RGB", (WIDTH, 600), (200, 30, 30)).save(buf, format="JPEG")
     monkeypatch.setattr(FileSystemStorage, "delete", refuse)
     with TestCase.captureOnCommitCallbacks(execute=True):
         asset.file = SimpleUploadedFile("tapa.jpg", buf.getvalue())
@@ -105,6 +109,6 @@ def test_a_new_file_never_serves_the_copies_of_the_old_one(monkeypatch):
     monkeypatch.undo()
     asset.refresh_from_db()
     assert all(asset.file.storage.exists(name) for name in old_copies)
-    assert len(asset.derivative_names()) == 3
+    assert len(asset.derivative_names()) == COPIES
     assert not set(asset.derivative_names()) & set(old_copies)
     assert all(old not in asset.srcset() for old in old_copies)
