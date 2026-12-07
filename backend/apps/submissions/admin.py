@@ -33,7 +33,16 @@ def _move_to(status):
             submission.save()
             modeladmin.log_change(request, submission, f"Estado: {previous} → {label}.")
             moved += 1
-        modeladmin.message_user(request, moved_message(Submission, moved, label), messages.SUCCESS)
+        if moved:
+            modeladmin.message_user(
+                request, moved_message(Submission, moved, label), messages.SUCCESS
+            )
+        else:
+            modeladmin.message_user(
+                request,
+                f"Ningún envío cambió de estado: ya estaban en «{label}».",
+                messages.WARNING,
+            )
 
     move.__name__ = f"move_to_{status}"
     return move

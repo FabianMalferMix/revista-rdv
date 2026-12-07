@@ -42,7 +42,8 @@ SITE_NAME = "Repitentes del Verso"
 
 # ── Aplicaciones ──────────────────────────────────────────
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # El panel de Django, con su sitio propio (config/panel.py).
+    "config.apps.PanelAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",

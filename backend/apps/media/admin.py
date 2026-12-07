@@ -4,15 +4,16 @@ from django.db.models.functions import Coalesce
 
 from apps.content.models import Poem
 from config import publishing
-from config.panel import PanelWordingMixin, account_name
+from config.panel import AccountColumnsMixin, PanelWordingMixin, account_name
 from config.publishing import FrozenSlugAdminMixin
 
 from .models import MediaAsset, Recording
 
 
 @admin.register(MediaAsset)
-class MediaAssetAdmin(admin.ModelAdmin):
+class MediaAssetAdmin(AccountColumnsMixin, admin.ModelAdmin):
     list_display = ["__str__", "used_in", "width", "height", "uploaded_by", "created_at"]
+    account_columns = ["uploaded_by"]
     search_fields = ["alt_text", "caption", "credit"]
     # `uploaded_by` no se edita: lo pone save_model, y la ficha lo lee por su nombre. Editable,
     # sería un <select> con TODAS las cuentas del sistema, que le enumeraría al rol más bajo

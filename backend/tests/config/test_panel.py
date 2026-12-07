@@ -3,7 +3,9 @@
 Un dato repetido entre las filas de un inline se nombra por el rótulo de su campo, «Agregar …
 adicional» lleva el nombre del modelo en minúscula, bajo un selector doble no sale la ayuda de la
 lista de selección múltiple, y una cuenta de solo lectura se lee por su nombre, sin enlace a su
-ficha, que solo abre quien administra las cuentas. Lo arma config/panel.py.
+ficha, que solo abre quien administra las cuentas. Quien llena en una ficha el campo de una cuenta
+la busca por su nombre de usuario, y quien solo lee una lista no lee en ella las cuentas del
+equipo. Lo arma config/panel.py.
 """
 
 import json
@@ -14,6 +16,7 @@ from bs4 import BeautifulSoup
 from django.contrib import admin
 from django.contrib.admin.utils import flatten_fieldsets
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import RequestFactory
 from django.urls import reverse
 
@@ -261,3 +264,165 @@ def test_no_read_only_field_links_to_an_account(editor, autor):
     # Control: llega a las cuentas que se leen por su nombre.
     assert {"author_name", "uploaded_by_name", "reviewer_name", "owner_name", "user_name"} <= seen
     assert not linked, "cuentas enlazadas: " + ", ".join(sorted(linked))
+
+
+# ── Elegir una cuenta ─────────────────────────────────────
+
+
+def _search(client, page, field_name, term):
+    """Lo que pide el campo con autocompletado de la ficha cuando se escribe en él: las cuentas
+    que casan con `term`."""
+    select = page.select_one(f'select[name="{field_name}"]')
+    return client.get(
+        select["data-ajax--url"],
+        {
+            "app_label": select["data-app-label"],
+            "model_name": select["data-model-name"],
+            "field_name": select["data-field-name"],
+            "term": term,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    "form, field_name",
+    [
+        ("admin:content_article_add", "owner"),
+        ("admin:content_poem_add", "owner"),
+        ("admin:people_contributor_add", "user"),
+    ],
+)
+def test_the_editor_finds_the_account_a_form_asks_for(client, groups, editor, form, field_name):
+    """La editora no administra las cuentas, pero elige la dueña de un texto o de un poema y la
+    cuenta de una persona del colectivo: la busca por su nombre de usuario."""
+    account = get_user_model().objects.create_user("lucia_prado", password="pw")
+    client.force_login(editor)
+    response = _search(client, soup(client, reverse(form)), field_name, "lucia")
+    assert response.status_code == 200
+    assert response.json()["results"] == [{"id": str(account.pk), "text": "lucia_prado"}]
+    # La lista de cuentas le sigue cerrada; quien las administra sí la abre (control).
+    assert client.get(reverse("admin:auth_user_changelist")).status_code == 403
+    client.force_login(_account("admin_test", groups["admin"]))
+    assert client.get(reverse("admin:auth_user_changelist")).status_code == 200
+
+
+def test_the_editor_finds_an_account_only_by_its_username(client, groups, editor):
+    """Ni el nombre de la persona ni su correo: buscar por ellos le diría de quién es cada
+    cuenta."""
+    get_user_model().objects.create_user(
+        "lucia_prado",
+        password="pw",
+        first_name="Lucía",
+        last_name="Fernández",
+        email="lfernandez@example.com",
+    )
+    client.force_login(editor)
+    page = soup(client, reverse("admin:content_article_add"))
+
+    def found(term):
+        return [result["text"] for result in _search(client, page, "owner", term).json()["results"]]
+
+    assert found("prado") == ["lucia_prado"]  # control: por su nombre de usuario, sí
+    assert found("Fernández") == []
+    assert found("lfernandez") == []
+    client.force_login(_account("admin_test", groups["admin"]))
+    assert found("Fernández") == ["lucia_prado"]  # control: quien administra las cuentas, sí
+
+
+@pytest.mark.parametrize(
+    "role, app_label, model_name, field_name",
+    [
+        ("autor", "content", "article", "owner"),  # la autora no elige la dueña de su texto
+        ("autor", "people", "contributor", "user"),  # la autora solo lee el colectivo
+        ("editor", "media", "mediaasset", "uploaded_by"),  # lo pone el panel al subirla
+        ("editor", "submissions", "submission", "reviewer"),  # lo pone la acción que lo mueve
+    ],
+)
+def test_who_does_not_fill_an_account_field_cannot_search_the_accounts(
+    client, groups, editor, autor, role, app_label, model_name, field_name
+):
+    get_user_model().objects.create_user("lucia_prado", password="pw")
+    query = {
+        "app_label": app_label,
+        "model_name": model_name,
+        "field_name": field_name,
+        "term": "lucia",
+    }
+    client.force_login({"editor": editor, "autor": autor}[role])
+    assert client.get(reverse("admin:autocomplete"), query).status_code == 403
+    client.force_login(_account("admin_test", groups["admin"]))
+    assert client.get(reverse("admin:autocomplete"), query).status_code == 200  # control
+
+
+def test_a_field_that_is_not_an_account_keeps_the_rule_of_django(client, groups, editor):
+    """Solo una cuenta se busca porque la ficha la pide. En otro campo, quien no puede ver lo que
+    se busca no lo busca, aunque la ficha le traiga el campo."""
+    make_image("retrato")
+    client.force_login(editor)
+    page = soup(client, reverse("admin:content_article_add"))
+    assert _search(client, page, "cover_image", "").status_code == 200  # control
+    groups["editor"].permissions.remove(
+        *Permission.objects.filter(
+            content_type__app_label="media",
+            codename__in=["view_mediaasset", "change_mediaasset"],
+        )
+    )
+    assert _search(client, page, "cover_image", "").status_code == 403
+
+
+# ── Las cuentas en las listas ─────────────────────────────
+
+
+def _lists(client, user):
+    """El HTML de cada lista del panel que `user` puede abrir, por modelo."""
+    request = _request(user)
+    client.force_login(user)
+    pages = {}
+    for model, model_admin in admin.site._registry.items():
+        if model_admin.has_view_permission(request):
+            url = reverse(f"admin:{model._meta.app_label}_{model._meta.model_name}_changelist")
+            response = client.get(url)
+            assert response.status_code == 200, url
+            pages[model._meta.label] = response.content.decode()
+    return pages
+
+
+def test_the_author_does_not_read_another_account_in_any_list(client, editor, autor):
+    """La autora lee las imágenes y el colectivo, pero no los nombres de usuario del equipo: la
+    columna de la cuenta es para quien gestiona cada lista."""
+    other = get_user_model().objects.create_user("cuenta_ajena", password="pw")
+    asset = make_image("retrato")
+    MediaAsset.objects.filter(pk=asset.pk).update(uploaded_by=other)
+    Contributor.objects.create(slug="lucia-prado", display_name="Lucía Prado", user=other)
+
+    pages = _lists(client, autor)
+    assert {"media.MediaAsset", "people.Contributor"} <= pages.keys()  # control: abre las dos
+    assert [label for label, html in pages.items() if "cuenta_ajena" in html] == []
+
+    # Control: la editora la lee en la columna de la cuenta de cada lista.
+    client.force_login(editor)
+    images = soup(client, reverse("admin:media_mediaasset_changelist"))
+    assert _texts(images.select("td.field-uploaded_by")) == ["cuenta_ajena"]
+    collective = soup(client, reverse("admin:people_contributor_changelist"))
+    assert _texts(collective.select("td.field-user")) == ["cuenta_ajena"]
+
+
+def test_who_only_reads_a_list_gets_no_column_that_names_an_account(editor, autor):
+    """También en las listas que hoy no tienen filas: una columna que nombra una cuenta se le
+    quita a quien solo lee la lista (`AccountColumnsMixin`)."""
+    User = get_user_model()
+    read_only, shown = set(), []
+    for user in (editor, autor):
+        request = _request(user)
+        for model, model_admin in admin.site._registry.items():
+            if not model_admin.has_view_permission(request):
+                continue
+            if model_admin.has_change_permission(request):
+                continue
+            read_only.add(model._meta.label)
+            for column in model_admin.get_list_display(request):
+                field = next((f for f in model._meta.get_fields() if f.name == column), None)
+                if field is not None and field.is_relation and field.related_model is User:
+                    shown.append(f"{user}: {model._meta.label}.{column}")
+    assert {"media.MediaAsset", "people.Contributor"} <= read_only  # control
+    assert not shown, "cuentas en las listas: " + ", ".join(sorted(shown))
