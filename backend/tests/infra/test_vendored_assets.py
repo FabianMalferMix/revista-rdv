@@ -53,7 +53,7 @@ def test_the_declared_versions_are_the_ones_inside_the_bundles():
 
 
 def test_the_inventory_names_the_dompurify_that_tinymce_carries():
-    """La cabecera de `tinymce.min.js` y su `notices.txt` nombran versiones de DOMPurify
+    """La cabecera de `tinymce.min.js` y su `notices.txt` pueden nombrar versiones de DOMPurify
     anteriores a la que trae su código: VERSIONS.md dice la del código."""
     tinymce = (VENDOR / _target(MANIFEST["tinymce"]) / "tinymce.min.js").read_bytes()
     code = re.findall(rb'\b\w+\.version="(\d+\.\d+\.\d+)",\w+\.removed=\[\]', tinymce)

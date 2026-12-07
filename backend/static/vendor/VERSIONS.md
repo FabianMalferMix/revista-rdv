@@ -39,11 +39,11 @@ publicado en npm.
   versión de `manifest.json`) porque carga sus recursos con rutas relativas en tiempo de
   ejecución. Caddy no la marca como inmutable: la revalida en cada uso. Va con
   `license_key: "gpl"` (`richtext_init.js`): sin una clave, TinyMCE deja el editor
-  deshabilitado. Trae dentro DOMPurify 3.4.12, la versión que dice su propio código
-  (`DOMPurify.version` y su aviso `@license`); la cabecera de `tinymce.min.js` nombra la 3.4.11,
-  y su `notices.txt`, la 3.3.2. Al actualizarlo, comprobar que su `license.md` sigue ofreciendo
-  la GPL (la prueba lo exige), que el editor abre habilitado y sin avisos en la consola, y poner
-  aquí la versión de DOMPurify que trae (la prueba la compara con el código).
+  deshabilitado. Trae dentro DOMPurify 3.5.0, la versión que dice su propio código
+  (`DOMPurify.version` y su aviso `@license`), y la misma que nombran la cabecera de
+  `tinymce.min.js` y su `notices.txt`. Al actualizarlo, comprobar que su `license.md` sigue
+  ofreciendo la GPL (la prueba lo exige), que el editor abre habilitado y sin avisos en la
+  consola, y poner aquí la versión de DOMPurify que trae (la prueba la compara con el código).
 
 ## Licencias
 
@@ -67,3 +67,8 @@ repositorio que se declara propietario: está documentado allí.
   conservan sus rutas, y `lists`, `link` y `autolink` siguen en el paquete libre. Trae
   DOMPurify 3.4.12 (la cabecera del archivo dice 3.4.11, y su `notices.txt`, 3.3.2) y los
   arreglos de seguridad de la línea 8: la 7 libre ya no los recibe.
+- **2026-12-07** — TinyMCE 8.10.2 → 8.11.1, con `update.py`. Los 14 archivos conservan sus
+  rutas, y su `license.md` no cambia: sigue ofreciendo la GPL v2 o posterior. Trae los arreglos
+  de seguridad de la 8.11.1 (un XSS guardado con un `iframe` cuya dirección lleva un `data:`, y
+  `iframe` y medios que se saltaban `sandbox_iframes`) y DOMPurify 3.5.0, que esta vez también
+  nombran la cabecera y `notices.txt`.
