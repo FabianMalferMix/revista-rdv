@@ -1,0 +1,5 @@
+# ruff para los guiones de Python de tools/: las mismas reglas y el mismo ancho (100) que el
+# código del sitio, de backend/pyproject.toml. ruff usa, para cada archivo, la configuración más
+# cercana en su carpeta o en las de arriba: esta es la de tools/, en el CI (job test) y en el gancho
+# de pre-commit.
+extend = "../backend/pyproject.toml"

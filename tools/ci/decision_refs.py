@@ -94,12 +94,8 @@ def main():
     if baseline is not None:
         grown = {p: n for p, n in current.items() if n > baseline.get(p, 0)}
         if grown:
-            print(
-                "Identificadores de decisión, de ticket o de sesión nuevos en el código."
-            )
-            print(
-                "Esa historia va en el mensaje del commit. Si el archivo solo se renombró,"
-            )
+            print("Identificadores de decisión, de ticket o de sesión nuevos en el código.")
+            print("Esa historia va en el mensaje del commit. Si el archivo solo se renombró,")
             print(f"renombra también su entrada en {BASELINE.relative_to(ROOT)}.\n")
             for path, count in sorted(grown.items()):
                 print(f"{path}: {count} (la línea base admite {baseline.get(path, 0)})")
@@ -108,13 +104,9 @@ def main():
             return 1
 
     if args.update or baseline is None:
-        content = json.dumps(
-            dict(sorted(current.items())), ensure_ascii=False, indent=2
-        )
+        content = json.dumps(dict(sorted(current.items())), ensure_ascii=False, indent=2)
         BASELINE.write_text(content + "\n", encoding="utf-8")
-        print(
-            f"Línea base: {sum(current.values())} identificadores en {len(current)} archivos."
-        )
+        print(f"Línea base: {sum(current.values())} identificadores en {len(current)} archivos.")
         return 0
 
     stale = {p: n for p, n in baseline.items() if current.get(p, 0) < n}

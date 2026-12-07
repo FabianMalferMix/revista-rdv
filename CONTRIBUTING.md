@@ -81,7 +81,9 @@ pre-commit run --all-files    # opcional: corre los hooks sobre todo el repo
 ```
 
 El gancho de ruff usa el ruff instalado, el del lockfile de desarrollo: pre-commit tiene que
-correr donde esté instalado `backend/requirements-dev.txt`. Además de ruff y gitleaks, los
+correr donde esté instalado `backend/requirements-dev.txt`. En los guiones de Python de `tools/`,
+ruff lee `tools/ruff.toml`, que extiende la configuración de `backend/pyproject.toml`: las mismas
+reglas y el mismo ancho, 100. Además de ruff y gitleaks, los
 ganchos revisan la higiene de los archivos (espacios, YAML y archivos de más de 2 MB), la
 sintaxis de los guiones de `backend/static/js/` (`node --check`) y los identificadores de
 decisión en el código. El CI los corre todos en el job `hygiene`, salvo ruff y gitleaks, que
@@ -102,6 +104,9 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    - `python manage.py check`
    - `lint-imports --no-cache` (aristas entre apps)
    - `bandit -r apps config -ll` (SAST, el mismo del CI)
+   - si el cambio toca `tools/`, también `ruff check tools` y `ruff format --check tools`, desde la
+     raíz del repositorio (el contenedor `web` solo ve `backend/`; el gancho de pre-commit los
+     corre), y ESLint de las herramientas ([tools/ux/README.md](tools/ux/README.md))
 4. **Commit.** Cada archivo se añade por su nombre, nunca una carpeta entera: en `docs/` hay un
    documento personal que no es del repositorio. Mensaje: `rama: qué cambia (Bxx)`, y en el
    cuerpo, el porqué del cambio, que es lo que no va en los comentarios del código.

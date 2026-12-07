@@ -59,6 +59,13 @@ jobs:
           ruff check --output-format=github .
           ruff format --check .
 
+      - name: Lint y formato de las herramientas (ruff)
+        # Los guiones de Python de tools/, con su configuración, tools/ruff.toml: las reglas y el
+        # ancho de backend/.
+        run: |
+          ruff check --output-format=github tools
+          ruff format --check tools
+
       - name: Las aristas entre apps (import-linter)
         working-directory: backend
         # El contrato está en pyproject.toml: falla ante un import nuevo entre dos apps que hoy no
@@ -283,6 +290,9 @@ jobs:
 
       - name: ESLint de los guiones (ES2020, sin módulos)
         run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin/richtext_init.js
+
+      - name: ESLint de las herramientas (Node, CommonJS)
+        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs tools/ux
 
       - name: Levantar el sitio con los datos de desarrollo
         run: |
