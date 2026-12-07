@@ -207,6 +207,7 @@ SAMPLES = {
         "a": x["article"],
         "nivel": 3,
         "sin_firma_de": x["member"],
+        "miniaturas": "miniatura-obra",
     },
     "partials/_poem_card.html": lambda x: {
         "p": x["poem"],
@@ -220,6 +221,7 @@ SAMPLES = {
         "pagina": x["articles"],
         "nivel": 3,
         "sin_firma_de": x["member"],
+        "miniaturas": "miniatura-obra",
     },
     "content/partials/_poem_list.html": lambda x: {"poems": x["poems"], "pagina": x["poems"]},
     "partials/_pagination.html": lambda x: {"pagina": x["articles"], "unidad": "textos"},
@@ -246,7 +248,7 @@ SAMPLES = {
         "total": 1,
         "slug": x["event"].slug,
     },
-    "agenda/partials/_event_card.html": lambda x: {"e": x["event"]},
+    "agenda/partials/_event_card.html": lambda x: {"e": x["event"], "piezas": 1},
     "content/partials/_firmas_lectura.html": lambda x: {"personas": x["article"].bylines},
     "media/partials/_caratula.html": lambda x: {"r": x["recording"]},
     "media/partials/_player.html": lambda x: {"r": x["recording"], "titulo_id": "registro"},
@@ -261,6 +263,7 @@ SAMPLES = {
     "partials/_newsletter_form.html": lambda x: newsletter_form({"csrf_token": "ficha"}),
     "partials/_publication_card.html": lambda x: {
         "pub": x["publication"],
+        "piezas": 1,
         "tapas": "tapa-editorial",
     },
     "partials/_responsive_img.html": lambda x: responsive_img(

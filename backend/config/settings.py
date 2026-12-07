@@ -86,6 +86,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Borra lo que escribió un guardado que se deshizo (config/uncommitted_files.py).
+    "config.uncommitted_files.DiscardUncommittedFilesMiddleware",
     # django-axes: debe ir al final, tras AuthenticationMiddleware.
     "axes.middleware.AxesMiddleware",
 ]
@@ -228,7 +230,9 @@ if _storage_problems:
 # WhiteNoise) y los sirve Caddy desde su volumen; en desarrollo se usa el almacenamiento
 # simple (el manifiesto exigiría collectstatic).
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Lo que escribe un guardado que se deshace se borra al terminar la petición
+    # (config/uncommitted_files.py).
+    "default": {"BACKEND": "config.uncommitted_files.TransactionalFileSystemStorage"},
     "staticfiles": {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"

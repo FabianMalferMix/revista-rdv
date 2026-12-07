@@ -191,7 +191,8 @@ def test_an_image_that_fails_unexpectedly_does_not_stop_the_others(monkeypatch, 
 
 
 def test_each_copy_is_resized_once_from_the_next_wider_one(monkeypatch):
-    """Una portada de 3000 px: dieciséis copias en ocho anchos, cada ancho a partir del anterior."""
+    """Una portada de 3000 px: diecisiete copias en nueve anchos, cada ancho a partir del
+    anterior."""
     obra = _processed("ancha", (3000, 1800))
     profile = SiteProfile.load()
     profile.hero_image = obra
@@ -213,7 +214,8 @@ def test_each_copy_is_resized_once_from_the_next_wider_one(monkeypatch):
         (1920, 1440),
         (1440, 1080),
         (1080, 960),
-        (960, 640),
+        (960, 720),
+        (720, 640),
         (640, 480),
         (480, 240),
     ]
@@ -221,4 +223,4 @@ def test_each_copy_is_resized_once_from_the_next_wider_one(monkeypatch):
     copies = [obra._derivative_name(w) for w in obra.SRCSET_WIDTHS] + [
         obra._portada_name(w, ext) for w in obra.portada_widths() for ext in ("avif", "webp")
     ]
-    assert len(copies) == 16 and all(storage.exists(name) for name in copies)
+    assert len(copies) == 17 and all(storage.exists(name) for name in copies)

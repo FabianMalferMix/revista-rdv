@@ -389,7 +389,7 @@ Con `autor1`, crea un artículo. Después, en el listado, selecciona la fila y u
 ### 6.1 Subida de imágenes
 
 - [x] Sube un JPG grande (>1440 px) en **Recursos**. Debe rellenar solo el alto y el ancho.
-- [x] **Derivadas:** se generan copias de 480, 960 y 1440 px (solo las menores al original).
+- [x] **Derivadas:** se generan copias de 240, 480, 720, 960 y 1440 px (solo las menores al original).
 
 ```bash
 docker compose exec web ls /app/mediafiles/assets/$(date +%Y)/$(date +%m)/

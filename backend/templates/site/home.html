@@ -146,7 +146,8 @@
         {% if obra.articles %}
           <div class="home-obra-columna">
             {% include "site/partials/_cabeza_de_seccion.html" with titulo="Textos" territorio="obra" only %}
-            {% include "partials/_article_list.html" with articles=obra.articles pagina=None nivel=3 only %}
+            {# Con los poemas al lado, la lista no llena el carril: su miniatura es otra. #}
+            {% if obra.poemas %}{% include "partials/_article_list.html" with articles=obra.articles pagina=None nivel=3 miniaturas="miniatura-obra" only %}{% else %}{% include "partials/_article_list.html" with articles=obra.articles pagina=None nivel=3 only %}{% endif %}
             <p class="home-mas"><a href="{% url 'content:text_archive' %}">Todos los textos →</a></p>
           </div>
         {% endif %}

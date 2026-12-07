@@ -22,7 +22,7 @@
              por foto para que los huecos de la hoja queden en papel.
           {% endcomment %}
           <span class="hoja">
-            {% for ph in e.sheet_photos %}<span class="riso-duo">{% if forloop.first %}{% if forloop.last %}{% sizes "galeria-sola" as sizes %}{% else %}{% sizes "galeria-primera" as sizes %}{% endif %}{% responsive_img ph.asset sizes=sizes %}{% else %}{% sizes "galeria-resto" as sizes %}{% responsive_img ph.asset sizes=sizes decorativa=True %}{% endif %}</span>{% endfor %}
+            {% for ph in e.sheet_photos %}<span class="riso-duo">{% if forloop.first %}{% if forloop.last %}{% sizes "galeria-sola" events|length as sizes %}{% else %}{% sizes "galeria-primera" events|length as sizes %}{% endif %}{% responsive_img ph.asset sizes=sizes %}{% else %}{% sizes "galeria-resto" events|length as sizes %}{% responsive_img ph.asset sizes=sizes decorativa=True %}{% endif %}</span>{% endfor %}
           </span>
           <span class="album-title">{{ e.title }}</span>
           <span class="muted">{{ e.starts_at|date:"M Y" }} · {{ e.photo_count }} foto{{ e.photo_count|pluralize }}</span>

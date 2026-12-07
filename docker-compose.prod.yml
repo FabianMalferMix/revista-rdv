@@ -32,10 +32,10 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   web:
-    # Docker manda SIGKILL a los 10 s: gunicorn necesita su graceful_timeout (30 s, en
+    # Docker manda SIGKILL a los 10 s: gunicorn necesita su graceful_timeout (60 s, en
     # backend/gunicorn.conf.py) para terminar las peticiones en curso. Sin `command`: el de la
     # imagen, el mismo que arranca el CI, con las opciones de gunicorn.conf.py.
-    stop_grace_period: 40s
+    stop_grace_period: 70s
     environment:
       DJANGO_DEBUG: "0"
       DJANGO_ENVIRONMENT: production

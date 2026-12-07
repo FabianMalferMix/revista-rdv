@@ -30,6 +30,12 @@ const WINDOWS = {
   390: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   375: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   320: { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  // Otros anchos de pantalla, para lo que cambia entre los cortes: cuántas columnas caben en una
+  // rejilla.
+  600: { viewport: { width: 600, height: 900 } },
+  1050: { viewport: { width: 1050, height: 900 } },
+  1366: { viewport: { width: 1366, height: 768 } },
+  1600: { viewport: { width: 1600, height: 900 } },
 };
 // Lo que pide una imagen (`sizes`) vale si cae entre lo que mide su caja y lo que mide dibujada
 // (con object-fit puede desbordarla), con un 5 % y 2 px de margen. El navegador elige la copia más
@@ -45,6 +51,11 @@ const IMAGE_PAGES = [...PAGES, '/editorial/ediciones-ceniza/', '/registro/umbral
 // La cuenta con que se entra al panel: las variables que lee `createsuperuser --noinput`, con que
 // el CI la crea. Lo que se escribe en el editor no se guarda.
 const PANEL_ACCOUNT = ['DJANGO_SUPERUSER_USERNAME', 'DJANGO_SUPERUSER_PASSWORD'];
+// Una imagen PNG de un píxel: la que el editor del panel muestra al probar qué dirección guarda.
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
 
 const routeOf = (url) => (url.startsWith(ORIGIN) ? url.slice(ORIGIN.length) : url);
 
@@ -369,7 +380,9 @@ const CHECKS = [
   },
   {
     name: 'Cada imagen pide con su sizes el ancho al que se pinta',
-    widths: [951, 390],
+    // Las columnas de una rejilla cambian donde cabe una más, entre los cortes: también a 600,
+    // 1050, 1366 y 1600 px, donde las del sitio tienen otra cuenta que a 951 y a 390.
+    widths: [951, 390, 600, 1050, 1366, 1600],
     async run({ page }) {
       const wrong = new Map();
       let measured = 0;
@@ -1589,7 +1602,7 @@ const CHECKS = [
     },
   },
   {
-    name: 'En el panel, el editor de un texto abre habilitado, con su cuerpo, y lo que se escribe entra',
+    name: 'En el panel, el editor de un texto abre habilitado, con su cuerpo, lo que se escribe entra y las direcciones del sitio van desde la raíz',
     widths: [951, 375],
     async run({ page }) {
       const [username, password] = PANEL_ACCOUNT.map((name) => process.env[name]);
@@ -1652,6 +1665,31 @@ const CHECKS = [
       await page.keyboard.type(` ${mark}`);
       const typed = await page.evaluate(() => window.tinymce.get('id_body').getBody().textContent);
       expect(typed.includes(mark), `en el editor de «${title}», lo escrito no entró: termina en «${typed.slice(-60)}»`);
+      // Una imagen y un enlace del sitio con su dirección entera, como al pegarlos desde una página
+      // pública, y la imagen relativa de un cuerpo viejo: lo que enviaría el formulario los nombra
+      // desde la raíz, que es como los resuelve la página donde se publica el cuerpo. La imagen no
+      // existe y se sirve aquí.
+      const image = '/media/prueba-de-humo.png';
+      await page.route(ORIGIN + image, (route) =>
+        route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL })
+      );
+      const saved = await page.evaluate((image) => {
+        const instance = window.tinymce.get('id_body');
+        instance.insertContent(
+          `<p><img src="${location.origin}${image}" alt="Prueba de humo"> ` +
+            `<a href="${location.origin}/textos/">Textos</a> ` +
+            `<img src="../../../..${image}" alt="Prueba de humo, relativa"></p>`
+        );
+        instance.save();
+        const sent = new DOMParser().parseFromString(document.getElementById('id_body').value, 'text/html');
+        return [...sent.querySelectorAll('img[alt^="Prueba de humo"], a[href$="/textos/"]')].map(
+          (node) => node.getAttribute(node.tagName === 'A' ? 'href' : 'src')
+        );
+      }, image);
+      expect(
+        saved.join(' ') === `${image} /textos/ ${image}`,
+        `el editor de «${title}» guardaría ${saved.join(', ')}, y no desde la raíz: ${image}, /textos/, ${image}`
+      );
     },
   },
 ];

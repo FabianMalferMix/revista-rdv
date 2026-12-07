@@ -57,8 +57,10 @@ class ImageCleanupError(Exception):
 class MediaAsset(models.Model):
     """Biblioteca de imágenes. width/height son derivados del archivo (no editables)."""
 
-    # Anchos de los derivados para `srcset` (solo se generan los menores al original).
-    SRCSET_WIDTHS = (240, 480, 960, 1440)
+    # Anchos de los derivados para `srcset` (solo se generan los menores al original). El
+    # navegador descarga la primera copia que llega a lo que pide la imagen: la de 720 evita que
+    # una que pide 481 px, en la ventana o a 2x en el teléfono, descargue la de 960.
+    SRCSET_WIDTHS = (240, 480, 720, 960, 1440)
     # La obra de la portada va a sangre: pide copias más anchas y en formatos modernos. Se
     # hacen solo para la imagen elegida como portada (apps.showcase lo dice al servicio de
     # imágenes), no para cada imagen que se sube. Las calidades dejan la lámina del estreno

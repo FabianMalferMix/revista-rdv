@@ -20,7 +20,7 @@
       <li class="recording-card">
         <div class="rec-miniatura">
           {% if r.poster %}
-            <span class="riso-duo">{% sizes "poster-indice" as sizes %}{% responsive_img r.poster sizes=sizes %}</span>
+            <span class="riso-duo">{% sizes "poster-indice" recordings|length as sizes %}{% responsive_img r.poster sizes=sizes %}</span>
           {% else %}
             {# Sin cartel, la placa lleva el título: nunca un rectángulo azul vacío. #}
             {% include "media/partials/_caratula.html" with r=r only %}

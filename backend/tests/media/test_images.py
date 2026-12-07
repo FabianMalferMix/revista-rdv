@@ -33,6 +33,8 @@ def test_derivatives_and_dimensions_populated():
     assert (a.width, a.height) == (1000, 600)  # dimensiones pobladas/reparadas
     ss = a.srcset()
     assert "big__480w.jpg 480w" in ss
+    # Entre 480 y 960, la de 720: lo que pide de 481 a 720 px no descarga la de 960.
+    assert "big__720w.jpg 720w" in ss
     assert "big__960w.jpg 960w" in ss
     assert "big.jpg 1000w" in ss  # el original cierra el srcset
     assert a.file.storage.exists(a._derivative_name(480))

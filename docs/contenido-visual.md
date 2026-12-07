@@ -13,9 +13,9 @@
 3. El marcador queda en la biblioteca sin usarse; se puede borrar desde Recursos (todos
    llevan «provisional» en el texto alternativo, así que se filtran fácil).
 
-Los derivados para pantalla (480, 960 y 1440 px) se generan solos al subir; no hace falta
-preparar tamaños. La obra de la portada, además, sale en AVIF y WebP hasta 2560 px al
-elegirla en el perfil del sitio.
+Los derivados para pantalla (240, 480, 720, 960 y 1440 px) se generan solos al subir; no
+hace falta preparar tamaños. La obra de la portada, además, sale en AVIF y WebP hasta 2560 px
+al elegirla en el perfil del sitio.
 
 ## Lo que falta, pieza por pieza
 

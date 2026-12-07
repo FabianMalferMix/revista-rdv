@@ -12,6 +12,8 @@
      nivel          el nivel de su título: 2 si no se da, bajo el h1 de la página; 3 bajo el
                     título h2 de una sección
      sin_firma_de   la persona de la ficha: su firma no se repite en cada fila
+     miniaturas     el nombre de lo que mide la miniatura en `{% sizes %}`, si no es el de
+                    una lista que llena su carril
 {% endcomment %}
 <li class="article-card fila{% if a.cover_image %} fila--con-miniatura{% endif %}">
   {% if a.published_at %}<time class="meta fila-fecha" datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}
@@ -23,5 +25,5 @@
   <p class="meta fila-pie">
     {% if sin_firma_de %}{% firmas_sin a.bylines sin_firma_de as firmas %}{% else %}{% firmas_sin a.bylines None as firmas %}{% endif %}{% joined %}{% for c in firmas %}<a href="{{ c.get_absolute_url }}">{{ c.display_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% part %}{{ a.reading_time }} min{% endjoined %}
   </p>
-  {% if a.cover_image %}<span class="fila-miniatura riso-duo">{% sizes "miniatura-fila" as sizes %}{% responsive_img a.cover_image sizes=sizes decorativa=True %}</span>{% endif %}
+  {% if a.cover_image %}<span class="fila-miniatura riso-duo">{% firstof miniaturas "miniatura-fila" as miniatura %}{% sizes miniatura as sizes %}{% responsive_img a.cover_image sizes=sizes decorativa=True %}</span>{% endif %}
 </li>

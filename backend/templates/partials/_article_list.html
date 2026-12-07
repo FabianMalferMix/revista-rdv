@@ -8,9 +8,11 @@
      nivel          el nivel del título de cada fila (obligatorio): 2 bajo el h1 de la
                     página, 3 bajo el título h2 de una sección
      sin_firma_de   la persona de la ficha: su firma no se repite en cada fila
-{% endcomment %}<ul class="filas">
+     miniaturas     el nombre de lo que mide la miniatura de cada fila en `{% sizes %}`, si
+                    la lista no llena su carril
+{% endcomment %}{% firstof miniaturas "miniatura-fila" as miniatura %}<ul class="filas">
   {% for a in articles %}
-    {% if sin_firma_de %}{% include "partials/_article_card.html" with a=a nivel=nivel sin_firma_de=sin_firma_de only %}{% else %}{% include "partials/_article_card.html" with a=a nivel=nivel only %}{% endif %}
+    {% if sin_firma_de %}{% include "partials/_article_card.html" with a=a nivel=nivel sin_firma_de=sin_firma_de miniaturas=miniatura only %}{% else %}{% include "partials/_article_card.html" with a=a nivel=nivel miniaturas=miniatura only %}{% endif %}
   {% empty %}
     <li class="empty">Aún no hay publicaciones aquí.</li>
   {% endfor %}

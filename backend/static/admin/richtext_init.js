@@ -30,6 +30,13 @@ window.addEventListener("load", () => {
       // (NOTICE.md), y el editor la acepta sin consultar la red.
       license_key: "gpl",
       valid_elements: validElements,
+      // Una dirección del sitio se guarda desde la raíz («/media/…», sin el dominio). Por defecto,
+      // TinyMCE la escribe relativa a la ficha del panel donde se edita («../../../../media/…»),
+      // que no es la página donde se publica el cuerpo; y la relativa que ya estaba en un cuerpo
+      // se lee desde la raíz, como en la página pública, que no tiene tantos niveles.
+      document_base_url: `${window.location.origin}/`,
+      relative_urls: false,
+      remove_script_host: true,
     });
   });
 });

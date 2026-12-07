@@ -24,9 +24,11 @@ threads = _env_int("GUNICORN_THREADS", 4)
 # aunque todos sus hilos estén ocupados. El plazo de cada consulta lo pone statement_timeout
 # (config/settings.py).
 timeout = 30
-# Al pararlo, las peticiones en curso tienen este plazo para terminar; Docker espera más
-# antes de matar el proceso (stop_grace_period de web, en docker-compose.prod.yml).
-graceful_timeout = 30
+# Al pararlo, las peticiones en curso tienen este plazo para terminar: lo más que Caddy espera
+# una respuesta (su `write`, en infra/caddy/Caddyfile), como la de un guardado que copia imágenes
+# de otro sitio. Mientras, el proceso sigue avisando que está vivo. Docker espera más antes de
+# matarlo (stop_grace_period de web, en docker-compose.prod.yml).
+graceful_timeout = 60
 # Cada proceso se renueva tras unas mil peticiones, con un margen al azar para que no lo
 # hagan todos a la vez: acota lo que pueda crecer su memoria.
 max_requests = 1000
