@@ -242,8 +242,8 @@ PUBLIC_FIELDS = {
     },
     "showcase.WhereToBuy": {"publication", "label", "url", "position"},
     "showcase.PressMention": {
-        "title", "outlet", "author", "kind", "published_on", "url", "quote", "logo",
-        "published", "position", "created_at", "updated_at",
+        "title", "outlet", "author", "kind", "published_on", "url", "quote", "published",
+        "position", "created_at", "updated_at",
     },
     "showcase.Partner": {
         "name", "kind", "logo", "url", "description", "active", "position", "created_at",

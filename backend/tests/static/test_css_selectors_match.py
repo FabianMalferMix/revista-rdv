@@ -804,8 +804,8 @@ def _agenda(members):
 
 def _showcase(members):
     """El estante: una publicación de lomo oscuro, una de lomo claro y una sin tapa, de los tres
-    tipos que tienen lomo propio. Prensa y aliados con logo y sin él, y una convocatoria abierta
-    (el sello de la portada)."""
+    tipos que tienen lomo propio. Prensa con todos sus datos y con los justos, aliados con logo y
+    sin él, y una convocatoria abierta (el sello de la portada)."""
     dark, light = make_image("tapa-oscura"), make_image("tapa-clara")
     # El color del borde lo mide el servicio de imágenes después de la subida, fuera de la
     # petición: aquí se da el que mediría.
@@ -837,7 +837,6 @@ def _showcase(members):
         published_on=timezone.now().date(),
         url="https://example.org/",
         quote="Un colectivo que lee.",
-        logo=make_image("logo-medio"),
     )
     PressMention.objects.create(title="Mención", outlet="Diario")
     Partner.objects.create(

@@ -58,7 +58,6 @@ class PressMentionAdmin(admin.ModelAdmin):
     list_display = ["outlet", "title", "kind", "published_on", "published"]
     list_filter = ["published", "kind"]
     search_fields = ["title", "outlet", "author", "quote"]
-    autocomplete_fields = ["logo"]
 
 
 @admin.register(Partner)

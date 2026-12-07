@@ -1,5 +1,5 @@
 {
- "exported_at": "2026-12-07T20:11:31Z",
+ "exported_at": "2026-12-07T20:51:09Z",
  "objects": [
   {
    "model": "people.contributor",
@@ -1163,32 +1163,6 @@
     "width": 600,
     "height": 300,
     "created_at": "2026-10-08T18:06:15.286Z"
-   }
-  },
-  {
-   "model": "media.mediaasset",
-   "pk": 62,
-   "fields": {
-    "file": "assets/2026/10/logo-medio-2.png",
-    "alt_text": "Logo provisional · Radio Muestra",
-    "caption": "",
-    "credit": "Material genérico provisional (reemplazar por el real)",
-    "width": 600,
-    "height": 300,
-    "created_at": "2026-10-08T18:06:15.355Z"
-   }
-  },
-  {
-   "model": "media.mediaasset",
-   "pk": 63,
-   "fields": {
-    "file": "assets/2026/10/logo-medio-1.png",
-    "alt_text": "Logo provisional · Gaceta de Prueba",
-    "caption": "",
-    "credit": "Material genérico provisional (reemplazar por el real)",
-    "width": 600,
-    "height": 300,
-    "created_at": "2026-10-08T18:06:15.421Z"
    }
   },
   {
@@ -3435,7 +3409,6 @@
     "published_on": "2026-01-08",
     "url": "",
     "quote": "Uno de los colectivos más activos de la escena joven.",
-    "logo": 63,
     "published": true,
     "position": 0
    }
@@ -3453,7 +3426,6 @@
     "published_on": "2026-03-29",
     "url": "",
     "quote": "Leen como quien conversa: cerca, sin solemnidad.",
-    "logo": 62,
     "published": true,
     "position": 0
    }

@@ -24,7 +24,7 @@ from apps.devtools.placeholders import PLACEHOLDER_CREDIT, is_placeholder
 from apps.media.models import MediaAsset, Recording
 from apps.people.models import Contributor
 from apps.reviews.models import Work
-from apps.showcase.models import Partner, PressMention, Publication, SiteProfile
+from apps.showcase.models import Partner, Publication, SiteProfile
 from tests.factories import (
     make_event,
     make_photo,
@@ -71,8 +71,8 @@ def _credited(photo, credit):
 @pytest.fixture
 def unillustrated_content():
     """Un poco de cada cosa que lleva imagen, sin ninguna: dos integrantes, dos actividades (una
-    con tres fotos del colectivo), dos publicaciones, un registro, un aliado, una mención en
-    prensa, un texto y una obra reseñada."""
+    con tres fotos del colectivo), dos publicaciones, un registro, un aliado, un texto y una obra
+    reseñada."""
     for slug, name in (("fernanda-soto", "Fernanda Soto"), ("paula-miranda", "Paula Miranda")):
         Contributor.objects.create(slug=slug, display_name=name, is_member=True, active=True)
     with_photos = make_event(slug="recital-con-fotos", title="Recital con fotos")
@@ -83,9 +83,6 @@ def unillustrated_content():
     make_publication(slug="fanzine", title="Fanzine")
     make_recording(slug="recital-grabado", title="Recital grabado")
     Partner.objects.create(name="Fondo Imaginario de las Letras", kind=Partner.Kind.FINANCIAMIENTO)
-    PressMention.objects.create(
-        title="Nota de prueba", outlet="Gaceta de Prueba", kind=PressMention.Kind.NOTA
-    )
     make_published_article(slug="resena", title="Una reseña", type=ArticleType.RESENA)
     Work.objects.create(slug="libro-resenado", title="Libro reseñado", kind=Work.Kind.LIBRO)
 
