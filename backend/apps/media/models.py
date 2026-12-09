@@ -421,7 +421,18 @@ class Recording(TimestampedModel):
                 name="recording_file_or_embed",
                 condition=~(models.Q(file="") & models.Q(embed_url="")),
                 violation_error_message="Un registro necesita un archivo o un enlace para incrustar.",
-            )
+            ),
+            # El archivo solo puede ser de audio, y el pódcast y el aviso de la transcripción
+            # eligen por el tipo: un registro con archivo es de audio. Un video se publica con
+            # su enlace para incrustar.
+            models.CheckConstraint(
+                name="recording_file_is_audio",
+                condition=models.Q(file="") | models.Q(kind="audio"),
+                violation_error_message=(
+                    "Un archivo solo puede ser de audio: elige el tipo «Audio». Un video se "
+                    "publica con su enlace para incrustar."
+                ),
+            ),
         ]
 
     def __str__(self):

@@ -53,7 +53,7 @@ def test_las_imagenes_no_heredan_el_alto_del_atributo_html():
     foto apaisada de la galería saldrían estiradas a lo alto. El HTML es correcto: solo la
     hoja lo evita.
     """
-    regla = css.rule((), "img, video")
+    regla = css.rule((), "img")
     assert regla["height"] == "auto", "sin height:auto el alto del atributo HTML se aplica literal"
     assert regla["max-width"] == "100%", "una imagen más ancha que su caja desbordaría la página"
 

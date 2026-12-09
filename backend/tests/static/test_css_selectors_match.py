@@ -711,9 +711,8 @@ def _work(members, guest):
 
 def _recordings(members, poems, event):
     """Los cinco registros destacados de la tirada: con póster, sin imagen, con la foto de su
-    evento, de audio con su poema y de título largo. Fuera de ella, un video subido como archivo
-    (con su poema), un audio con póster y un enlace que no se incrusta (que la búsqueda
-    encuentra junto a las integrantes)."""
+    evento, de audio con su poema y de título largo. Fuera de ella, un audio con póster y un
+    enlace que no se incrusta (que la búsqueda encuentra junto a las integrantes)."""
     con_poster = make_recording(
         slug="con-poster",
         title="Con póster",
@@ -745,10 +744,6 @@ def _recordings(members, poems, event):
         featured=True,
         position=4,
     )
-    poems[2].recording = make_recording(
-        slug="video-subido", title="Video subido", embed_url="", file=_audio("lectura.mp3")
-    )
-    poems[2].save()
     make_recording(
         slug="audio-con-poster",
         title="Audio con póster",
