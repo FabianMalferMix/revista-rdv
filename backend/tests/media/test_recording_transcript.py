@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from apps.content.models import EditorialStatus, Poem
 from apps.media.models import Recording
-from tests.factories import publish
+from tests.factories import admin_form_fields, publish
 
 pytestmark = pytest.mark.django_db
 TRANSCRIPT = "Primero se presenta el colectivo.\n\nDespués, el poema completo."
@@ -72,24 +72,6 @@ def test_the_linked_poem_is_offered_next_to_the_player(client):
     assert soup.select_one("details.registro-transcripcion") is None
 
 
-def _form_data(page, form_id):
-    form = BeautifulSoup(page.content, "html.parser").select_one(f"form#{form_id}")
-    data = {}
-    for field in form.select("input[name], textarea[name], select[name]"):
-        if field.get("type") in {"submit", "checkbox", "file"} or field["name"].startswith("_"):
-            continue
-        if field.name == "select":
-            chosen = [option["value"] for option in field.select("option[selected]")]
-            if field.has_attr("multiple"):
-                if chosen:
-                    data[field["name"]] = chosen
-                continue
-            data[field["name"]] = chosen[0] if chosen else ""
-        else:
-            data[field["name"]] = field.text if field.name == "textarea" else field.get("value", "")
-    return data
-
-
 @pytest.mark.parametrize(("transcript", "warned"), [("", True), (TRANSCRIPT, False)])
 def test_the_panel_warns_about_a_published_audio_with_nothing_to_read(
     client, editor, transcript, warned
@@ -98,16 +80,18 @@ def test_the_panel_warns_about_a_published_audio_with_nothing_to_read(
     url = reverse("admin:media_recording_change", args=[recording.pk])
     client.force_login(editor)
     data = {
-        **_form_data(client.get(url), "recording_form"),
+        **admin_form_fields(client.get(url).content, "recording_form"),
         "published": "on",
         "transcript": transcript,
     }
-    response = client.post(url, data, follow=True)
-    messages = [str(m) for m in response.context["messages"]]
-    assert any(
-        "fue modificado" in m or "se cambió" in m or "correctamente" in m for m in messages
-    ), messages
-    assert any("sin transcripción ni poema enlazado" in m for m in messages) is warned
+    page = BeautifulSoup(client.post(url, data, follow=True).content, "html.parser")
+    notices = page.select("ul.messagelist li")
+    assert ["success"] in [notice["class"] for notice in notices]  # control: se guardó
+    warnings = [
+        " ".join(notice.get_text().split()) for notice in notices if "warning" in notice["class"]
+    ]
+    expected = ["“Lectura en la plaza” está publicado sin transcripción ni poema enlazado"]
+    assert [warning.split(":")[0] for warning in warnings] == (expected if warned else [])
     assert Recording.objects.get(pk=recording.pk).transcript == transcript
 
 

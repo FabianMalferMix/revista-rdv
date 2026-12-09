@@ -15,7 +15,6 @@ import secrets
 import pytest
 import sentry_sdk
 from django.urls import reverse
-from django.utils import timezone
 from kombu.exceptions import OperationalError as BrokerError
 
 from apps.community import views
@@ -23,21 +22,11 @@ from apps.community.models import NewsletterSubscriber
 from apps.community.tasks import send_confirmation_email
 from config import redaction
 from config.redaction import sentry_before_send
+from tests.factories import make_pending_subscriber
 
 pytestmark = pytest.mark.django_db
 EMAIL = "ana.prueba@example.com"
 NAME = "Ana Prueba"
-
-
-def _pending():
-    # Tokens al azar, como los reales: Sentry adjunta las líneas de código vecinas de cada
-    # marco, y un token escrito aquí aparecería en ellas.
-    return NewsletterSubscriber.objects.create(
-        email=EMAIL,
-        token=secrets.token_urlsafe(),
-        confirm_token=secrets.token_urlsafe(),
-        confirm_token_at=timezone.now(),
-    )
 
 
 def _secrets(sub):
@@ -85,7 +74,7 @@ def test_a_failed_confirmation_email_reaches_sentry_without_personal_data(
     la dirección, en el error que llega a Sentry: al primer intento si el rechazo es definitivo,
     y tras el último reintento si es temporal y no se levanta."""
     smtp_server.script["RCPT"] = reply  # en todas las sesiones
-    sub = _pending()
+    sub = make_pending_subscriber(email=EMAIL)
     send_confirmation_email.apply(args=[sub.pk])
     assert smtp_server.sessions == sessions  # control: el caso tomó su camino
 
@@ -165,7 +154,7 @@ def test_la_redaccion_nunca_rompe_el_reporte():
 
 @pytest.mark.parametrize("name", ["community:confirm", "community:unsubscribe"])
 def test_token_pages_send_no_referrer(client, name):
-    sub = _pending()
+    sub = make_pending_subscriber(email=EMAIL)
     token = sub.confirm_token if name == "community:confirm" else sub.token
     assert client.get(reverse(name, args=[token]))["Referrer-Policy"] == "no-referrer"
     # Control positivo: el resto del sitio mantiene su política.

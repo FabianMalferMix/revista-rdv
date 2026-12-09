@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.agenda.models import EventPhoto
+from apps.agenda.templatetags.gallery import MOSAIC_COLUMNS, MOSAIC_GAP, photo_sizes
 from apps.people.models import Contributor
 from tests import css
 from tests.factories import make_event, make_image, make_recording, soup
@@ -38,10 +39,6 @@ def _fotos(evento, cuantas, desde=0):
         )
 
 
-def _sopa(client, evento):
-    return soup(client, evento.get_absolute_url())
-
-
 # ── El afiche y lo que va a su lado ───────────────────────────────────────
 
 
@@ -50,7 +47,7 @@ def test_el_afiche_lleva_su_pie_con_lo_que_es_y_de_quien(client):
     afiche.caption = "Cartel de la lectura"
     afiche.credit = "Diseño: Ana Pérez"
     afiche.save()
-    sopa = _sopa(client, _evento(poster=afiche))
+    sopa = soup(client, _evento(poster=afiche).get_absolute_url())
     assert "ficha-cabecera--afiche" in sopa.select_one(".ficha-cabecera")["class"], "a 320 px"
     figura = sopa.select_one(".ficha-medio")
     assert figura.name == "figure"
@@ -58,7 +55,9 @@ def test_el_afiche_lleva_su_pie_con_lo_que_es_y_de_quien(client):
 
 
 def test_un_afiche_sin_pie_ni_credito_no_lleva_una_linea_que_solo_diga_afiche(client):
-    figura = _sopa(client, _evento(poster=make_image("afiche"))).select_one(".ficha-medio")
+    figura = soup(client, _evento(poster=make_image("afiche")).get_absolute_url()).select_one(
+        ".ficha-medio"
+    )
     assert figura.img is not None
     assert figura.figcaption is None
 
@@ -72,7 +71,7 @@ def test_quienes_participan_y_los_registros_van_junto_al_afiche(client):
     )
     make_recording(slug="registro", title="Registro del recital", event=evento)
     make_recording(slug="oculto", title="Registro oculto", event=evento, published=False)
-    texto = _sopa(client, evento).select_one(".ficha-cabecera .ficha-texto")
+    texto = soup(client, evento.get_absolute_url()).select_one(".ficha-cabecera .ficha-texto")
     assert [h2.get_text() for h2 in texto.select("h2.rotulo")] == ["Participan", "Registros"]
     assert texto.find("a", string="Poeta Uno") is not None
     assert texto.find("a", string="Registro del recital") is not None
@@ -87,7 +86,7 @@ def test_el_mosaico_lleva_seis_fotos_y_las_demas_se_abren_sin_javascript(client)
     número en la vista ampliada, también las que no caben en el mosaico."""
     evento = _evento()
     _fotos(evento, 8)
-    sopa = _sopa(client, evento)
+    sopa = soup(client, evento.get_absolute_url())
     assert len(sopa.select(".photo-grid > li")) == 6
     mas = sopa.select_one("details.mas-fotos")
     assert mas.summary.get_text() == "Ver las 8 fotos"
@@ -105,7 +104,7 @@ def test_el_mosaico_lleva_seis_fotos_y_las_demas_se_abren_sin_javascript(client)
 def test_con_seis_fotos_o_menos_no_hay_nada_que_desplegar(client):
     evento = _evento()
     _fotos(evento, 6)
-    sopa = _sopa(client, evento)
+    sopa = soup(client, evento.get_absolute_url())
     assert len(sopa.select(".photo-grid > li")) == 6
     assert sopa.select_one(".mas-fotos") is None
 
@@ -115,7 +114,7 @@ def test_el_pie_de_cada_foto_se_lee_en_su_texto_alternativo_y_en_la_vista_amplia
     es el texto alternativo de la miniatura y va en el pie de la vista ampliada."""
     evento = _evento()
     _fotos(evento, 3)
-    sopa = _sopa(client, evento)
+    sopa = soup(client, evento.get_absolute_url())
     fotos = sopa.select(".photo-grid > li")
     assert [li.a.img["alt"] for li in fotos] == ["Foto 1", "Foto 2", "Foto 3"]
     assert all(li.find("span", class_="muted", recursive=False) is None for li in fotos)
@@ -156,7 +155,6 @@ def test_each_photo_asks_for_the_size_it_takes_in_the_mosaic(total, first, rest)
     """Cada miniatura pide el ancho que ocupa en el mosaico, aquí en una ventana de 1700 px: con
     una foto, todo el carril; con dos, cuatro o cinco, la primera va a medias; con tres o seis,
     a doble tamaño."""
-    from apps.agenda.templatetags.gallery import photo_sizes
 
     assert round(css.sizes_at(photo_sizes(1, total), 1700)) == first
     if rest:
@@ -167,7 +165,6 @@ def test_each_photo_asks_for_the_size_it_takes_in_the_mosaic(total, first, rest)
 def test_the_first_of_six_photos_asks_for_what_it_paints_at_every_width(viewport, width):
     """El carril encoge con la ventana, menos sus dos medianiles: la primera de seis fotos pide
     sus cuatro columnas de lo que mide el carril a ese ancho, del teléfono al monitor grande."""
-    from apps.agenda.templatetags.gallery import photo_sizes
 
     assert round(css.sizes_at(photo_sizes(1, 6), viewport)) == width
 
@@ -193,7 +190,6 @@ def test_the_mosaic_sizes_split_each_lane_of_the_sheet_into_its_columns():
     columnas, el hueco y cada valor del carril los decide la hoja, y la etiqueta los repite
     porque no puede leerla: una foto sola pide el carril entero en cada tramo de `--wide`,
     desde que la ventana deja que lo llene hasta el último píxel antes del tramo siguiente."""
-    from apps.agenda.templatetags.gallery import MOSAIC_COLUMNS, MOSAIC_GAP, photo_sizes
 
     rejilla = css.rule((), ".photo-grid, .photo-grid-resto")
     assert rejilla["grid-template-columns"] == f"repeat({MOSAIC_COLUMNS}, minmax(0, 1fr))"

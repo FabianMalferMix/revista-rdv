@@ -5,61 +5,45 @@ from datetime import timedelta
 import pytest
 from django.conf import settings
 from django.core import mail
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.community import models
 from apps.community.models import CONFIRM_TOKEN_TTL, NewsletterSubscriber
+from apps.community.tasks import send_confirmation_email
 from apps.community.views import ALTA_NEUTRA
-from tests.factories import soup
+from tests.factories import make_pending_subscriber, soup
 
 pytestmark = pytest.mark.django_db
 S = NewsletterSubscriber.Status
-LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
-
-
-def _pendiente(**extra):
-    datos = {
-        "email": "alguien@example.com",
-        "token": "tok-baja",
-        "confirm_token": "tok-confirm",
-        "confirm_token_at": timezone.now(),
-        "status": S.PENDING,
-    }
-    datos.update(extra)
-    return NewsletterSubscriber.objects.create(**datos)
-
-
 # ── Los escáneres de correo no pueden confirmar ───────────
 
 
-def test_un_get_no_confirma_la_suscripcion():
+def test_un_get_no_confirma_la_suscripcion(client):
     """Un GET no confirma: los escáneres de enlaces y las pasarelas antivirus visitan por GET
     todo lo que llega en un mensaje, y si el GET confirmara, el doble opt-in no probaría nada."""
-    from django.test import Client
-
-    sub = _pendiente()
-    resp = Client().get(reverse("community:confirm", args=[sub.confirm_token]))
+    sub = make_pending_subscriber()
+    resp = client.get(reverse("community:confirm", args=[sub.confirm_token]))
     assert resp.status_code == 200  # muestra el botón…
     sub.refresh_from_db()
     assert sub.status == S.PENDING  # …pero no confirma
 
 
-def test_un_get_no_da_de_baja():
-    from django.test import Client
-
-    sub = _pendiente(status=S.CONFIRMED)
-    Client().get(reverse("community:unsubscribe", args=[sub.token]))
+def test_un_get_no_da_de_baja(client):
+    sub = make_pending_subscriber(status=S.CONFIRMED)
+    url = reverse("community:unsubscribe", args=[sub.token])
+    form = soup(client, url).select_one("form[method=post]")
+    assert form["action"] == url  # muestra el botón…
+    assert form.button.get_text(strip=True) == "Darme de baja"
     sub.refresh_from_db()
-    assert sub.status == S.CONFIRMED
+    assert sub.status == S.CONFIRMED  # …pero no da de baja
+    client.post(url)
+    sub.refresh_from_db()
+    assert sub.status == S.UNSUBSCRIBED  # control: el botón sí
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_el_correo_anuncia_el_un_clic():
-    from apps.community.tasks import send_confirmation_email
-
-    sub = _pendiente()
+    sub = make_pending_subscriber()
     send_confirmation_email(sub.pk)
     cabeceras = mail.outbox[0].extra_headers
     baja = f"{settings.SITE_URL}{reverse('community:unsubscribe', args=[sub.token])}"
@@ -71,7 +55,9 @@ def test_el_correo_anuncia_el_un_clic():
 
 
 def test_el_enlace_de_confirmacion_caduca(client):
-    sub = _pendiente(confirm_token_at=timezone.now() - CONFIRM_TOKEN_TTL - timedelta(minutes=1))
+    sub = make_pending_subscriber(
+        confirm_token_at=timezone.now() - CONFIRM_TOKEN_TTL - timedelta(minutes=1)
+    )
     resp = client.post(reverse("community:confirm", args=[sub.confirm_token]))
     assert resp.status_code == 404
     sub.refresh_from_db()
@@ -84,22 +70,17 @@ def test_the_expired_link_page_states_the_real_lifetime(client, monkeypatch):
     página, porque da 404 (test_el_token_de_confirmacion_es_de_un_solo_uso)."""
     monkeypatch.setattr(models, "CONFIRM_TOKEN_TTL", timedelta(hours=72))
     now = timezone.now()
-    _pendiente(confirm_token="tok-viejo", confirm_token_at=now - timedelta(hours=80))
-    _pendiente(
-        email="otra@example.com",
-        token="tok-baja-2",
-        confirm_token="tok-reciente",
-        confirm_token_at=now - timedelta(hours=60),
-    )
-    expired = soup(client, reverse("community:confirm", args=["tok-viejo"]))
+    old = make_pending_subscriber(confirm_token_at=now - timedelta(hours=80))
+    recent = make_pending_subscriber(confirm_token_at=now - timedelta(hours=60))
+    expired = soup(client, reverse("community:confirm", args=[old.confirm_token]))
     assert "caducan a las 72 horas. Vuelve a suscribirte" in expired.select_one(".dek").get_text()
     # Control: con 60 horas, el otro enlace aún vale (con 48 ya habría caducado).
-    valid = soup(client, reverse("community:confirm", args=["tok-reciente"]))
+    valid = soup(client, reverse("community:confirm", args=[recent.confirm_token]))
     assert valid.select_one("form .btn").get_text(strip=True) == "Confirmar mi suscripción"
 
 
 def test_el_token_de_confirmacion_es_de_un_solo_uso(client):
-    sub = _pendiente()
+    sub = make_pending_subscriber()
     token = sub.confirm_token
     assert client.post(reverse("community:confirm", args=[token])).status_code == 200
     # Reutilizar el enlace ya no vale: el token se consumió.
@@ -108,7 +89,9 @@ def test_el_token_de_confirmacion_es_de_un_solo_uso(client):
 
 def test_el_enlace_de_baja_no_caduca_nunca(client):
     """Un enlace de baja que deja de funcionar es un problema legal, no una mejora."""
-    sub = _pendiente(status=S.CONFIRMED, confirm_token_at=timezone.now() - timedelta(days=900))
+    sub = make_pending_subscriber(
+        status=S.CONFIRMED, confirm_token_at=timezone.now() - timedelta(days=900)
+    )
     sub.created_at = timezone.now() - timedelta(days=900)
     sub.save()
     resp = client.post(reverse("community:unsubscribe", args=[sub.token]))
@@ -117,21 +100,19 @@ def test_el_enlace_de_baja_no_caduca_nunca(client):
     assert sub.status == S.UNSUBSCRIBED
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_reintentar_el_alta_emite_un_token_de_confirmacion_nuevo(client):
     # Pasado el tope de reenvío (dentro de él, el alta repetida no reenvía nada).
-    sub = _pendiente(confirm_token_at=timezone.now() - timedelta(minutes=11))
-    primero = sub.confirm_token
+    sub = make_pending_subscriber(confirm_token_at=timezone.now() - timedelta(minutes=11))
+    primero, baja = sub.confirm_token, sub.token
     client.post(reverse("community:subscribe"), {"email": sub.email, "apodo": ""})
     sub.refresh_from_db()
     assert sub.confirm_token != primero
-    assert sub.token == "tok-baja", "el token de baja debe permanecer estable"
+    assert sub.token == baja, "el token de baja debe permanecer estable"
 
 
 # ── Sin oráculo de pertenencia ────────────────────────────
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_el_alta_no_revela_si_la_direccion_ya_estaba_suscrita(client):
     """El alta responde lo mismo a una dirección suscrita y a una nueva: un mensaje distinto
     («Ya estabas suscrito/a») dejaría a cualquiera comprobar si una dirección concreta está en
@@ -152,7 +133,6 @@ def test_el_alta_no_revela_si_la_direccion_ya_estaba_suscrita(client):
     assert marca in ya_suscrita and marca in nueva
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_el_honeypot_tambien_responde_igual(client, django_capture_on_commit_callbacks):
     """Un bot no debe distinguirse por la respuesta."""
     with django_capture_on_commit_callbacks(execute=True):

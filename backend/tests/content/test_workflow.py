@@ -1,13 +1,23 @@
+"""El flujo editorial: las transiciones y la publicación programada.
+
+Una transición comprueba quién la pide y desde qué estado, y deja su entrada en la bitácora; la
+autora envía lo suyo a revisión, pero no publica. Programar exige una fecha futura. La tarea que
+publica lo vencido lo publica una sola vez: en una segunda corrida, con una copia vieja de la
+pieza en memoria o al reintentar tras un corte de la base. Si la base no vuelve, la tarea termina
+en error tras tres reintentos, y la pieza sigue programada.
+"""
+
 from datetime import timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied
+from django.db import OperationalError
 from django.utils import timezone
 
 from apps.content import workflow
 from apps.content.models import EditorialStatus, EditorialTransition
 from apps.content.tasks import publish_due_items
-from tests.factories import make_article
+from tests.factories import make_article, make_poem
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
@@ -94,12 +104,48 @@ def test_perform_transition_rechecks_state_under_lock(editor):
     assert EditorialTransition.objects.for_item(article).filter(to_status=S.PUBLISHED).count() == 1
 
 
-def test_publish_due_items_declares_resilience_policy():
-    """La tarea de publicación programada reintenta ante errores transitorios de BD y
-    confirma el mensaje al terminar (acks_late): si cae el worker entero a mitad de la
-    tarea, Redis la reentrega, y como es idempotente no publica dos veces."""
-    from django.db import OperationalError
+def test_a_run_cut_short_by_the_database_is_retried_without_repeating_anything(
+    monkeypatch, task_failures_stay_in_the_task
+):
+    """Si la base deja de responder a mitad de la corrida, Celery la reintenta: se publica lo que
+    faltaba, y lo ya publicado no se repite en la bitácora."""
+    due = timezone.now() - timedelta(minutes=1)
+    article = make_article(status=S.SCHEDULED, published_at=due)
+    poem = make_poem(status=S.SCHEDULED, published_at=due)
+    transition = workflow.perform_transition
+    reached = []
 
-    assert OperationalError in publish_due_items.autoretry_for
-    assert publish_due_items.retry_kwargs["max_retries"] == 3
-    assert publish_due_items.acks_late is True
+    def cut_short(item, *args, **kwargs):
+        reached.append(item)
+        if len(reached) == 2:
+            raise OperationalError("la base no responde")
+        return transition(item, *args, **kwargs)
+
+    monkeypatch.setattr(workflow, "perform_transition", cut_short)
+    assert publish_due_items.apply().state == "SUCCESS"
+    first, failed, retried = reached
+    assert retried == failed != first  # se reintenta la que falló; la publicada, no
+    for item in (article, poem):
+        item.refresh_from_db()
+        assert item.status == S.PUBLISHED
+        assert [entry.note for entry in item.transitions] == ["Publicación programada."]
+
+
+def test_a_database_that_never_answers_ends_the_run_after_three_retries(
+    monkeypatch, task_failures_stay_in_the_task
+):
+    """Una base que no vuelve no deja la tarea reintentando sin fin: tras tres reintentos, la
+    corrida termina en error y la pieza sigue programada para la siguiente."""
+    article = make_article(status=S.SCHEDULED, published_at=timezone.now() - timedelta(minutes=1))
+    reached = []
+
+    def down(item, *args, **kwargs):
+        reached.append(item)
+        raise OperationalError("la base no responde")
+
+    monkeypatch.setattr(workflow, "perform_transition", down)
+    result = publish_due_items.apply()
+    assert (result.state, type(result.result)) == ("FAILURE", OperationalError)
+    assert reached == [article] * 4  # el intento y tres reintentos
+    article.refresh_from_db()
+    assert article.status == S.SCHEDULED

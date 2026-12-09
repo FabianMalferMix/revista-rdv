@@ -7,14 +7,18 @@ y el inválido, por qué. Los tipos se ofrecen con su nombre y se guardan sin ti
 es de texto y sin etiqueta, y `Call.objects.open_now()` da solo las convocatorias abiertas.
 """
 
+from datetime import timedelta
+
 import pytest
 from bs4 import BeautifulSoup
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.submissions.forms import SubmissionForm
-from apps.submissions.models import Submission
+from apps.submissions.models import Call, Submission
+from tests.factories import soup
 
 pytestmark = pytest.mark.django_db
 
@@ -33,12 +37,16 @@ def _data(**over):
 
 
 def test_submit_page_shows_consent_note(client):
-    from django.urls import reverse
-
-    resp = client.get(reverse("submissions:submit"))
-    assert resp.status_code == 200
-    assert b"pol\xc3\xadtica de privacidad" in resp.content
-    assert reverse("content:page_detail", args=["privacidad"]).encode() in resp.content
+    """El formulario dice qué datos se tratan y remite a la política de privacidad. Se mira
+    dentro del formulario: el alta del boletín, en el pie, también enlaza a la privacidad."""
+    form = soup(client, reverse("submissions:submit")).select_one("form.form")
+    note = form.select_one(".news-consent")
+    assert " ".join(note.get_text().split()) == (
+        "Al enviar tu propuesta aceptas que tratemos tu nombre, correo y el material adjunto "
+        "para evaluarla, conforme a nuestra política de privacidad. Si tu propuesta se rechaza "
+        "o la retiras, tus datos se eliminan pasado un tiempo."
+    )
+    assert note.select_one("a")["href"] == reverse("content:page_detail", args=["privacidad"])
 
 
 def test_invalid_type_choice():
@@ -84,8 +92,6 @@ def test_rejects_binary_disguised_as_txt():
 def test_submit_rate_limited_rehydrates_form(client, frozen_rate_limit_window):
     """Al superar el rate-limit, el formulario conserva lo escrito por el usuario
     (título y cuerpo) en vez de descartarlo."""
-    from django.urls import reverse
-
     url = reverse("submissions:submit")
     data = _data(title="Mi Título Único", body="Un cuerpo memorable y distinto.")
     for _ in range(10):  # agota el rate 10/h
@@ -102,13 +108,10 @@ def test_submit_rate_limited_rehydrates_form(client, frozen_rate_limit_window):
 
 def test_el_formulario_dice_que_dato_es_cada_campo(client):
     """`autocomplete` deja que el navegador rellene nombre y correo (WCAG 1.3.5)."""
-    from bs4 import BeautifulSoup
-    from django.urls import reverse
-
-    soup = BeautifulSoup(client.get(reverse("submissions:submit")).content, "html.parser")
-    assert soup.find("input", {"name": "author_name"})["autocomplete"] == "name"
-    assert soup.find("input", {"name": "author_email"})["autocomplete"] == "email"
-    assert "Campo obligatorio" in soup.select_one(".form-leyenda").get_text()
+    page = soup(client, reverse("submissions:submit"))
+    assert page.find("input", {"name": "author_name"})["autocomplete"] == "name"
+    assert page.find("input", {"name": "author_email"})["autocomplete"] == "email"
+    assert "Campo obligatorio" in page.select_one(".form-leyenda").get_text()
 
 
 def test_cada_campo_invalido_apunta_a_un_error_que_existe(client):
@@ -117,19 +120,16 @@ def test_cada_campo_invalido_apunta_a_un_error_que_existe(client):
     Con los errores en <p> sueltos, la referencia apuntaría a nada: un lector de pantalla
     anunciaría «inválido» sin decir por qué.
     """
-    from bs4 import BeautifulSoup
-    from django.urls import reverse
-
     datos = {"author_name": "", "author_email": "no-es-un-correo", "type": "resena", "title": ""}
-    soup = BeautifulSoup(client.post(reverse("submissions:submit"), datos).content, "html.parser")
+    page = BeautifulSoup(client.post(reverse("submissions:submit"), datos).content, "html.parser")
 
-    invalidos = soup.select('[aria-invalid="true"]')
+    invalidos = page.select('[aria-invalid="true"]')
     assert len(invalidos) >= 3, "se esperaban al menos nombre, correo y título como inválidos"
     for campo in invalidos:
         referencias = campo.get("aria-describedby", "").split()
         assert referencias, f"{campo.get('name')} es inválido y no dice por qué"
         for ref in referencias:
-            destino = soup.find(id=ref)
+            destino = page.find(id=ref)
             assert destino is not None, (
                 f"aria-describedby de {campo.get('name')} apunta a «{ref}», que no existe"
             )
@@ -138,12 +138,6 @@ def test_cada_campo_invalido_apunta_a_un_error_que_existe(client):
 
 def test_open_now_solo_devuelve_las_convocatorias_abiertas():
     """El formulario de envío y el sello de la portada preguntan lo mismo."""
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from apps.submissions.models import Call
-
     ahora = timezone.now()
     abierta = Call.objects.create(
         slug="abierta",
@@ -166,10 +160,10 @@ def test_open_now_solo_devuelve_las_convocatorias_abiertas():
     assert list(Call.objects.open_now()) == [abierta]
 
 
-def test_the_types_on_offer_keep_their_names_and_their_keys_lose_the_accents(client):
-    """Los tipos que se ofrecen no cambian; sus claves, sin tilde, son las que se guardan."""
-    sopa = BeautifulSoup(client.get(reverse("submissions:submit")).content, "html.parser")
-    opciones = sopa.select('select[name="type"] option')
+def test_each_type_on_offer_has_its_name_and_an_unaccented_key(client):
+    """El formulario ofrece cada tipo por su nombre; la clave que se guarda va sin tilde, y la
+    propuesta guardada vuelve a decir el nombre."""
+    opciones = soup(client, reverse("submissions:submit")).select('select[name="type"] option')
     assert [o.get_text() for o in opciones] == [
         "Reseña",
         "Ensayo",
@@ -195,8 +189,7 @@ def test_the_database_refuses_a_type_that_is_not_on_offer():
 def test_the_honeypot_is_a_text_field_without_label(client):
     """Un `<input type="hidden">` lo devuelven vacío los bots: el campo trampa es de texto, sin
     etiqueta y fuera del tabulador y del lector. Que no se vea lo mira la prueba de humo."""
-    sopa = BeautifulSoup(client.get(reverse("submissions:submit")).content, "html.parser")
-    form = sopa.select_one("form.form")
+    form = soup(client, reverse("submissions:submit")).select_one("form.form")
     trampa = form.select_one('input[name="apodo"]')
     assert trampa["type"] == "text" and "hp" in trampa["class"]
     assert trampa["tabindex"] == "-1" and trampa["aria-hidden"] == "true"

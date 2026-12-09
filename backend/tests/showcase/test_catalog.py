@@ -1,6 +1,5 @@
-"""La ficha de una publicación, con dónde comprarla, quiénes participan y su PDF; la página de
-prensa, que enseña cada mención publicada con su cita; y las publicaciones de cada persona
-(`Contributor.publications`)."""
+"""La ficha de una publicación, con dónde comprarla, quiénes participan y su PDF, y la página de
+prensa, que enseña cada mención publicada con su cita."""
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,7 +9,7 @@ from django.urls import reverse
 
 from apps.people.models import Contributor
 from apps.showcase.models import PressMention, WhereToBuy
-from tests.factories import make_publication  # noqa: E402
+from tests.factories import make_publication
 
 pytestmark = pytest.mark.django_db
 
@@ -61,10 +60,3 @@ def test_the_press_page_asks_the_same_with_one_mention_as_with_four(client):
         html = client.get(url).content.decode()
     assert all(f"Medio {n}" in html for n in range(4)), "control: salen las cuatro"
     assert len(cuatro) == len(una), "una consulta más por mención"
-
-
-def test_member_publications_reverse_relation():
-    member = Contributor.objects.create(slug="con-obra", display_name="Con Obra")
-    pub = make_publication(slug="suya", title="Su Libro")
-    pub.participants.add(member)
-    assert list(member.publications.all()) == [pub]

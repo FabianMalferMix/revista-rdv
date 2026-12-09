@@ -18,7 +18,6 @@ from tests import css
 
 RAIZ = settings.BASE_DIR
 CABECERA_JS = (RAIZ / "static" / "js" / "cabecera.js").read_text()
-BUSCADOR_JS = (RAIZ / "static" / "js" / "buscador.js").read_text()
 
 # La marca va en <html>, el único elemento que la lleva: la hoja no lo nombra.
 ARRIBA = '[data-barra="arriba"]'
@@ -118,7 +117,7 @@ def test_la_franja_no_tapa_lo_que_pasa_junto_a_la_capsula():
             for d in regla.declarations
         )
     ]
-    assert not con_fondo, f"la franja de la cápsula vuelve a tapar el contenido: {con_fondo}"
+    assert not con_fondo, f"la franja de la cápsula tapa el contenido: {con_fondo}"
 
 
 def test_la_transicion_no_deja_la_cabecera_vacia():
@@ -140,9 +139,9 @@ def test_el_guion_solo_cambia_un_atributo():
 def test_enfocar_la_cabecera_no_desplaza_la_pagina():
     """El margen de los controles de la cabecera descuenta exactamente el relleno de la
     página: sin eso, con el scroll-padding, tabular por la cabecera a mitad de página, o
-    cerrar la lupa con Escape, haría saltar la página unos 450 px."""
+    cerrar la lupa con Escape, haría saltar la página unos 450 px. Lo que hace el navegador,
+    a media portada, lo mira la prueba de humo (tools/ux/browser-smoke.js)."""
     relleno = css.rule((), "html")["scroll-padding-top"]
     assert relleno == "calc(var(--alto-cabecera) + var(--s2))"
     margen = css.rule((), ".masthead :is(a, summary, input)")["scroll-margin-top"]
     assert margen == f"calc(-1 * ({relleno.removeprefix('calc(').removesuffix(')')}))"
-    assert "focus({ preventScroll: true })" in BUSCADOR_JS

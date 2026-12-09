@@ -2,8 +2,8 @@
 
 Lo abre la identidad del colectivo (el sello, de dónde es y desde cuándo, el correo y el
 Instagram): al llegar al final de una página, se sabe de quién es. El mapa no repite el correo
-ni el Instagram. Enlaza a las páginas de privacidad y de cookies, con la nota de consentimiento
-del boletín.
+ni el Instagram. Cierra con lo legal (privacidad, cookies, términos) y lleva el alta del
+boletín con su nota de consentimiento.
 """
 
 import pytest
@@ -76,7 +76,18 @@ def test_the_phone_menu_ends_press_and_management_with_the_contact_address(clien
 
 
 def test_footer_has_legal_links_and_consent(client):
-    content = client.get(reverse("site:home")).content
-    assert reverse("content:page_detail", args=["privacidad"]).encode() in content
-    assert reverse("content:page_detail", args=["cookies"]).encode() in content
-    assert b"pol\xc3\xadtica de privacidad" in content  # nota de consentimiento del form
+    """El pie cierra con lo legal, y el alta del boletín que lleva remite a la política de
+    privacidad. Se mira dentro del pie: la nota del boletín también enlaza a la privacidad."""
+    pie = soup(client, reverse("site:home")).select_one("footer.site-foot")
+    legal = {a.get_text(): a["href"] for a in pie.select(".foot-legal a")}
+    privacy = reverse("content:page_detail", args=["privacidad"])
+    assert legal == {
+        "Privacidad": privacy,
+        "Cookies": reverse("content:page_detail", args=["cookies"]),
+        "Términos y derechos": reverse("content:page_detail", args=["terminos"]),
+    }
+    consent = pie.select_one("form.newsletter .news-consent")
+    assert " ".join(consent.get_text().split()) == (
+        "Confirmamos por correo (doble opt-in). Al suscribirte aceptas la política de privacidad."
+    )
+    assert consent.select_one("a")["href"] == privacy

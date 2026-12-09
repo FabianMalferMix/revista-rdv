@@ -10,6 +10,7 @@ import inspect
 import re
 
 import pytest
+from django.contrib.syndication.views import Feed
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import resolve
@@ -59,6 +60,5 @@ def test_the_podcast_enclosure_comes_from_the_site_url(feeds_with_items):
 def test_both_feeds_are_registered_the_same_way(path):
     """Una instancia compartida: no guardan nada de la petición, así que no hay nada que
     se pisen dos hilos. La ruta la envuelve en el decorador de los métodos de lectura."""
-    from django.contrib.syndication.views import Feed
 
     assert isinstance(inspect.unwrap(resolve(path).func), Feed)

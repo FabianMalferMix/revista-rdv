@@ -1,7 +1,11 @@
+"""Las páginas públicas de los textos: la ficha de uno publicado, una sección, que los cuenta y los
+pagina, y las colecciones, en su índice y en su ficha."""
+
 import pytest
 from django.urls import reverse
 
-from tests.factories import make_article
+from apps.content.models import Collection, CollectionArticle, PublishStatus, Section
+from tests.factories import make_article, make_published_article, soup
 from tests.factories import publish as _publish
 
 pytestmark = pytest.mark.django_db
@@ -15,22 +19,21 @@ def test_article_detail_ok_for_published(client):
 
 
 def test_section_pagination(client):
-    from apps.content.models import Section
-
+    """La sección cuenta sus textos, y solo los suyos, y enseña doce por página; la segunda, el
+    resto."""
     section = Section.objects.create(slug="sec", name="Sec")
     for i in range(15):
         _publish(make_article(slug=f"art{i}", section=section))
+    make_published_article(slug="sin-seccion")  # no es de la sección: no se cuenta
     url = reverse("content:section_detail", args=["sec"])
-    page1 = client.get(url).context["articles"]
-    assert page1.paginator.count == 15
-    assert len(page1.object_list) == 12
-    page2 = client.get(url + "?page=2").context["articles"]
-    assert len(page2.object_list) == 3
+    first = soup(client, url)
+    assert len(first.select("li.article-card")) == 12
+    count = first.select_one("nav.pagination .pagination-count").get_text()
+    assert " ".join(count.split()) == "1–12 de 15 textos"
+    assert len(soup(client, url, data={"page": "2"}).select("li.article-card")) == 3
 
 
 def test_collection_index_and_detail(client):
-    from apps.content.models import Collection, CollectionArticle, PublishStatus
-
     article = _publish(make_article(slug="en-coleccion", title="Pieza en Colección"))
     collection = Collection.objects.create(
         slug="antologia", title="Antología Demo", status=PublishStatus.PUBLISHED

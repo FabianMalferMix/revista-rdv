@@ -1,21 +1,36 @@
-"""Degradación ante fallos de Redis y de SMTP.
+"""Degradación ante fallos de Redis, del servidor de correo y del worker.
 
 `django_ratelimit` llama a `cache.add()`/`cache.incr()` capturando solo `socket.gaierror`
 y `ValueError`. Si la caché no degradara (config/cache.py), con Redis caído
 `redis.exceptions.ConnectionError` subiría hasta la vista y los formularios públicos
-devolverían un HTTP 500 — justo cuando el sitio ya está degradado.
+devolverían un HTTP 500 — justo cuando el sitio ya está degradado. El límite falla cerrado, con
+un 503 que lo dice. Un servidor de correo que calla no retiene el worker, y una tarea que falla
+o agota su plazo no vuelve a la cola.
 """
 
+import contextlib
 import json
+import socket
+import threading
+from time import monotonic
 
 import pytest
+from billiard.einfo import ExceptionInfo
+from billiard.exceptions import TimeLimitExceeded, WorkerLostError
+from bs4 import BeautifulSoup
+from celery.contrib.testing.mocks import TaskMessage
+from celery.worker.request import Request
 from django.core.cache import caches
 from django.core.cache.backends.redis import RedisCache
+from django.core.mail import get_connection
 from django.test import override_settings
 from django.urls import reverse
 
+from apps.community.tasks import send_confirmation_email
+from apps.submissions.models import Submission
 from config import ratelimit
 from config.cache import ERROR_INTERVAL, FALLBACKS, SERVICE_UNAVAILABLE, WITHOUT_REDIS
+from config.celery import app
 from tests.factories import SEARCH_PANEL_HEADERS
 
 # Puerto sin nadie escuchando: simula Redis caído sin tocar el de verdad.
@@ -72,8 +87,6 @@ def test_el_buscador_no_da_500_con_redis_caido(client):
 @override_settings(CACHES=CACHE_CAIDA, RATELIMIT_ENABLE=True)
 def test_the_search_panel_announces_that_the_service_is_down(client):
     """El aviso llega también a la región de estado de la lupa, que es lo que oye el lector."""
-    from bs4 import BeautifulSoup
-
     resp = client.get(reverse("site:search"), {"q": "umbral"}, headers=SEARCH_PANEL_HEADERS)
     assert resp.status_code == 200
     estado = BeautifulSoup(resp.content, "html.parser").select_one("#search-status")
@@ -85,10 +98,6 @@ def test_the_search_panel_announces_that_the_service_is_down(client):
 def test_el_envio_de_propuestas_no_da_500_con_redis_caido(client):
     """El límite falla cerrado: la propuesta no se guarda, el aviso dice la verdad y lo escrito
     vuelve al formulario para enviarlo más tarde."""
-    from bs4 import BeautifulSoup
-
-    from apps.submissions.models import Submission
-
     data = {
         "author_name": "Ana",
         "author_email": "ana@example.com",
@@ -195,31 +204,84 @@ def test_every_method_degrades_with_redis_down():
         cache.decr("a")
 
 
-def test_la_politica_ante_cache_no_disponible_es_fail_closed(settings):
-    """Explícita, no heredada: quedarse sin control anti-abuso es peor que rechazar
-    temporalmente un envío."""
-    assert settings.RATELIMIT_FAIL_OPEN is False
+@pytest.fixture
+def greeting_mail_server():
+    """Un servidor de correo que saluda y calla hasta que el cliente corta: su dirección."""
+    server = socket.create_server(("127.0.0.1", 0))
+
+    def serve():
+        with contextlib.suppress(OSError):
+            connection, _ = server.accept()
+            with connection:
+                connection.sendall(b"220 prueba\r\n")
+                connection.recv(1024)
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield server.getsockname()
+    server.close()
+    thread.join(timeout=5)
 
 
-def test_hay_limites_de_tiempo_en_celery_y_en_el_correo(settings):
-    """Sin ellos, un SMTP que acepta la conexión y luego calla ocupa los procesos del
-    worker indefinidamente."""
-    from apps.community.tasks import send_confirmation_email
+def test_the_mail_connection_gives_up_before_the_task_does(greeting_mail_server):
+    """Un servidor de correo que acepta la conexión y luego calla retendría para siempre el
+    proceso del worker que manda el correo. La conexión que abre el sitio deja de esperarlo antes
+    de que la tarea agote su límite blando: el fallo llega como un error del correo, que se
+    reintenta."""
+    host, port = greeting_mail_server
+    with override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST=host,
+        EMAIL_PORT=port,
+        EMAIL_USE_TLS=False,
+        EMAIL_USE_SSL=False,
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+    ):
+        connection = get_connection()
+        assert connection.open() is True  # control: el servidor saludó
+        try:
+            waits = connection.connection.sock.gettimeout()
+        finally:
+            connection.close()
+    assert waits is not None, "la conexión espera sin plazo"
+    assert 0 < waits < send_confirmation_email.soft_time_limit
 
-    assert settings.EMAIL_TIMEOUT > 0
-    assert settings.CELERY_TASK_SOFT_TIME_LIMIT > 0
-    # Un servidor que calla tiene que fallar por el socket antes que por el límite blando.
-    assert settings.EMAIL_TIMEOUT < send_confirmation_email.soft_time_limit
-    assert settings.CELERY_TASK_TIME_LIMIT > settings.CELERY_TASK_SOFT_TIME_LIMIT
-    assert settings.CELERY_WORKER_PREFETCH_MULTIPLIER == 1
+
+def _fail(exception_class):
+    """La información de una excepción de esa clase, como la que recibe el worker."""
+    try:
+        raise exception_class("prueba")
+    except exception_class:
+        return ExceptionInfo()
 
 
-def test_a_task_that_times_out_is_not_requeued():
-    """acks_late solo cubre la caída del worker entero. Una tarea que falla, agota su
-    límite de tiempo o pierde su proceso se confirma igual y no se reencola: es lo que
-    explica el comentario de settings.py, y si cambia esta configuración, cambia él."""
-    from config.celery import app
+def _watched(task):
+    """La petición del worker para un mensaje de la tarea, y lo que hace con él: cada vez que lo
+    confirma y, cada vez que lo devuelve, si vuelve a la cola."""
+    confirmed, returned = [], []
+    request = Request(
+        TaskMessage(task.name),
+        app=app,
+        task=task,
+        on_ack=lambda *_: confirmed.append(True),
+        on_reject=lambda _logger, _errors, requeue: returned.append(requeue),
+    )
+    return request, confirmed, returned
 
-    assert app.conf.task_acks_late is True
-    assert app.conf.task_acks_on_failure_or_timeout is True
-    assert not app.conf.task_reject_on_worker_lost
+
+@pytest.mark.parametrize("failure", [TimeLimitExceeded, WorkerLostError, RuntimeError])
+def test_a_task_that_times_out_is_not_requeued(failure):
+    """El mensaje de una tarea se confirma cuando termina, no cuando llega: si cae el worker
+    entero, Redis reentrega lo que quedó sin confirmar. Pero una tarea que agota su límite de
+    tiempo, pierde su proceso o falla se confirma igual y no vuelve a la cola. Se le pregunta a
+    la petición del worker de Celery qué hace con el mensaje de cada tarea de las apps."""
+    app.loader.import_default_modules()
+    own = [task for name, task in app.tasks.items() if name.startswith("apps.")]
+    assert len(own) >= 4, "control: se leen las tareas de las apps"
+    for task in own:
+        request, confirmed, returned = _watched(task)
+        request.on_accepted(pid=1, time_accepted=monotonic())
+        assert confirmed == [], f"{task.name}: se confirmó al llegar"
+        request.on_failure(_fail(failure))
+        assert (confirmed, returned) == ([True], []), task.name

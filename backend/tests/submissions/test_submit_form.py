@@ -6,21 +6,22 @@ que se descarta con el mismo agradecimiento.
 import pytest
 from django.urls import reverse
 
+from apps.submissions.forms import SubmissionForm
 from apps.submissions.models import Submission
+from tests.factories import soup
 
 pytestmark = pytest.mark.django_db
 
 
 def test_submit_file_help_aria_reference_resolves(client):
-    """El aria-describedby del input de archivo apunta a un id que EXISTE en el
-    documento. Verificado con bs4."""
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(client.get(reverse("submissions:submit")).content, "html.parser")
-    file_input = soup.find("input", {"type": "file"})
-    described_by = file_input.get("aria-describedby")
-    assert described_by, "el input de archivo debe declarar aria-describedby"
-    assert soup.find(id=described_by) is not None, f"id '{described_by}' no existe en el HTML"
+    """Al llegar al campo del archivo, el lector de pantalla lee su ayuda (los formatos y el
+    tamaño máximo): el aria-describedby del campo apunta a un elemento que existe y la lleva."""
+    page = soup(client, reverse("submissions:submit"))
+    described_by = page.select_one('input[type="file"]').get("aria-describedby")
+    assert described_by, "el campo del archivo no remite a su ayuda"
+    target = page.find(id=described_by)
+    assert target is not None, f"aria-describedby apunta a «{described_by}», que no existe"
+    assert target.get_text() == SubmissionForm.base_fields["file"].help_text
 
 
 def test_submission_post_creates(client):

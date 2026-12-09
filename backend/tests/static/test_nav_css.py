@@ -29,8 +29,8 @@ def test_se_abre_el_pseudo_elemento_de_details():
     """En escritorio se abre `::details-content`: sin eso, desde Chrome 131 la navegación no se
     ve aunque el hijo tenga display."""
     assert css.rules_with(DESKTOP, ".nav-disclosure::details-content"), (
-        "falta abrir ::details-content: en Chrome 131+ el contenido de un <details> "
-        "cerrado queda oculto por content-visibility y la navegación desaparece"
+        "falta abrir ::details-content: desde Chrome 131, content-visibility oculta el contenido "
+        "de un <details> cerrado, y la navegación no se ve"
     )
     abierto = css.rule(DESKTOP, ".nav-disclosure::details-content")
     assert abierto["content-visibility"] == "visible"

@@ -8,7 +8,6 @@ y no al de las autoras.
 """
 
 import pytest
-from bs4 import BeautifulSoup
 from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
@@ -18,6 +17,7 @@ from apps.content.models import Poem
 from apps.people import roles
 from apps.people.models import RoleGrant
 from apps.reviews.models import Work
+from tests.factories import admin_form_fields
 
 PROJECT_MODELS = {
     model._meta.label
@@ -95,28 +95,11 @@ def test_what_the_editor_opens_in_the_panel(client, editor, url_name, status):
     assert client.get(reverse(url_name)).status_code == status
 
 
-def _form_data(page, form_id):
-    """Lo que enviaría el formulario del panel tal como se dibuja (con sus formularios de gestión)."""
-    soup = BeautifulSoup(page.content, "html.parser")
-    form = soup.select_one(f"form#{form_id}")
-    data = {}
-    for field in form.select("input[name], textarea[name], select[name]"):
-        kind = field.get("type", "")
-        if kind in {"submit", "checkbox", "file"} or field["name"].startswith("_"):
-            continue
-        if field.name == "select":
-            chosen = field.select_one("option[selected]")
-            data[field["name"]] = chosen["value"] if chosen else ""
-        else:
-            data[field["name"]] = field.text if field.name == "textarea" else field.get("value", "")
-    return data
-
-
 @pytest.mark.django_db
 def test_the_author_creates_a_poem_from_the_panel(client, autor):
     client.force_login(autor)
     url = reverse("admin:content_poem_add")
-    data = _form_data(client.get(url), "poem_form")
+    data = admin_form_fields(client.get(url).content, "poem_form")
     data.update(
         {"title": "Un poema de la autora", "slug": "poema-de-la-autora", "body": "Un verso"}
     )

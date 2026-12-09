@@ -5,13 +5,19 @@ ficha reproduce; el pódcast solo lleva audio; la base no guarda un registro sin
 enlace, y un registro publicado no enseña su evento oculto.
 """
 
+import xml.dom.minidom as minidom
+from datetime import timedelta
+
 import pytest
+from bs4 import BeautifulSoup
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.agenda.models import Event
 from apps.media.models import Recording
-from tests.factories import make_event, make_recording  # noqa: E402
+from tests.factories import make_event, make_image, make_recording, soup
 
 pytestmark = pytest.mark.django_db
 
@@ -47,8 +53,6 @@ YOUTUBE_OTHER_LINKS = [
 
 
 def _recording_page(client, link):
-    from bs4 import BeautifulSoup
-
     response = client.get(make_recording(embed_url=link).get_absolute_url())
     return BeautifulSoup(response.content, "html.parser")
 
@@ -87,10 +91,6 @@ def test_el_indice_ensena_miniaturas_y_no_reproductores(client):
     """El índice enseña y la ficha reproduce: cada registro es una miniatura con su título que
     lleva a la ficha, y en el índice no hay nada que conecte con YouTube o Vimeo, ni siquiera a
     la espera de un clic."""
-    from bs4 import BeautifulSoup
-
-    from apps.media.models import Recording
-
     video = make_recording(slug="video", title="Registro En Video")
     audio = make_recording(
         slug="audio",
@@ -102,7 +102,7 @@ def test_el_indice_ensena_miniaturas_y_no_reproductores(client):
     resp = client.get(reverse("media:recording_index"))
     html = resp.content.decode()
     for resto in ("player-frame", "player-consent", "embed-play", "data-embed-src", "<iframe"):
-        assert resto not in html, f"el índice todavía emite «{resto}»"
+        assert resto not in html, f"el índice emite «{resto}»"
     assert "<audio" not in html and "<video" not in html
     assert "abc123xyz" not in html, "el identificador del video no debe viajar en el índice"
 
@@ -119,18 +119,7 @@ def test_el_indice_ensena_miniaturas_y_no_reproductores(client):
 def test_la_miniatura_usa_el_cartel_y_sin_cartel_lleva_el_titulo(client):
     """La miniatura enseña el cartel y, sin cartel, lleva el título: una placa azul vacía no
     dice qué registro es."""
-    from io import BytesIO
-
-    from bs4 import BeautifulSoup
-    from django.core.files.base import ContentFile
-    from PIL import Image
-
-    from apps.media.models import MediaAsset
-
-    buffer = BytesIO()
-    Image.new("RGB", (64, 36), (10, 20, 30)).save(buffer, format="JPEG")
-    cartel = MediaAsset(alt_text="Cartel del recital")
-    cartel.file.save("cartel.jpg", ContentFile(buffer.getvalue()))
+    cartel = make_image("cartel", alt="Cartel del recital", size=(64, 36))
     make_recording(slug="con-cartel", title="Con Cartel", poster=cartel, position=0)
     make_recording(slug="sin-cartel", title="Sin Cartel", position=1)
 
@@ -146,12 +135,6 @@ def test_la_miniatura_usa_el_cartel_y_sin_cartel_lleva_el_titulo(client):
 
 
 def test_the_event_is_a_link_of_its_own_on_the_card(client):
-    from datetime import timedelta
-
-    from bs4 import BeautifulSoup
-
-    from apps.agenda.models import Event
-
     evento = Event.objects.create(
         slug="origen",
         title="Recital Origen",
@@ -169,10 +152,6 @@ def test_the_event_is_a_link_of_its_own_on_the_card(client):
 
 
 def test_recording_detail_renders_player_and_event(client):
-    from datetime import timedelta
-
-    from apps.agenda.models import Event
-
     event = Event.objects.create(
         slug="evento-registro",
         title="Recital Origen",
@@ -212,26 +191,26 @@ def test_podcast_feed_only_audio_with_enclosure(client):
 
 
 def test_recording_db_requires_file_or_embed():
-    from django.db import IntegrityError, transaction
-
     # Sin file ni embed viola el CheckConstraint aunque no se invoque clean()
     # (p. ej. Recording.objects.create directo).
     with pytest.raises(IntegrityError), transaction.atomic():
         Recording.objects.create(slug="sin-fuente", title="Sin fuente")
 
 
-def test_recording_with_file_only_is_valid():
+def test_recording_with_file_only_is_valid(client):
+    """Con el archivo y sin enlace, la base lo guarda (el control de la anterior) y su ficha lo
+    reproduce."""
     r = make_recording(
         slug="solo-archivo",
+        kind=Recording.Kind.AUDIO,
         embed_url="",
         file=SimpleUploadedFile("registro.mp3", b"audio-bytes"),
     )
-    assert r.pk is not None
+    player = soup(client, r.get_absolute_url()).select_one(".player-audio audio")
+    assert player["src"] == r.file_url()
 
 
 def test_podcast_feed_emits_itunes_namespace(client):
-    import xml.dom.minidom as minidom
-
     make_recording(slug="audio-1", kind=Recording.Kind.AUDIO)
     resp = client.get(reverse("recordings_feed"))
     assert resp.status_code == 200

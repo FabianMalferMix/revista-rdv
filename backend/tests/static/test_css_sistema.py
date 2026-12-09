@@ -90,7 +90,7 @@ def test_ningun_texto_baja_de_12px():
         for tam in r.values("font-size")
         if not tam.endswith("pt") and not re.fullmatch(HASTA_QUE_CABE, tam)
     ]
-    assert tamanos, "la prueba dejó de encontrar los tamaños de letra de la hoja"
+    assert tamanos, "la prueba no encuentra los tamaños de letra de la hoja"
     pequenos = [(sel, tam) for sel, tam in tamanos if css.px_range(tam)[0] < 12]
     assert not pequenos, f"texto por debajo de 12px: {pequenos}"
 
@@ -147,14 +147,14 @@ def test_el_cuerpo_de_lectura_tiene_medida():
     assert 45 <= int(medida.group(1)) <= 66, "la medida en ch quedó fuera del rango de lectura"
     for selector in (".article .body", ".dek", ".member-about"):
         assert css.rule((), selector)["max-width"] == "var(--medida)", (
-            f"«{selector}» perdió la medida"
+            f"«{selector}» no tiene la medida"
         )
 
 
 def test_el_poema_no_se_parte_con_guiones():
     """El guionado automático empareja la prosa; en un poema el corte es del autor."""
     estrecha = css.rule(("@media (max-width:600px)",), ".article .body, .dek")
-    assert estrecha["hyphens"] == "auto", "ya no hay guionado en pantallas estrechas"
+    assert estrecha["hyphens"] == "auto", "sin guionado en pantallas estrechas"
     con_guiones = [r.selector for r in css.rules() if r.get("hyphens") == "auto"]
     assert not [s for s in con_guiones if "poem" in s], "el guionado alcanza a los poemas"
 
@@ -166,7 +166,7 @@ def test_ningun_estado_hover_se_marca_bajando_la_opacidad():
     """Un estado :hover no baja la opacidad: el texto perdería contraste justo al ir a
     pulsarlo. El estado se marca con color sólido."""
     estados = [r for r in css.rules() if ":hover" in r.selector]
-    assert estados, "la hoja ya no tiene estados :hover"
+    assert estados, "la hoja no tiene estados :hover"
     atenuados = [r.selector for r in estados if "opacity" in r]
     assert not atenuados, f"estados hover por opacidad: {atenuados}"
 
@@ -175,12 +175,12 @@ def test_todo_boton_comparte_una_receta():
     """Todos los botones comparten la receta de `.btn` (44 px de alto mínimo, sin mayúsculas),
     también el del formulario y el del reproductor; ninguno fija su tipografía por su cuenta."""
     recetas = [r for r in css.rules_with((), ".btn") if "font-family" in r]
-    assert len(recetas) == 1, "desapareció la regla común de los botones"
+    assert len(recetas) == 1, "falta la regla común de los botones"
     receta = recetas[0]
     for boton in (".form button", ".embed-play"):
-        assert boton in receta.selectors, f"«{boton}» ya no comparte la receta del botón"
-    assert receta["min-height"] == "44px", "el botón perdió su alto mínimo de 44 px"
-    assert receta["text-transform"] == "none", "el botón volvió a las mayúsculas"
+        assert boton in receta.selectors, f"«{boton}» no comparte la receta del botón"
+    assert receta["min-height"] == "44px", "el botón no tiene su alto mínimo de 44 px"
+    assert receta["text-transform"] == "none", "el botón va en mayúsculas"
     sueltos = [
         r.selector
         for r in css.rules()
@@ -215,7 +215,7 @@ def test_el_movimiento_usa_los_tokens_y_respeta_a_quien_pide_menos():
     for token in ("--r-1", "--dur-fast", "--dur-base", "--ease", "--edge"):
         assert token in tokens, f"falta el token {token}"
     transiciones = [(r.selector, t) for r in css.rules() for t in r.values("transition")]
-    assert transiciones, "la hoja ya no anima ningún cambio de estado"
+    assert transiciones, "la hoja no anima ningún cambio de estado"
     sueltas = [sel for sel, t in transiciones if "var(--dur-" not in t]
     assert not sueltas, f"transiciones con duración escrita a mano: {sueltas}"
     # La regla alcanza a todo (*), no a una lista de componentes.
@@ -301,7 +301,7 @@ def test_ningun_ancho_usa_unidades_de_viewport():
     """100vw incluye la barra de desplazamiento: en un navegador de escritorio produce
     scroll horizontal. Los márgenes del lienzo salen de pistas 1fr."""
     valores = [d.value for _, d in css.declarations()]
-    assert any("vw" in v for v in valores), "la prueba dejó de leer los valores de la hoja"
+    assert any("vw" in v for v in valores), "la prueba no lee los valores de la hoja"
     assert not [v for v in valores if "100vw" in v]
 
 
@@ -438,7 +438,7 @@ def test_rejillas_que_reparten_el_ancho_entre_lo_que_haya():
         (".album-grid", ".album-card"),
     ):
         assert css.rule((), lista)["grid-template-columns"].startswith("repeat(auto-fit, "), (
-            f"«{lista}» vuelve a dejar columnas vacías"
+            f"«{lista}» deja columnas vacías"
         )
         assert "max-width" in css.rule((), tarjeta), f"«{tarjeta}» se estiraría de lado a lado"
     assert css.rule((), ".event-list")["grid-template-columns"].startswith("repeat(auto-fit, ")
@@ -505,7 +505,9 @@ MONO_PERMITIDA = {
     ".stats-strip": "etiquetas de las cifras",
     ".pagination-pages a, .pagination-pages span": "números de página",
     ".lightbox figcaption": "pie de foto",
-    ".article .body pre": "texto preformateado del autor: una partitura, una tabla hecha con espacios",
+    ".article .body pre": (
+        "texto preformateado del autor: una partitura, una tabla hecha con espacios"
+    ),
     ".article .body code": "código o un nombre de archivo dentro de un texto",
     ".htmx-indicator": "indicador de carga",
 }
@@ -516,7 +518,7 @@ def test_la_monoespaciada_queda_en_rotulos_y_datos():
     cifras, la voz del sitio sería la de un panel de control. Una regla nueva que la use se
     justifica en MONO_PERMITIDA."""
     con_mono = {r.selector for r in css.rules() if r.get("font-family") == "var(--mono)"}
-    assert con_mono, "la monoespaciada ya no está en ninguna regla"
+    assert con_mono, "la monoespaciada no está en ninguna regla"
     sobrantes = con_mono - set(MONO_PERMITIDA)
     assert not sobrantes, f"monoespaciada fuera de rótulos y datos: {sorted(sobrantes)}"
     assert "font-family" not in css.rule((), ".nav a"), (
@@ -624,7 +626,10 @@ BLANCO_PERMITIDO = {
     ".embed-play",
     ".embed-play:hover::after",
     ".rec-miniatura::before",
-    ".recording-card:hover .rec-miniatura::after, .recording-card:focus-within .rec-miniatura::after",
+    (
+        ".recording-card:hover .rec-miniatura::after, "
+        ".recording-card:focus-within .rec-miniatura::after"
+    ),
 }
 
 
@@ -646,7 +651,7 @@ def test_el_blanco_es_para_campos_y_objetos():
         for selector, fondo in _backgrounds(_screen_rules())
         if re.match(r"(var\(--surface\)|#fff\b|#ffffff\b|white\b)", fondo)
     }
-    assert ".search input" in blancas, "la prueba dejó de encontrar los fondos blancos"
+    assert ".search input" in blancas, "la prueba no encuentra los fondos blancos"
     assert not blancas - BLANCO_PERMITIDO, f"superficies blancas: {blancas - BLANCO_PERMITIDO}"
 
 
@@ -658,8 +663,8 @@ def test_los_avisos_son_hoja_clara_sin_borde():
     for selector in (".event-date", ".next-event", ".dossier-contact", ".reviewed", ".flash"):
         aviso = css.rule((), selector)
         assert aviso["background"] == "var(--paper-2)", f"«{selector}» no está en la hoja clara"
-        assert "border" not in aviso, f"«{selector}» sigue encerrado"
-        assert "border-radius" not in aviso, f"«{selector}» sigue siendo una caja redondeada"
+        assert "border" not in aviso, f"«{selector}» lleva borde"
+        assert "border-radius" not in aviso, f"«{selector}» es una caja redondeada"
 
 
 def test_la_banda_es_la_hoja_clara_y_la_fila_senalada_sobre_ella_pasa_al_papel():
@@ -691,7 +696,7 @@ def test_la_tinta_como_superficie_es_solo_del_pie():
         for selector, fondo in _backgrounds(_screen_rules())
         if fondo.startswith("var(--ink)")
     }
-    assert ".site-foot" in con_tinta, "la prueba dejó de encontrar el fondo de tinta del pie"
+    assert ".site-foot" in con_tinta, "la prueba no encuentra el fondo de tinta del pie"
     assert not con_tinta - TINTA_PERMITIDA, f"fondos de tinta: {con_tinta - TINTA_PERMITIDA}"
 
 
@@ -983,7 +988,7 @@ def test_el_mando_de_la_placa_es_un_panel_solido_con_la_marca_del_indice():
     boton = css.rule((), ".embed-play")
     assert boton["width"] == "64px" and boton["border-radius"] == "0"
     assert css.rule((), ".embed-play::after")["clip-path"].startswith("polygon("), (
-        "el botón perdió su triángulo"
+        "el botón no lleva su triángulo"
     )
     # El foco va por dentro del botón blanco: fuera quedaría sobre el póster, a 1,2:1.
     foco = css.rule((), ".player-consent .embed-play:focus-visible")
@@ -1145,9 +1150,7 @@ def test_los_enlaces_de_la_barra_se_pulsan_en_44_px():
     texto. Los de la cabecera los mide además la prueba de humo."""
     interlinea = css.rule((), "body")["line-height"]
     for fila, enlace in ((".nav", ".nav a"), (".subnav", ".subnav a")):
-        assert css.rule((), fila)["display"] == "flex", (
-            f"«{enlace}» ya no está en una fila flexible"
-        )
+        assert css.rule((), fila)["display"] == "flex", f"«{enlace}» no está en una fila flexible"
         regla = css.rule((), enlace)
         letra, _ = css.px_range(regla["font-size"])
         linea = float(css.resolve(regla.get("line-height", interlinea)))
@@ -1325,7 +1328,7 @@ def test_every_z_index_comes_from_the_scale():
     escala = {nombre: valor for nombre, valor in css.tokens().items() if nombre.startswith("--z-")}
     assert escala and all(re.fullmatch(r"-?\d+", valor) for valor in escala.values()), escala
     alturas = [(bloque, d.value) for bloque, d in css.declarations() if d.name == "z-index"]
-    assert alturas, "la prueba dejó de encontrar los z-index"
+    assert alturas, "la prueba no encuentra los z-index"
     sueltas = [
         f"{bloque.place}: {valor}" for bloque, valor in alturas if _token_de(valor) not in escala
     ]

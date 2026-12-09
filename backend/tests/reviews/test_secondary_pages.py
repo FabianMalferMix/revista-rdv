@@ -8,21 +8,14 @@ panel: el sitemap sale de su caché, que se renueva al confirmarse (config/listi
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.content.models import ArticleContributor, EditorialStatus, PoemContributor, ReviewedWork
 from apps.people.models import Contributor
 from apps.reviews.models import BookAuthor, Publisher, Work
-from tests.factories import make_article, make_poem, make_publication
+from tests.factories import make_article, make_poem, make_publication, publish
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
-
-
-def _publish(piece):
-    piece.status = S.PUBLISHED
-    piece.published_at = timezone.now()
-    piece.save()
 
 
 def _public(client, url):
@@ -59,7 +52,7 @@ def test_the_catalogue_appears_when_its_review_is_published(
         ReviewedWork.objects.create(article=review, work=work)
     assert [_public(client, url) for url in urls] == [(False, False)] * 3
     with django_capture_on_commit_callbacks(execute=True):
-        _publish(review)
+        publish(review)
     assert [_public(client, url) for url in urls] == [(True, True)] * 3
     assert "La reseña de la obra" in client.get(urls[0]).content.decode()
 
@@ -110,7 +103,7 @@ def test_a_signature_has_a_page_only_with_something_published(client, model):
     found = client.get(search).content.decode()
     assert "Sin resultados para “equis”." in found  # control: la búsqueda corrió
     assert url not in found
-    _publish(piece)
+    publish(piece)
     response = client.get(url)
     assert response.status_code == 200
     assert "La pieza firmada" in response.content.decode()

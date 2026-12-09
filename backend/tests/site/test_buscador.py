@@ -22,7 +22,6 @@ from tests.factories import soup
 from tests.repo_root import read
 
 RAIZ = settings.BASE_DIR
-BUSCADOR_JS = (RAIZ / "static" / "js" / "buscador.js").read_text()
 ABIERTA = ".masthead-fila:has(.busqueda[open])"
 LUPA = ".busqueda[open]"
 CAPSULA = ':is([data-barra="pildora"], [data-barra="arriba"] > [data-pagina="portada"])'
@@ -64,9 +63,9 @@ def test_los_resultados_caben_con_el_zoom_al_400():
 
 def test_buscar_no_desplaza_la_pagina():
     """El campo está en la cabecera fija: enfocarlo, o escribir en él, no desplaza la página.
-    Con el margen de arriba, el navegador lo creería tapado y la desplazaría hasta 670 px."""
+    Con el margen de arriba, el navegador lo creería tapado y la desplazaría hasta 670 px. Lo que
+    hace el navegador, a media portada, lo mira la prueba de humo (tools/ux/browser-smoke.js)."""
     assert css.rule((), "html:has(.busqueda[open])")["scroll-padding-top"] == "0"
-    assert "campo.focus({ preventScroll: true })" in BUSCADOR_JS
 
 
 def test_solo_cambia_la_cabecera():
@@ -94,7 +93,7 @@ def test_the_search_in_the_header_has_a_single_shape():
         for s, regla in reglas
         if ".busqueda-resultados" in s and acabado & {d.name for d in regla.declarations}
     ]
-    assert campo and tarjeta, "la prueba dejó de encontrar la búsqueda de la cabecera"
+    assert campo and tarjeta, "la prueba no encuentra la búsqueda de la cabecera"
     assert [s for s in campo + tarjeta if ".busqueda[open]" not in s] == []
 
 

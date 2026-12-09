@@ -20,17 +20,17 @@ from django.utils import timezone
 from apps.agenda.models import Event, EventPhoto, Milestone
 from apps.agenda.services import cronologia
 from apps.reviews.models import Publisher
-from tests.factories import (  # noqa: E402
-    instances_built,
-    make_event,
-    make_photo,
-    make_publication,
-    soup,
-)
+from apps.showcase.models import SiteProfile
+from tests.factories import instances_built, make_event, make_photo, make_publication, soup
 
 pytestmark = pytest.mark.django_db
 
 SANTIAGO = ZoneInfo("America/Santiago")
+
+
+def _items(page, selector):
+    """Los textos de una lista de la página, con los espacios de la plantilla normalizados."""
+    return {" ".join(item.get_text().split()) for item in page.select(selector)}
 
 
 def test_agenda_lists_upcoming_published_only(client):
@@ -62,10 +62,9 @@ def test_trayectoria_groups_past_events_and_milestones(client):
 
 def test_trayectoria_includes_publications_by_year(client):
     make_publication(slug="hist", title="Plaquette Histórica", year=2021)
-    resp = client.get(reverse("agenda:trayectoria"))
-    assert b"Plaquette Hist\xc3\xb3rica" in resp.content
-    assert b"2021" in resp.content
-    assert b"publicaci" in resp.content  # stats strip
+    page = soup(client, reverse("agenda:trayectoria"))
+    assert "Plaquette Histórica" in page.select_one("#anio-2021").get_text()
+    assert "1 publicación" in _items(page, ".stats-strip li")
 
 
 def test_el_anio_de_un_evento_es_el_de_su_hora_local(client):
@@ -89,76 +88,50 @@ def test_gallery_lists_only_events_with_photos(client):
     assert b"Evento Sin Fotos" not in resp.content
 
 
-def test_stats_service_shape_and_counts():
-    # `stats` vive en la capa de servicios (no en views): lo importan /trayectoria/ y el
-    # dossier, que está en otra app.
-    from apps.agenda.services import stats
-    from apps.showcase.models import SiteProfile
-
-    make_event(slug="pasado-1", starts_at=timezone.now() - timedelta(days=10))
-    make_event(slug="pasado-2", starts_at=timezone.now() - timedelta(days=20))
-    make_event(slug="festival", type="festival", starts_at=timezone.now() - timedelta(days=30))
-    make_event(slug="festival-2", type="festival", starts_at=timezone.now() - timedelta(days=35))
-    make_event(slug="feria", type="feria", starts_at=timezone.now() - timedelta(days=40))
-    result = stats(SiteProfile.load())
-    assert set(result) == {
-        "years",
-        "events",
-        "festivals_and_fairs",
-        "festivals",
-        "fairs",
-        "publications",
-    }
-    assert result["events"] == 5
-    # La trayectoria rotula «festivales/ferias»: `festivals_and_fairs` suma los dos. El
-    # dossier los nombra por separado: `festivals` y `fairs`. Dos festivales y una feria,
-    # para que una cuenta no pase por la otra.
-    assert (result["festivals_and_fairs"], result["festivals"], result["fairs"]) == (3, 2, 1)
-
-
 def test_each_page_counts_festivals_and_fairs_as_it_names_them(client):
-    """Con dos festivales y una feria ya hechos, la trayectoria los cuenta juntos y el
-    dossier, cada uno con su nombre. Son cuentas distintas para que una no pase por la otra."""
-    make_event(slug="festival", type="festival", starts_at=timezone.now() - timedelta(days=30))
-    make_event(slug="festival-2", type="festival", starts_at=timezone.now() - timedelta(days=35))
-    make_event(slug="feria", type="feria", starts_at=timezone.now() - timedelta(days=40))
-    trayectoria = soup(client, reverse("agenda:trayectoria"))
-    tira = {" ".join(li.get_text().split()) for li in trayectoria.select(".stats-strip li")}
-    assert "3 festivales/ferias" in tira, tira
-    dossier = soup(client, reverse("showcase:dossier"))
-    cifras = {" ".join(li.get_text().split()) for li in dossier.select(".dossier-cifras li")}
-    assert {"2 festivales", "1 feria"} <= cifras, cifras
+    """Con cinco actividades hechas, dos festivales y una feria entre ellas, la trayectoria
+    cuenta juntos los festivales y las ferias, y el dossier, cada uno con su nombre: son cuentas
+    distintas para que una no pase por la otra. Las dos páginas cuentan las cinco."""
+    for days, kind in [(10, "recital"), (20, "taller"), (30, "festival"), (35, "festival")]:
+        make_event(type=kind, starts_at=timezone.now() - timedelta(days=days))
+    make_event(type="feria", starts_at=timezone.now() - timedelta(days=40))
+    tira = _items(soup(client, reverse("agenda:trayectoria")), ".stats-strip li")
+    assert {"5 eventos realizados", "3 festivales/ferias"} <= tira, tira
+    cifras = _items(soup(client, reverse("showcase:dossier")), ".dossier-cifras li")
+    assert {"5 actividades", "2 festivales", "1 feria"} <= cifras, cifras
 
 
 # ── Agenda sin fechas ───────────────────────────────────────────────────────
 
 
 def test_la_agenda_vacia_ensena_lo_ultimo_y_como_contactar(client):
-    """Sin fechas anunciadas, la página dice qué pasa, ofrece contacto y enseña las últimas
-    actividades: prueba de que el colectivo está activo."""
-    from apps.showcase.models import SiteProfile
-
+    """Sin fechas anunciadas, la página lo dice, ofrece escribir al colectivo y ver su dossier,
+    y enseña las tres últimas actividades: prueba de que el colectivo está activo. Adónde
+    escribe «Escríbenos», en la prueba siguiente."""
     perfil = SiteProfile.load()
     perfil.general_email = "colectivo@example.com"
-    perfil.booking_email = ""
     perfil.save()
     for i in range(4):
         make_event(
-            slug=f"hecho-{i}",
             title=f"Lectura hecha {i}",
             starts_at=timezone.now() - timedelta(days=10 + i),
             registration_url="https://example.com/entradas",
         )
-    html = client.get(reverse("agenda:agenda")).content.decode()
+    page = soup(client, reverse("agenda:agenda"))
 
-    assert "Sin fechas anunciadas" in html
-    assert html.count('class="event-card"') == 3, "se enseñan las tres últimas, no todas"
-    assert "Lectura hecha 0" in html and "Lectura hecha 3" not in html
-    # Sin correo de gestión, el botón cae al correo general: el mismo criterio que el pie.
-    assert 'href="mailto:colectivo@example.com"' in html
-    assert reverse("showcase:dossier") in html
-    # Una actividad ya realizada no ofrece entradas.
-    assert "Inscripción / entradas" not in html
+    vacio = page.select_one(".vacio")
+    assert vacio.select_one(".vacio-titulo").get_text() == "Sin fechas anunciadas por ahora."
+    assert [a.get_text() for a in vacio.select(".vacio-acciones a")] == [
+        "Escríbenos",
+        "Ver el dossier",
+    ]
+    cards = page.select(".event-card")
+    assert [card.h2.get_text() for card in cards] == [f"Lectura hecha {i}" for i in range(3)]
+    # Una actividad ya realizada no ofrece entradas; una por venir, sí (control).
+    assert [card.select("a.btn") for card in cards] == [[], [], []]
+    make_event(title="Lectura por venir", registration_url="https://example.com/entradas")
+    (upcoming,) = soup(client, reverse("agenda:agenda")).select(".event-card")
+    assert [a.get_text() for a in upcoming.select("a.btn")] == ["Inscripción / entradas ↗"]
 
 
 @pytest.mark.parametrize(
@@ -174,8 +147,6 @@ def test_the_empty_agenda_writes_to_the_same_address_as_the_footer(
 ):
     """«Escríbenos», en la agenda sin fechas, lleva al correo de contacto del sitio, el del pie:
     el de gestión y, si no hay, el general. Sin ninguno, no hay botón, y sí el del dossier."""
-    from apps.showcase.models import SiteProfile
-
     perfil = SiteProfile.load()
     perfil.booking_email, perfil.general_email = booking, general
     perfil.save()
@@ -192,9 +163,8 @@ def test_the_empty_agenda_writes_to_the_same_address_as_the_footer(
 
 
 def _hojas(client):
-    from bs4 import BeautifulSoup
-
-    sopa = BeautifulSoup(client.get(reverse("agenda:gallery")).content, "html.parser")
+    """Cada álbum de la galería, por su título."""
+    sopa = soup(client, reverse("agenda:gallery"))
     return {
         tarjeta.select_one(".album-title").get_text(): tarjeta
         for tarjeta in sopa.select("li.album-card")

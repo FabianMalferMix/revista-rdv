@@ -18,7 +18,7 @@ from django.test import TestCase
 from django.urls import reverse
 from PIL import Image
 
-from apps.media.models import MediaAsset
+from apps.media.models import MediaAsset, Recording
 from apps.showcase.models import SiteProfile
 from apps.site.templatetags.portada import (
     ASOMO,
@@ -28,22 +28,11 @@ from apps.site.templatetags.portada import (
     PORTADA_TELEFONO,
 )
 from tests import css
+from tests.factories import make_image
 
 pytestmark = pytest.mark.django_db
 
 ESTATICOS = settings.BASE_DIR / "static" / "img" / "portada"
-
-
-def _recurso(nombre="obra.jpg", tamano=(1500, 900), alt="Lectura en la plaza"):
-    buffer = BytesIO()
-    Image.new("RGB", tamano, (200, 60, 120)).save(buffer, format="JPEG")
-    with TestCase.captureOnCommitCallbacks(execute=True):
-        recurso = MediaAsset.objects.create(
-            file=SimpleUploadedFile(nombre, buffer.getvalue(), content_type="image/jpeg"),
-            alt_text=alt,
-        )
-    recurso.refresh_from_db()
-    return recurso
 
 
 def _guardar(perfil):
@@ -112,7 +101,7 @@ def test_la_lamina_esta_entera_y_cumple_el_presupuesto():
 
 
 def test_la_imagen_elegida_reemplaza_a_la_lamina_y_nunca_sirve_el_original(client):
-    obra = _recurso()
+    obra = make_image("obra", alt="Lectura en la plaza", size=(1500, 900), processed=True)
     perfil = SiteProfile.load()
     perfil.hero_image = obra
     _guardar(perfil)
@@ -133,8 +122,12 @@ def test_la_imagen_elegida_reemplaza_a_la_lamina_y_nunca_sirve_el_original(clien
 
 def test_el_recorte_del_telefono_va_primero_con_su_media(client):
     perfil = SiteProfile.load()
-    perfil.hero_image = _recurso("ancha.jpg")
-    perfil.hero_image_phone = _recurso("alta.jpg", (700, 1400))
+    perfil.hero_image = make_image(
+        "ancha", alt="Lectura en la plaza", size=(1500, 900), processed=True
+    )
+    perfil.hero_image_phone = make_image(
+        "alta", alt="Lectura en la plaza", size=(700, 1400), processed=True
+    )
     _guardar(perfil)
     _, picture = _obra(client)
     fuentes = [(f.get("media"), f["type"], f["srcset"]) for f in picture.select("source")]
@@ -146,7 +139,9 @@ def test_el_recorte_del_telefono_va_primero_con_su_media(client):
 def test_la_imagen_para_compartir_no_es_la_obra(client):
     """og_image lleva el nombre escrito: bajo el logo lo repetiría."""
     perfil = SiteProfile.load()
-    perfil.og_image = _recurso("tarjeta.jpg", (1200, 630))
+    perfil.og_image = make_image(
+        "tarjeta", alt="Lectura en la plaza", size=(1200, 630), processed=True
+    )
     _guardar(perfil)
     _, picture = _obra(client)
     assert "lamina-ancha-2400.avif" in str(picture)
@@ -168,7 +163,7 @@ def test_las_copias_de_portada_no_pasan_del_original(ancho, copias):
 
 
 def test_las_copias_se_hacen_al_elegir_la_obra_y_una_sola_vez(monkeypatch):
-    obra = _recurso()
+    obra = make_image("obra", alt="Lectura en la plaza", size=(1500, 900), processed=True)
     almacen = obra.file.storage
     assert not almacen.exists(obra._portada_name(1500, "avif")), "solo la obra elegida tiene copias"
     perfil = SiteProfile.load()
@@ -186,7 +181,7 @@ def test_las_copias_se_hacen_al_elegir_la_obra_y_una_sola_vez(monkeypatch):
 
 
 def test_al_cambiar_el_archivo_de_la_obra_se_rehacen_sus_copias(django_capture_on_commit_callbacks):
-    obra = _recurso("primera.jpg")
+    obra = make_image("primera", alt="Lectura en la plaza", size=(1500, 900), processed=True)
     perfil = SiteProfile.load()
     perfil.hero_image = obra
     _guardar(perfil)
@@ -203,7 +198,7 @@ def test_al_cambiar_el_archivo_de_la_obra_se_rehacen_sus_copias(django_capture_o
 
 
 def test_borrar_la_obra_borra_sus_copias(django_capture_on_commit_callbacks):
-    obra = _recurso()
+    obra = make_image("obra", alt="Lectura en la plaza", size=(1500, 900), processed=True)
     perfil = SiteProfile.load()
     perfil.hero_image = obra
     _guardar(perfil)
@@ -245,13 +240,12 @@ def test_saltar_al_contenido_lleva_a_la_hoja(client):
 def test_los_posteres_de_la_tirada_esperan_y_el_de_la_ficha_no(client):
     """En la portada la tirada queda bajo la obra y la hoja: sus pósters cargan al acercarse y no
     le quitan ancho de banda a la obra. En la ficha del registro el póster está arriba."""
-    from apps.media.models import Recording
 
     registro = Recording.objects.create(
         slug="recital",
         title="Recital",
         embed_url="https://youtu.be/xyz123ab",
-        poster=_recurso("poster.jpg", (1200, 675), alt="Recital"),
+        poster=make_image("poster", alt="Recital", size=(1200, 675), processed=True),
         published=True,
         featured=True,
     )

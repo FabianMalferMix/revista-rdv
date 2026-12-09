@@ -11,6 +11,8 @@ una página de 500 que heredara de base.html dependería de la base de datos jus
 fallo que más veces la deja fuera.
 """
 
+import re
+
 import pytest
 from django.template import loader
 from django.test import Client
@@ -19,8 +21,6 @@ pytestmark = pytest.mark.django_db
 
 
 def _texto(html):
-    import re
-
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
 
@@ -28,7 +28,7 @@ def test_el_404_responde_y_no_es_el_de_django():
     r = Client().get("/una-ruta-que-no-existe/")
     assert r.status_code == 404
     cuerpo = r.content.decode()
-    assert len(cuerpo) > 1000, "sigue sirviéndose el 404 pelado de Django (179 bytes)"
+    assert len(cuerpo) > 1000, "se sirve el 404 pelado de Django (179 bytes)"
     assert "Esta página no existe" in _texto(cuerpo)
 
 

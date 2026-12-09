@@ -6,10 +6,13 @@ evento ponen su imagen al lado de lo que son; y cada ficha termina en salidas ha
 """
 
 from datetime import timedelta
+from io import BytesIO
 
 import pytest
+from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from apps.content.models import (
     ArticleContributor,
@@ -20,38 +23,27 @@ from apps.content.models import (
     PoemContributor,
     PublishStatus,
 )
+from apps.media.models import MediaAsset
 from apps.people.models import Contributor
 from apps.site.pie import vecinos, vecinos_en_lista
-from tests.factories import make_article, make_event, make_publication, make_recording, soup
+from tests.factories import (
+    make_article,
+    make_event,
+    make_image,
+    make_publication,
+    make_published_poem,
+    make_recording,
+    soup,
+)
 
 pytestmark = pytest.mark.django_db
 
 
 def _poema(slug, dias=0, **kw):
+    """Un poema publicado hace `dias` días, con el título de su slug."""
     kw.setdefault("title", slug.capitalize())
     kw.setdefault("body", "Un verso")
-    return Poem.objects.create(
-        slug=slug,
-        status=EditorialStatus.PUBLISHED,
-        published_at=timezone.now() - timedelta(days=dias),
-        **kw,
-    )
-
-
-def _retrato(nombre):
-    """Un MediaAsset con imagen, para que cargar retratos cueste consultas de verdad."""
-    from io import BytesIO
-
-    from django.core.files.base import ContentFile
-    from PIL import Image
-
-    from apps.media.models import MediaAsset
-
-    buf = BytesIO()
-    Image.new("RGB", (40, 50), (20, 30, 40)).save(buf, format="JPEG")
-    asset = MediaAsset(alt_text=f"Retrato de {nombre}")
-    asset.file.save(f"{nombre}.jpg", ContentFile(buf.getvalue()))
-    return asset
+    return make_published_poem(slug=slug, published_at=timezone.now() - timedelta(days=dias), **kw)
 
 
 def _salidas(sopa):
@@ -102,13 +94,6 @@ def test_el_registro_del_poema_lleva_a_su_ficha_y_no_al_tercero(client):
 
 
 def test_el_articulo_ensena_su_imagen_y_la_obra_resenada_en_la_sala(client):
-    from io import BytesIO
-
-    from django.core.files.base import ContentFile
-    from PIL import Image
-
-    from apps.media.models import MediaAsset
-
     buf = BytesIO()
     Image.new("RGB", (60, 40), (10, 20, 30)).save(buf, format="JPEG")
     imagen = MediaAsset(alt_text="Imagen del texto", credit="Foto: Alguien")
@@ -383,7 +368,10 @@ def test_la_ficha_del_poema_no_crece_en_consultas_con_sus_autoras(
     poema = _poema("varias")
     for i in range(5):
         persona = Contributor.objects.create(
-            slug=f"p{i}", display_name=f"P{i}", is_member=True, photo=_retrato(f"p{i}")
+            slug=f"p{i}",
+            display_name=f"P{i}",
+            is_member=True,
+            photo=make_image(f"p{i}", alt=f"Retrato de p{i}", size=(40, 50)),
         )
         PoemContributor.objects.create(poem=poema, contributor=persona)
     client.get(poema.get_absolute_url())

@@ -24,7 +24,7 @@ def _structure_paths():
         pytest.skip("README.md no existe en este árbol")
     text = readme.read_text(encoding="utf-8")
     block = re.search(r"^## Estructura\n.*?^```text\n(.*?)^```", text, re.S | re.M)
-    assert block, "el README ya no tiene el bloque de «Estructura»"
+    assert block, "el README no tiene el bloque de «Estructura»"
     paths, stack = [], []
     for line in block.group(1).splitlines():
         if not line.strip():

@@ -26,7 +26,7 @@ from apps.content import services
 from apps.content.models import Page
 from apps.media.models import MediaAsset
 from tests.factories import admin_form_fields, image_bytes, make_article, make_image, publish, soup
-from tests.remote_sites import drip, response
+from tests.remote_sites import drip, jpeg_response, response
 
 pytestmark = pytest.mark.django_db
 
@@ -42,10 +42,6 @@ CADDYFILE = settings.BASE_DIR.parent / "infra" / "caddy" / "Caddyfile"
 @pytest.fixture(autouse=True)
 def _site_url(settings):
     settings.SITE_URL = SITE
-
-
-def _jpeg(**kwargs):
-    return response(image_bytes(**kwargs), headers={"Content-Type": "image/jpeg"})
 
 
 def _not_copied(host, reason):
@@ -165,7 +161,7 @@ def test_the_copy_takes_its_text_and_its_name_from_the_image_alt(
 ):
     """Sin texto alternativo, la copia dice de dónde vino; con uno más largo de lo que cabe en
     Recursos, lleva lo que cabe. El nombre del archivo sale de ese texto."""
-    remote_sites.serve(FOTO, _jpeg())
+    remote_sites.serve(FOTO, jpeg_response())
     article = make_article(owner=editor)
 
     assert _save(client, editor, article, f'<img src="{FOTO}" alt="{alt}">') == [COPIED]
@@ -232,7 +228,7 @@ def test_an_image_that_cannot_be_copied_leaves_the_body_and_the_save_goes_on(
 
 
 def test_each_image_is_copied_once_and_each_one_that_is_not_is_told(client, editor, remote_sites):
-    remote_sites.serve(FOTO, _jpeg())
+    remote_sites.serve(FOTO, jpeg_response())
     remote_sites.serve(
         "https://otro.example/rota.png",
         response(b"No existe.", "404 Not Found", {"Content-Type": "text/plain"}),
@@ -271,7 +267,7 @@ def test_each_image_is_copied_once_and_each_one_that_is_not_is_told(client, edit
 
 
 def test_an_author_copies_the_images_of_their_own_text(client, autor, remote_sites):
-    remote_sites.serve(FOTO, _jpeg())
+    remote_sites.serve(FOTO, jpeg_response())
     article = make_article(owner=autor)
 
     assert _save(client, autor, article, f'<img src="{FOTO}" alt="Foto del ensayo">') == [COPIED]
@@ -283,7 +279,7 @@ def test_an_author_copies_the_images_of_their_own_text(client, autor, remote_sit
 
 def test_who_cannot_upload_images_copies_none(client, editor, groups, remote_sites):
     groups["editor"].permissions.remove(Permission.objects.get(codename="add_mediaasset"))
-    remote_sites.serve(FOTO, _jpeg())  # el sitio contesta: si se le pidiera, habría copia
+    remote_sites.serve(FOTO, jpeg_response())  # el sitio contesta: si se le pidiera, habría copia
     article = make_article(owner=editor)
 
     notices = _save(client, editor, article, f'<p>Texto.</p><p><img src="{FOTO}" alt="Foto"></p>')
@@ -309,7 +305,7 @@ def test_who_cannot_upload_images_copies_none(client, editor, groups, remote_sit
 def test_the_image_is_asked_where_the_browser_would_ask_for_it(
     client, editor, remote_sites, written, asked
 ):
-    remote_sites.serve(f"https://fotos.example{asked}", _jpeg())
+    remote_sites.serve(f"https://fotos.example{asked}", jpeg_response())
     article = make_article(owner=editor)
 
     assert _save(client, editor, article, f'<img src="{written}" alt="Foto">') == [COPIED]
@@ -374,7 +370,7 @@ def test_a_photo_that_cannot_be_cleaned_of_its_metadata_is_not_copied(
         raise OSError("No queda espacio en el disco")
 
     monkeypatch.setattr(ImageOps, "exif_transpose", broken)
-    remote_sites.serve(FOTO, _jpeg(gps=True))
+    remote_sites.serve(FOTO, jpeg_response(gps=True))
     article = make_article(owner=editor)
 
     notices = _save(
@@ -399,7 +395,7 @@ def test_a_site_that_takes_too_long_loses_its_image_and_not_the_others(
 ):
     monkeypatch.setattr(services, "IMAGE_SECONDS", 0.3)
     remote_sites.serve("https://lento.example/foto.png", drip(SLOW))
-    remote_sites.serve(FOTO, _jpeg())
+    remote_sites.serve(FOTO, jpeg_response())
     article = make_article(owner=editor)
 
     notices = _save(client, editor, article, SLOW_THEN_GOOD)
@@ -414,7 +410,7 @@ def test_a_save_stops_asking_other_sites_when_its_time_is_up(
 ):
     monkeypatch.setattr(services, "SAVE_SECONDS", 0.3)
     remote_sites.serve("https://lento.example/foto.png", drip(SLOW))
-    remote_sites.serve(FOTO, _jpeg())
+    remote_sites.serve(FOTO, jpeg_response())
     article = make_article(title="Antes", owner=editor)
 
     notices = _save(client, editor, article, SLOW_THEN_GOOD, title="Después")
@@ -485,7 +481,7 @@ def test_an_image_a_body_shows_is_deleted_only_once_the_body_drops_it(client, ed
 
 
 def test_a_page_copies_its_images_too(client, editor, remote_sites):
-    remote_sites.serve(FOTO, _jpeg())
+    remote_sites.serve(FOTO, jpeg_response())
     page = Page.objects.create(slug="con-fotos", title="Con fotos", body="<p>x</p>")
 
     assert _save(client, editor, page, f'<img src="{FOTO}" alt="Foto del ensayo">') == [COPIED]

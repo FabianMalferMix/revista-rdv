@@ -32,18 +32,20 @@ from config import redaction
 from config.celery import app as celery_app
 from config.logformat import JsonFormatter
 from config.redaction import RedactTokensFilter, redact_path
+from tests.factories import INVENTED_TOKEN
 
 BACKEND_DIR = settings.BASE_DIR
-# Valor anodino, para que gitleaks no lo tome por una credencial.
-VALUE = "no-es-una-credencial"
 
 
 def test_a_renamed_token_route_is_still_redacted(settings):
     settings.ROOT_URLCONF = "tests.urls_renamed_token_routes"
     for name in ("community:confirm", "community:one_click_unsubscribe"):
-        path = reverse(name, args=[VALUE])
+        path = reverse(name, args=[INVENTED_TOKEN])
         assert not path.startswith("/novedades/")
-        assert redact_path(f"GET {path} 404") == f"GET {path.replace(VALUE, '<redactado>')} 404"
+        assert (
+            redact_path(f"GET {path} 404")
+            == f"GET {path.replace(INVENTED_TOKEN, '<redactado>')} 404"
+        )
 
 
 def test_redaction_fails_closed_if_the_routes_cannot_be_read(monkeypatch, settings):
@@ -88,31 +90,14 @@ def test_el_filtro_de_logging_redacta_el_mensaje():
 
 def test_nested_extras_from_celery_are_redacted():
     """Celery adjunta los argumentos de la tarea como un diccionario con listas dentro."""
-    url = reverse("community:unsubscribe", args=[VALUE])
+    url = reverse("community:unsubscribe", args=[INVENTED_TOKEN])
     record = logging.LogRecord(
         "celery.worker.strategy", logging.INFO, __file__, 1, "Task received", (), None
     )
     record.data = {"args": (f"https://revista.example.org{url}",), "kwargs": {"urls": [url]}}
     line = JsonFormatter().format(record)
-    assert VALUE not in line
+    assert INVENTED_TOKEN not in line
     assert json.loads(line)["data"]["kwargs"]["urls"] == ["/novedades/baja/<redactado>/"]
-
-
-@pytest.fixture
-def restore_logging():
-    """Devuelve cada logger a como estaba: estas pruebas vuelven a configurar el log."""
-    loggers = [logging.getLogger()] + [
-        logger
-        for logger in logging.root.manager.loggerDict.values()
-        if isinstance(logger, logging.Logger)
-    ]
-    saved = [(lg, lg.handlers[:], lg.level, lg.propagate, lg.disabled) for lg in loggers]
-    yield
-    for logger, handlers, level, propagate, disabled in saved:
-        logger.handlers[:] = handlers
-        logger.setLevel(level)
-        logger.propagate = propagate
-        logger.disabled = disabled
 
 
 def test_a_worker_line_comes_out_as_redacted_json(settings, capsys, restore_logging):
@@ -126,10 +111,10 @@ def test_a_worker_line_comes_out_as_redacted_json(settings, capsys, restore_logg
 
     root = logging.getLogger()
     assert any(isinstance(f, RedactTokensFilter) for h in root.handlers for f in h.filters)
-    url = reverse("community:confirm", args=[VALUE])
+    url = reverse("community:confirm", args=[INVENTED_TOKEN])
     logging.getLogger("celery.app.trace").warning("Task failed", extra={"data": {"args": [url]}})
     line = capsys.readouterr().err.strip().splitlines()[-1]
-    assert VALUE not in line
+    assert INVENTED_TOKEN not in line
     assert json.loads(line)["data"]["args"] == ["/novedades/confirmar/<redactado>/"]
 
 
@@ -143,12 +128,12 @@ def test_a_message_that_cannot_be_formatted_leaves_nothing_in_clear(
     development["handlers"]["console"]["formatter"] = "plain"
     logging.config.dictConfig(development)
 
-    url = reverse("community:unsubscribe", args=[VALUE])
+    url = reverse("community:unsubscribe", args=[INVENTED_TOKEN])
     logger = logging.getLogger("apps.community.views")
     logger.warning("Baja de %s por %s", url)
     logger.warning("Baja de %s", url)
     err = capsys.readouterr().err
-    assert VALUE not in err
+    assert INVENTED_TOKEN not in err
     notice, control = err.strip().splitlines()[-2:]
     assert f"{redaction.UNFORMATTABLE_MARK} (" in notice
     assert "test_logging_pipeline.py:" in notice
@@ -178,9 +163,9 @@ def test_the_development_console_writes_a_newsletter_link_redacted(
     """Django cuelga del logger `django` su propia consola, que con DEBUG escribe sin el filtro.
     El 404 de un enlace de baja que no existe sale redactado."""
     _start_logging_like_django(settings, debug=True)
-    assert client.get(reverse("community:unsubscribe", args=[VALUE])).status_code == 404
+    assert client.get(reverse("community:unsubscribe", args=[INVENTED_TOKEN])).status_code == 404
     err = capsys.readouterr().err
-    assert VALUE not in err
+    assert INVENTED_TOKEN not in err
     assert "WARNING django.request Not Found: /novedades/baja/<redactado>/" in err
 
 
@@ -191,9 +176,9 @@ def test_the_production_console_writes_a_newsletter_link_redacted(
     """Sin DEBUG, la línea sale en JSON, con la ruta redactada en el mensaje y en la petición
     que Django le adjunta."""
     _start_logging_like_django(settings, debug=False)
-    assert client.get(reverse("community:confirm", args=[VALUE])).status_code == 404
+    assert client.get(reverse("community:confirm", args=[INVENTED_TOKEN])).status_code == 404
     err = capsys.readouterr().err
-    assert VALUE not in err
+    assert INVENTED_TOKEN not in err
     line = _json_line(err, "django.request")
     assert line["message"] == "Not Found: /novedades/confirmar/<redactado>/"
     assert line["request"] == "<WSGIRequest: GET '/novedades/confirmar/<redactado>/'>"
@@ -221,9 +206,9 @@ def test_the_runserver_line_writes_a_newsletter_link_redacted(settings, capsys, 
     """Django cuelga de `django.server` su propio handler, sin el filtro y sin propagar a la
     raíz. La línea de un enlace de baja sale redactada."""
     _start_logging_like_django(settings, debug=True)
-    _serve_like_runserver(reverse("community:unsubscribe", args=[VALUE]))
+    _serve_like_runserver(reverse("community:unsubscribe", args=[INVENTED_TOKEN]))
     err = capsys.readouterr().err
-    assert VALUE not in err
+    assert INVENTED_TOKEN not in err
     assert 'WARNING django.server "GET /novedades/baja/<redactado>/ HTTP/1.1" 404 0' in err
 
 
@@ -242,10 +227,10 @@ def test_an_error_on_a_newsletter_link_sends_no_email_to_admins(
 
     monkeypatch.setattr("apps.community.views._por_token", fails)
     client.raise_request_exception = False
-    assert client.get(reverse("community:unsubscribe", args=[VALUE])).status_code == 500
+    assert client.get(reverse("community:unsubscribe", args=[INVENTED_TOKEN])).status_code == 500
     assert mailoutbox == []
     err = capsys.readouterr().err
-    assert VALUE not in err
+    assert INVENTED_TOKEN not in err
     line = _json_line(err, "django.request")
     assert line["message"] == "Internal Server Error: /novedades/baja/<redactado>/"
     # Control: con este ADMINS, un correo a los administradores sí sale.
@@ -276,7 +261,9 @@ def _log_like_gunicorn(*calls):
 
 def test_gunicorn_logs_json_with_redaction():
     """Un error al atender una petición sale en JSON y sin el token."""
-    err = _log_like_gunicorn(f"log.error('Error handling request %s', '/novedades/baja/{VALUE}/')")
+    err = _log_like_gunicorn(
+        f"log.error('Error handling request %s', '/novedades/baja/{INVENTED_TOKEN}/')"
+    )
     line = json.loads(err.strip().splitlines()[-1])
     assert line["logger"] == "gunicorn.error"
     assert line["message"] == "Error handling request /novedades/baja/<redactado>/"
@@ -286,10 +273,10 @@ def test_gunicorn_turns_a_message_that_cannot_be_formatted_into_a_notice():
     """gunicorn no lleva el filtro: el formateador JSON es lo único que redacta. Un mensaje al
     que le falta un argumento sale como aviso, y la línea siguiente sale redactada."""
     err = _log_like_gunicorn(
-        f"log.error('Error handling request %s %s', '/novedades/baja/{VALUE}/')",
-        f"log.error('Error handling request %s', '/novedades/baja/{VALUE}/')",
+        f"log.error('Error handling request %s %s', '/novedades/baja/{INVENTED_TOKEN}/')",
+        f"log.error('Error handling request %s', '/novedades/baja/{INVENTED_TOKEN}/')",
     )
-    assert VALUE not in err
+    assert INVENTED_TOKEN not in err
     notice, control = (json.loads(line) for line in err.strip().splitlines()[-2:])
     assert notice["message"].startswith(f"{redaction.UNFORMATTABLE_MARK} (")
     assert control["message"] == "Error handling request /novedades/baja/<redactado>/"

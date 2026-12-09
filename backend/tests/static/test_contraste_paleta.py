@@ -44,7 +44,7 @@ def _paleta():
         if re.fullmatch(r"#[0-9a-fA-F]{3,6}", valor)
     }
     for nombre in ("paper", "surface", "ink", "muted", "accent", "caratula", "caratula-rotulo"):
-        assert nombre in colores, f"la paleta ya no declara --{nombre}"
+        assert nombre in colores, f"la paleta no declara --{nombre}"
     return colores
 
 
@@ -58,11 +58,17 @@ def test_formula_de_contraste_es_correcta():
 # Cada par es texto REAL del sitio, no una combinación teórica.
 PARES = [
     ("texto principal sobre el papel", "ink", "paper", AA_NORMAL),
-    ("texto principal sobre las bandas", "ink", "surface", AA_NORMAL),
     ("texto secundario sobre el papel", "muted", "paper", AA_NORMAL),
-    ("texto secundario sobre las bandas", "muted", "surface", AA_NORMAL),
     ("enlace magenta sobre el papel", "accent", "paper", AA_NORMAL),
-    ("enlace magenta sobre las bandas", "accent", "surface", AA_NORMAL),
+    # La hoja clara es la segunda superficie: las bandas de la portada, los avisos y el fondo
+    # de una fila señalada. Todo lo que llevan escrito (títulos, datos y cejillas) tiene que
+    # seguir leyéndose encima.
+    ("texto principal sobre la hoja clara", "ink", "paper-2", AA_NORMAL),
+    ("texto secundario sobre la hoja clara", "muted", "paper-2", AA_NORMAL),
+    ("cejilla sobre la hoja clara", "accent", "paper-2", AA_NORMAL),
+    # El blanco queda para los campos de formulario y los objetos: lo que se escribe en un
+    # campo va en tinta.
+    ("texto de un campo sobre su blanco", "ink", "surface", AA_NORMAL),
     # La carátula del reproductor lleva el aviso de privacidad en blanco encima,
     # y el botón es blanco sólido. Al azul del cartel (luminosidad 61%) ese blanco
     # no llegaría a AA; por eso la carátula va hundida a 45%.
@@ -95,11 +101,6 @@ PARES = [
     # El borde de un campo no es texto, pero lo delimita: WCAG 1.4.11 pide 3:1.
     ("borde de un campo sobre el papel", "edge", "paper", AA_GRANDE),
     ("borde de un campo sobre el blanco del campo", "edge", "surface", AA_GRANDE),
-    # La hoja clara es el fondo de una fila señalada: todo lo que la fila lleva escrito
-    # —título, datos y cejilla— tiene que seguir leyéndose encima.
-    ("título sobre la fila señalada", "ink", "paper-2", AA_NORMAL),
-    ("datos sobre la fila señalada", "muted", "paper-2", AA_NORMAL),
-    ("cejilla sobre la fila señalada", "accent", "paper-2", AA_NORMAL),
     # El manifiesto de la hoja va en azul, pero en letra de cartel (--t5, 28 px o más, en
     # negrita): ahí AA pide 3:1. En letra corriente, el par sigue en PROHIBIDOS.
     ("manifiesto en letra de cartel, azul sobre el papel", "caratula", "paper", AA_GRANDE),
@@ -175,7 +176,7 @@ def test_toda_regla_que_fija_texto_y_fondo_cumple_aa():
         ratio = contraste(a, b)
         if ratio < AA_NORMAL:
             malas.append(f"{regla.selector}: {a} sobre {b} = {ratio:.2f}:1")
-    assert comprobadas >= 5, "la prueba dejó de encontrar reglas con texto y fondo"
+    assert comprobadas >= 5, "la prueba no encuentra reglas con texto y fondo"
     assert not malas, f"reglas con texto y fondo por debajo de AA: {malas}"
 
 

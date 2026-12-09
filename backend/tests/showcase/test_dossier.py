@@ -8,7 +8,6 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -102,24 +101,21 @@ def test_dossier_page_offers_pdf_download_when_uploaded(client, profile):
 # ── El dossier como kit de prensa ─────────────────────────────────────────
 
 
-def _sopa(client):
-    return soup(client, reverse("showcase:dossier"))
-
-
 def test_el_titulo_dice_que_es_el_dossier(client, profile):
     """La barra, el pie y el botón de la cabecera llaman a la página «Dossier»: la cejilla lo
     dice sobre el nombre del colectivo, y el botón de imprimir va después del título."""
-    cabeza = _sopa(client).select_one(".dossier-head")
+    cabeza = soup(client, reverse("showcase:dossier")).select_one(".dossier-head")
     assert cabeza.select_one(".kicker").get_text() == "Dossier · kit de prensa"
     assert cabeza.h1.get_text() == "Colectivo Prueba"
     assert [e.name for e in cabeza.find_all(["h1", "button"])] == ["h1", "button"]
 
 
-def test_el_boton_de_imprimir_solo_aparece_con_javascript(client, profile):
-    """Sin JavaScript no haría nada: llega oculto, y dossier.js lo enseña al enlazarlo."""
-    assert _sopa(client).select_one("button[data-print]").has_attr("hidden")
-    js = (settings.BASE_DIR / "static" / "js" / "dossier.js").read_text(encoding="utf-8")
-    assert "btn.hidden = false" in js
+def test_the_print_button_arrives_hidden(client, profile):
+    """Sin JavaScript no haría nada: llega oculto. Que dossier.js lo enseñe y que abra el diálogo
+    de impresión lo ve la prueba de humo, en el navegador (tools/ux/browser-smoke.js)."""
+    button = soup(client, reverse("showcase:dossier")).select_one("button[data-print]")
+    assert button is not None, "control: el dossier lleva su botón de imprimir"
+    assert button.has_attr("hidden")
 
 
 def test_la_trayectoria_es_una_sola_y_va_de_lo_mas_reciente_a_lo_mas_antiguo(client, profile):
@@ -143,7 +139,7 @@ def test_la_trayectoria_es_una_sola_y_va_de_lo_mas_reciente_a_lo_mas_antiguo(cli
         host="Festival de Poesía Joven",
         city="Valparaíso",
     )
-    sopa = _sopa(client)
+    sopa = soup(client, reverse("showcase:dossier"))
     anios = [int(h3.get_text()) for h3 in sopa.select(".cronologia-anio > h3")]
     assert anios == [2026, 2025, 2024, 2022, 2019]
     filas = {
@@ -172,7 +168,7 @@ def test_la_ficha_reune_los_datos_del_colectivo(client, profile, settings):
     make_article(
         status=EditorialStatus.PUBLISHED, published_at=datetime(2026, 3, 5, 12, tzinfo=SANTIAGO)
     )
-    sopa = _sopa(client)
+    sopa = soup(client, reverse("showcase:dossier"))
     datos = {
         div.dt.get_text(): div.dd for div in sopa.select(".dossier-ficha .dossier-datos > div")
     }
@@ -197,7 +193,10 @@ def test_las_cifras_nombran_integrantes_y_festivales(client, profile):
     make_event(
         slug="fest", type=Event.Type.FESTIVAL, starts_at=datetime(2025, 9, 30, 20, tzinfo=SANTIAGO)
     )
-    cifras = {" ".join(li.get_text().split()) for li in _sopa(client).select(".dossier-cifras li")}
+    cifras = {
+        " ".join(li.get_text().split())
+        for li in soup(client, reverse("showcase:dossier")).select(".dossier-cifras li")
+    }
     assert {"3 integrantes", "1 actividad", "1 festival"} <= cifras
     assert not [c for c in cifras if "feria" in c]
 
@@ -211,7 +210,7 @@ def test_retratos_cubiertas_y_logos_salen_al_imprimir(client, profile):
     )
     make_publication(slug="con-cubierta", title="Con cubierta", cover=make_image("cubierta"))
     Partner.objects.create(name="Con logo", logo=make_image("logo"))
-    sopa = _sopa(client)
+    sopa = soup(client, reverse("showcase:dossier"))
     for selector in (".dossier-integrante img", ".dossier-publicacion img", ".dossier-aliados img"):
         imagen = sopa.select_one(selector)
         assert imagen is not None, f"falta {selector}"

@@ -521,6 +521,35 @@ const CHECKS = [
     },
   },
   {
+    name: 'A media portada, abrir la lupa, buscar y cerrarla con Escape no desplazan la página',
+    widths: [951, 375],
+    async run({ page }) {
+      // La lupa y su campo están en la cabecera fija: al darles el foco, el navegador los
+      // creería tapados por el relleno de arriba de la página y la desplazaría.
+      await visit(page, '/');
+      await page.mouse.wheel(0, 800);
+      await page.waitForFunction(() => document.documentElement.getAttribute('data-barra') === 'pildora', null, { timeout: 3000 });
+      await page.waitForTimeout(SETTLE_MS);
+      const at = () => page.evaluate(() => Math.round(window.scrollY));
+      const start = await at();
+      expect(start > 0, 'la portada no bajó: no hay desplazamiento que medir');
+      await page.focus('.busqueda summary');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement.matches('.busqueda input[type="search"]'), null, { timeout: 2000 });
+      const opened = await at();
+      await page.keyboard.type('casa');
+      await page.waitForFunction(() => document.querySelector('.busqueda-resultados a'), null, { timeout: 5000 });
+      const searched = await at();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.activeElement.matches('.busqueda summary'), null, { timeout: 2000 });
+      const closed = await at();
+      expect(
+        [opened, searched, closed].every((y) => y === start),
+        `la página estaba a ${start} px y quedó a ${opened} al abrir la lupa, a ${searched} al buscar y a ${closed} al cerrarla`
+      );
+    },
+  },
+  {
     name: 'La lupa no busca con una letra y anuncia una sola vez cuántos resultados hay, sin leerlos',
     widths: [951, 375],
     async run({ page }) {
@@ -884,6 +913,73 @@ const CHECKS = [
       expect(cards.shown, 'la ficha del libro nuevo no se ve');
       expect(cards.hidden, 'la ficha del libro anterior sigue a la vista');
       expect(cards.focus, 'el foco no va al título de la ficha nueva');
+    },
+  },
+  {
+    name: 'El libro elegido gira desde el lomo, sin prisa y con la curva de la hoja; un cambio a medias se corta y la página no se mueve',
+    widths: [951, 375],
+    async run({ page }) {
+      await visit(page, '/');
+      const shelf = page.locator('[data-estante]');
+      const books = shelf.locator('.ejemplar');
+      expect((await books.count()) >= 3, 'el estante no tiene los tres libros con que cortar un cambio a medias');
+      const before = await shelf.evaluate((s) =>
+        [...s.querySelectorAll('.ejemplar')].findIndex((e) => e.classList.contains('es-frente'))
+      );
+      const [target, next] = [0, 1, 2].filter((k) => k !== before);
+      // La página, con el título de la ficha (todas comparten celda) justo por debajo de la
+      // pantalla: si el foco lo buscara, la página bajaría hasta él.
+      const scrolled = await shelf.evaluate((s) => {
+        const title = [...s.querySelectorAll('.estante-ficha')].find((f) => !f.hidden).querySelector('.estante-titulo');
+        window.scrollTo(0, title.getBoundingClientRect().top + window.scrollY - window.innerHeight - 20);
+        return window.scrollY;
+      });
+      const press = async (k) => {
+        await books.nth(k).locator('button.ejemplar-lomo').evaluate((spine) => spine.focus({ preventScroll: true }));
+        await page.keyboard.press('Enter');
+      };
+      // Lo que anima cada libro: cuánto dura, con qué curva y desde dónde.
+      const moves = () =>
+        shelf.evaluate((s) =>
+          [...s.querySelectorAll('.ejemplar')].map((li) =>
+            li.getAnimations().map((a) => ({
+              duration: a.effect.getTiming().duration,
+              easing: a.effect.getTiming().easing,
+              from: a.effect.getKeyframes()[0].transform,
+            }))
+          )
+        );
+      const numbers = (curve) => JSON.stringify((curve.match(/-?\d*\.?\d+/g) || []).map(Number));
+      const sheetCurve = numbers(
+        await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ease-tirada'))
+      );
+      await press(target);
+      const first = await moves();
+      const turn = first[target];
+      expect(
+        turn.length === 1 && turn[0].duration === 900 && /rotateY/.test(turn[0].from),
+        `el libro elegido no gira desde el lomo en 900 ms: ${JSON.stringify(turn)}`
+      );
+      const slides = first.filter((_, k) => k !== target).flat();
+      expect(
+        first[before].length === 1 && slides.every((a) => a.duration === 800),
+        `los demás libros no se deslizan en 800 ms: ${JSON.stringify(first)}`
+      );
+      const curves = first.flat().map((a) => numbers(a.easing));
+      expect(
+        curves.every((curve) => curve === sheetCurve),
+        `los libros no se mueven con la curva de la tirada (--ease-tirada): ${curves.join(' ')}`
+      );
+      // Otro libro antes de que el primero termine: lo que quedaba del cambio anterior se corta.
+      await press(next);
+      const second = await moves();
+      expect(
+        second.every((animations) => animations.length <= 1) && second[next].length === 1,
+        `un cambio a medias no se corta: ${second.map((animations) => animations.length).join(', ')} animaciones por libro`
+      );
+      await page.waitForTimeout(SETTLE_MS);
+      const now = await page.evaluate(() => window.scrollY);
+      expect(now === scrolled, `al cambiar de libro la página se mueve de ${scrolled} a ${now} px`);
     },
   },
   {

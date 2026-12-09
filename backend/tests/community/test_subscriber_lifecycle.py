@@ -9,7 +9,6 @@ from datetime import timedelta
 
 import pytest
 from django.core import mail
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -18,7 +17,6 @@ from apps.community.models import NewsletterSubscriber
 
 pytestmark = pytest.mark.django_db
 S = NewsletterSubscriber.Status
-LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
 
 
 def test_two_signups_with_different_case_leave_one_row(client):
@@ -28,7 +26,6 @@ def test_two_signups_with_different_case_leave_one_row(client):
     assert list(NewsletterSubscriber.objects.values_list("email", flat=True)) == ["ana@correo.cl"]
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_the_confirmation_is_not_resent_within_ten_minutes(
     client, django_capture_on_commit_callbacks
 ):

@@ -21,48 +21,12 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from PIL import Image
-from PIL.TiffImagePlugin import IFDRational
 
 from apps.media.models import ImageCleanupError, MediaAsset, Recording
 from apps.submissions.models import Submission
+from tests.factories import image_bytes
 
 pytestmark = pytest.mark.django_db
-
-
-def _jpeg(width=1200, height=800, con_gps=True):
-    """JPEG real con un bloque EXIF que incluye coordenadas GPS (Santiago de Chile).
-
-    Se construye con Pillow para no añadir una dependencia de test solo para esto.
-    """
-    img = Image.new("RGB", (width, height), (120, 130, 140))
-    buf = BytesIO()
-    if con_gps:
-        exif = Image.Exif()
-        exif[0x010F] = "ACME"  # Make
-        exif[0x0110] = "CamaraX"  # Model
-        exif[0x0132] = "2026:07:29 12:00:00"  # DateTime
-        exif[0x8825] = {  # GPSInfo
-            1: "S",
-            2: (IFDRational(33), IFDRational(27), IFDRational(0)),
-            3: "W",
-            4: (IFDRational(70), IFDRational(39), IFDRational(0)),
-        }
-        img.save(buf, format="JPEG", exif=exif)
-    else:
-        img.save(buf, format="JPEG")
-    return buf.getvalue()
-
-
-def _gps():
-    return {1: "S", 2: (IFDRational(33), IFDRational(27), IFDRational(0))}
-
-
-def _avif_con_gps():
-    exif = Image.Exif()
-    exif[0x8825] = _gps()
-    buf = BytesIO()
-    Image.new("RGB", (200, 100), (120, 130, 140)).save(buf, format="AVIF", exif=exif)
-    return buf.getvalue()
 
 
 def _jpeg_con_ubicacion_en_xmp():
@@ -79,7 +43,7 @@ def _jpeg_con_ubicacion_en_xmp():
 
 
 def _jpeg_truncado_con_gps():
-    datos = _jpeg()
+    datos = image_bytes(size=(1200, 800), gps=True)
     return datos[: len(datos) // 2]
 
 
@@ -89,15 +53,9 @@ def _png_de_64_megapixeles():
     return buf.getvalue()
 
 
-def _gif():
-    buf = BytesIO()
-    Image.new("RGB", (20, 20), (1, 2, 3)).save(buf, format="GIF")
-    return buf.getvalue()
-
-
 def test_el_jpeg_de_prueba_realmente_lleva_gps():
     """Si el fixture no llevara metadatos, los tests de limpieza no probarían nada."""
-    exif = Image.open(BytesIO(_jpeg())).getexif()
+    exif = Image.open(BytesIO(image_bytes(size=(1200, 800), gps=True))).getexif()
     assert 0x8825 in exif, "el JPEG de prueba no tiene bloque GPS"
     assert exif.get(0x0110) == "CamaraX"
 
@@ -107,7 +65,9 @@ def test_el_jpeg_de_prueba_realmente_lleva_gps():
 
 def test_el_original_publicado_no_conserva_gps_ni_camara():
     asset = MediaAsset.objects.create(
-        file=SimpleUploadedFile("foto.jpg", _jpeg(), content_type="image/jpeg"),
+        file=SimpleUploadedFile(
+            "foto.jpg", image_bytes(size=(1200, 800), gps=True), content_type="image/jpeg"
+        ),
         alt_text="Recital",
     )
     with asset.file.open("rb") as fh:
@@ -118,7 +78,9 @@ def test_el_original_publicado_no_conserva_gps_ni_camara():
 def test_la_imagen_sobrevive_a_la_limpieza():
     """La limpieza no puede corromper ni encoger la foto."""
     asset = MediaAsset.objects.create(
-        file=SimpleUploadedFile("foto.jpg", _jpeg(1200, 800), content_type="image/jpeg"),
+        file=SimpleUploadedFile(
+            "foto.jpg", image_bytes(size=(1200, 800), gps=True), content_type="image/jpeg"
+        ),
         alt_text="Recital",
     )
     with asset.file.open("rb") as fh:
@@ -132,7 +94,9 @@ def test_una_imagen_sin_metadatos_no_se_recomprime():
     """Idempotencia: el original se reescribe una sola vez, al subirlo; guardar otra vez la
     misma imagen no la recomprime ni degrada su calidad."""
     asset = MediaAsset.objects.create(
-        file=SimpleUploadedFile("limpia.jpg", _jpeg(con_gps=False), content_type="image/jpeg"),
+        file=SimpleUploadedFile(
+            "limpia.jpg", image_bytes(size=(1200, 800)), content_type="image/jpeg"
+        ),
         alt_text="Limpia",
     )
     with asset.file.open("rb") as fh:
@@ -144,13 +108,13 @@ def test_una_imagen_sin_metadatos_no_se_recomprime():
 
 def test_los_casos_de_prueba_realmente_llevan_la_ubicacion():
     assert b"GPSLatitude" in _jpeg_con_ubicacion_en_xmp()
-    assert 0x8825 in Image.open(BytesIO(_avif_con_gps())).getexif()
+    assert 0x8825 in Image.open(BytesIO(image_bytes("AVIF", size=(200, 100), gps=True))).getexif()
 
 
 @pytest.mark.parametrize(
     "nombre, datos, motivo",
     [
-        ("foto.avif", _avif_con_gps, "no admitido"),
+        ("foto.avif", lambda: image_bytes("AVIF", size=(200, 100), gps=True), "no admitido"),
         ("foto.jpg", _jpeg_truncado_con_gps, "No se pudo leer la imagen entera"),
         # Django mide la imagen al asignarla y Pillow avisa del tamaño; en producción es solo
         # un aviso en el log, y el validador la rechaza igual.
@@ -183,7 +147,10 @@ def test_una_imagen_recien_subida_que_no_se_puede_limpiar_no_se_publica():
     """Una subida que se salta el validador (por código, sin full_clean) falla cerrada: ni la
     fila ni el archivo quedan."""
     with pytest.raises(ImageCleanupError):
-        MediaAsset.objects.create(file=SimpleUploadedFile("anim.gif", _gif()), alt_text="Gif")
+        MediaAsset.objects.create(
+            file=SimpleUploadedFile("anim.gif", image_bytes("GIF", size=(20, 20), color=(1, 2, 3))),
+            alt_text="Gif",
+        )
     assert not MediaAsset.objects.filter(alt_text="Gif").exists()
     assert not [p for p in Path(settings.MEDIA_ROOT).rglob("anim*") if p.is_file()]
 
@@ -219,7 +186,9 @@ def test_borrar_un_envio_borra_el_manuscrito_del_disco(django_capture_on_commit_
 def test_borrar_un_recurso_borra_tambien_sus_derivadas(django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         asset = MediaAsset.objects.create(
-            file=SimpleUploadedFile("foto.jpg", _jpeg(1200, 800), content_type="image/jpeg"),
+            file=SimpleUploadedFile(
+                "foto.jpg", image_bytes(size=(1200, 800), gps=True), content_type="image/jpeg"
+            ),
             alt_text="Recital",
         )
     storage = asset.file.storage
@@ -304,7 +273,9 @@ def test_a_replacement_that_rolls_back_keeps_the_original(django_capture_on_comm
 def test_a_deletion_that_rolls_back_keeps_the_files(django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         asset = MediaAsset.objects.create(
-            file=SimpleUploadedFile("foto.jpg", _jpeg(1200, 800), content_type="image/jpeg"),
+            file=SimpleUploadedFile(
+                "foto.jpg", image_bytes(size=(1200, 800), gps=True), content_type="image/jpeg"
+            ),
             alt_text="Recital",
         )
     storage = asset.file.storage
@@ -324,12 +295,14 @@ def test_cleaning_an_image_that_cannot_be_written_keeps_the_original(monkeypatch
     vuelve a pasar): si la copia limpia no cabe en el disco, o no puede ocupar el lugar del
     original, el original sigue entero y no queda ninguna copia a medias."""
     asset = MediaAsset.objects.create(
-        file=SimpleUploadedFile("sin-sitio.jpg", _jpeg(con_gps=False), content_type="image/jpeg"),
+        file=SimpleUploadedFile(
+            "sin-sitio.jpg", image_bytes(size=(1200, 800)), content_type="image/jpeg"
+        ),
         alt_text="Recital",
     )
     storage, name = asset.file.storage, asset.file.name
     with storage.open(name, "wb") as fh:
-        fh.write(_jpeg())
+        fh.write(image_bytes(size=(1200, 800), gps=True))
     folder, stem = Path(storage.path(name)).parent, Path(name).stem
     before = sorted(folder.glob(f"{stem}*"))
 
@@ -339,7 +312,7 @@ def test_cleaning_an_image_that_cannot_be_written_keeps_the_original(monkeypatch
             asset.strip_metadata()
         monkeypatch.undo()
         with storage.open(name, "rb") as fh:
-            assert fh.read() == _jpeg()
+            assert fh.read() == image_bytes(size=(1200, 800), gps=True)
         assert sorted(folder.glob(f"{stem}*")) == before
 
     assert asset.strip_metadata() is True

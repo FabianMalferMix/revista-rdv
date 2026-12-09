@@ -1,4 +1,5 @@
-"""La vista previa del equipo: la ficha de algo sin publicar se sirve a quien puede verlo en el panel.
+"""La vista previa del equipo: la ficha de algo sin publicar se sirve a quien puede verlo en el
+panel.
 
 Con la franja «Vista previa: no publicado», sin indexar y sin guardarse en cachés compartidas. Un
 anónimo recibe 404, y una autora no ve los borradores ajenos. Lo publicado se sirve sin franja.

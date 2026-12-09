@@ -1,3 +1,4 @@
+import logging
 import os
 
 import pytest
@@ -112,6 +113,23 @@ def task_failures_stay_in_the_task():
     app.conf.update(CELERY_TASK_EAGER_PROPAGATES=False)
     yield
     app.conf.update(CELERY_TASK_EAGER_PROPAGATES=True)
+
+
+@pytest.fixture
+def restore_logging():
+    """Devuelve cada logger a como estaba, para las pruebas que vuelven a configurar el log."""
+    loggers = [logging.getLogger()] + [
+        logger
+        for logger in logging.root.manager.loggerDict.values()
+        if isinstance(logger, logging.Logger)
+    ]
+    saved = [(lg, lg.handlers[:], lg.level, lg.propagate, lg.disabled) for lg in loggers]
+    yield
+    for logger, handlers, level, propagate, disabled in saved:
+        logger.handlers[:] = handlers
+        logger.setLevel(level)
+        logger.propagate = propagate
+        logger.disabled = disabled
 
 
 @pytest.fixture

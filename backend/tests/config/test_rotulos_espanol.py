@@ -5,8 +5,10 @@ rotula en inglés, y en la ficha de un artículo se leería «EDITORIAL TRANSITI
 STATUS», «Published at» u «Owner». Para un colectivo que trabaja en español es un roce
 constante.
 
-Es presentación: por eso estas pruebas miran el rótulo que se LEE y no la configuración que
-lo produce.
+Es presentación: por eso las pruebas de una pantalla miran el rótulo que se LEE en ella y no
+la configuración que lo produce. Los barridos que piden su rótulo y su aviso a cada campo, a
+cada modelo y a cada regla leen la declaración, porque llegan también a lo que ninguna ficha
+enseña hoy.
 """
 
 import ast
@@ -16,9 +18,11 @@ import re
 from datetime import datetime
 
 import pytest
+from axes.utils import reset
 from bs4 import BeautifulSoup
 from django.apps import apps
 from django.conf import settings
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import CheckConstraint, F, Model, UniqueConstraint
@@ -56,14 +60,17 @@ ROTULOS = {
 APPS_PROPIAS = list(ROTULOS)
 
 
-@pytest.mark.parametrize(("etiqueta", "esperado"), ROTULOS.items())
-def test_cada_app_propia_tiene_rotulo_en_espanol(etiqueta, esperado):
-    """El encabezado de sección del índice del panel.
+def test_cada_app_propia_tiene_rotulo_en_espanol(admin_client):
+    """El encabezado de cada sección del índice del panel.
 
     Sin `verbose_name`, Django usa el nombre del módulo capitalizado —«Content»,
     «People»— y eso es lo que se leería.
     """
-    assert apps.get_app_config(etiqueta).verbose_name == esperado
+    page = soup(admin_client, reverse("admin:index"))
+    headings = {
+        label: _texts(page.select(f"#content-main .app-{label} caption")) for label in ROTULOS
+    }
+    assert headings == {label: [rotulo] for label, rotulo in ROTULOS.items()}
 
 
 def test_ningun_modelo_propio_se_muestra_con_su_nombre_en_ingles():
@@ -71,11 +78,9 @@ def test_ningun_modelo_propio_se_muestra_con_su_nombre_en_ingles():
 
     Se comprueba sobre los modelos REGISTRADOS en el admin, que son los que alguien lee.
     """
-    from django.contrib.admin.sites import site
-
     sospechosos = []
     checked = 0
-    for modelo in site._registry:
+    for modelo in admin.site._registry:
         if modelo._meta.app_label not in APPS_PROPIAS:
             continue
         checked += 1
@@ -84,30 +89,8 @@ def test_ningun_modelo_propio_se_muestra_con_su_nombre_en_ingles():
         defecto = re.sub(r"(?<!^)(?=[A-Z])", " ", modelo.__name__).lower()
         if nombre == defecto:
             sospechosos.append(f"{modelo._meta.label} -> «{nombre}»")
-    assert checked >= 10, "control: el panel dejó de registrar los modelos propios"
+    assert checked >= 10, "control: el panel no registra los modelos propios"
     assert not sospechosos, "modelos sin rótulo propio: " + ", ".join(sospechosos)
-
-
-@pytest.mark.parametrize(
-    "modelo_label,campo,esperado",
-    [
-        ("content.Article", "published_at", "fecha de publicación"),
-        ("content.Article", "owner", "dueño"),
-        ("content.Poem", "published_at", "fecha de publicación"),
-        ("content.EditorialTransition", "from_status", "estado de origen"),
-        ("content.EditorialTransition", "to_status", "estado de destino"),
-        ("content.EditorialTransition", "actor", "actor"),
-    ],
-)
-def test_los_campos_de_la_ficha_se_leen_en_espanol(modelo_label, campo, esperado):
-    modelo = apps.get_model(modelo_label)
-    assert str(modelo._meta.get_field(campo).verbose_name) == esperado
-
-
-def test_la_bitacora_se_titula_en_espanol():
-    from apps.content.models import EditorialTransition
-
-    assert str(EditorialTransition._meta.verbose_name_plural) == "transiciones editoriales"
 
 
 def _project_models():
@@ -270,9 +253,12 @@ def test_every_check_constraint_has_its_own_warning():
 
 
 def _field_labels(page):
-    """El rótulo que se lee en cada fila de la ficha, por el campo que rotula."""
+    """El rótulo que se lee en cada fila de la ficha, por el campo que rotula. Las tablas que la
+    ficha lleva dentro (la bitácora, las notas) tienen sus propias columnas y se leen aparte."""
     labels = {}
     for row in page.select("fieldset .form-row"):
+        if row.find_parent(class_="inline-group"):
+            continue
         name = next(c.removeprefix("field-") for c in row["class"] if c.startswith("field-"))
         labels[name] = row.select_one("label").get_text(strip=True).removesuffix(":")
     return labels
@@ -306,6 +292,37 @@ def test_the_submission_record_reads_in_spanish(client, editor):
 
 def _texts(elements):
     return [" ".join(element.get_text().split()) for element in elements]
+
+
+@pytest.mark.parametrize("role", ["editor", "autor"])
+def test_the_publication_date_and_the_owner_read_in_spanish(client, request, autor, role):
+    """En la ficha de un texto y en la de un poema, también para la autora, que los lee sin
+    poder cambiarlos: a ella el dueño se le enseña por su nombre de cuenta, sin enlace."""
+    client.force_login(request.getfixturevalue(role))
+    owner = "owner" if role == "editor" else "owner_name"
+    for item in (make_article(owner=autor), make_poem(owner=autor)):
+        url = reverse(f"admin:content_{item._meta.model_name}_change", args=[item.pk])
+        labels = _field_labels(soup(client, url))
+        assert (labels["published_at"], labels[owner]) == ("Fecha de publicación", "Dueño"), url
+
+
+def test_the_log_has_its_title_and_its_columns_in_spanish(client, editor, autor):
+    article = make_article(owner=autor)
+    workflow.perform_transition(article, "submit", autor)
+    client.force_login(editor)
+    page = soup(client, reverse("admin:content_article_change", args=[article.pk]))
+    log = page.select_one("#content-editorialtransition-content_type-object_id-group")
+    assert _texts(log.select("h2")) == ["Transiciones editoriales"]
+    assert _texts(log.select("thead th")) == [
+        "",
+        "Estado de origen",
+        "Estado de destino",
+        "Quién",
+        "Nota",
+        "Fecha",
+        "",  # sin «¿Eliminar?»: la bitácora no se borra
+    ]
+    assert len(log.select("tr.has_original")) == 1  # control: el envío a revisión, en su fila
 
 
 def test_editorial_notes_read_in_spanish_and_say_who_wrote_them_and_when(client, editor, groups):
@@ -565,9 +582,6 @@ def test_the_compiled_js_catalog_says_what_its_source_says():
 
 def _pantalla_de_bloqueo(client):
     """Lo que ve quien falla la clave del panel más veces de las que admite axes."""
-    from axes.utils import reset
-    from django.urls import reverse
-
     reset()
     for _ in range(3):
         respuesta = client.post(reverse("admin:login"), {"username": "quien", "password": "mal"})

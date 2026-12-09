@@ -5,7 +5,7 @@ cuando alguien vuelve a entrar, salir o fallar.
 
 Un envío se va con su manuscrito. Si un adjunto o un grupo fallan, la purga borra lo demás, nombra
 lo que quedó (en el mensaje o con un ERROR en el log) y sale con error; si lo que falla es la base,
-que no responde, sale con ese mismo error, y la tarea la reintenta."""
+que no responde, sale con ese mismo error, y la tarea la reintenta, hasta tres veces."""
 
 import logging
 from datetime import timedelta
@@ -23,6 +23,7 @@ from apps.community.models import NewsletterSubscriber
 from apps.submissions.management.commands.purge_stale_data import AXES_RETENTION_DAYS
 from apps.submissions.models import Submission
 from apps.submissions.tasks import purge_stale_pii
+from tests.factories import make_submission
 
 pytestmark = pytest.mark.django_db
 NS = NewsletterSubscriber.Status
@@ -42,18 +43,6 @@ def _age(obj, days):
     type(obj).objects.filter(pk=obj.pk).update(**fields)
 
 
-def _submission(**kw):
-    defaults = {
-        "author_name": "A",
-        "author_email": "a@x.cl",
-        "type": "resena",
-        "title": "t",
-        "body": "b",
-    }
-    defaults.update(kw)
-    return Submission.objects.create(**defaults)
-
-
 def test_purge_removes_stale_and_keeps_active():
     old_pending = NewsletterSubscriber.objects.create(email="viejo@x.cl", status=NS.PENDING)
     _age(old_pending, 200)
@@ -61,9 +50,9 @@ def test_purge_removes_stale_and_keeps_active():
     _age(confirmed, 200)  # confirmado: se conserva
     recent = NewsletterSubscriber.objects.create(email="nuevo@x.cl", status=NS.PENDING)  # reciente
 
-    old_rejected = _submission(status=SS.REJECTED)
+    old_rejected = make_submission(status=SS.REJECTED)
     _age(old_rejected, 200)
-    accepted = _submission(author_email="b@x.cl", status=SS.ACCEPTED)
+    accepted = make_submission(author_email="b@x.cl", status=SS.ACCEPTED)
     _age(accepted, 200)  # aceptado: se conserva
 
     call_command("purge_stale_data", days=180)
@@ -197,6 +186,45 @@ def test_a_group_that_fails_does_not_stop_the_others(monkeypatch, caplog, error)
     ]
 
 
-def test_the_purge_task_retries_when_the_database_does_not_answer():
-    assert OperationalError in purge_stale_pii.autoretry_for
-    assert purge_stale_pii.retry_kwargs["max_retries"] == 3
+def test_a_purge_cut_short_by_the_database_is_retried_and_finishes(
+    monkeypatch, task_failures_stay_in_the_task
+):
+    """Si la base deja de responder a mitad de la purga, la tarea la reintenta, y la segunda vuelta
+    borra lo que quedó."""
+    sub, pending, attempt = _stale()
+    delete = QuerySet.delete
+    failures = []
+
+    def once(self):
+        if self.model is NewsletterSubscriber and not failures:
+            failures.append(self.model)
+            raise OperationalError("la base no responde")
+        return delete(self)
+
+    monkeypatch.setattr(QuerySet, "delete", once)
+    assert purge_stale_pii.apply().state == "SUCCESS"
+    assert failures == [NewsletterSubscriber]  # control: la primera vuelta se cortó
+    assert _gone(sub, pending, attempt)
+
+
+def test_a_database_that_never_answers_ends_the_purge_after_three_retries(
+    monkeypatch, caplog, task_failures_stay_in_the_task
+):
+    """Una base que no vuelve no deja la purga reintentando sin fin: tras tres reintentos termina en
+    error, y lo caducado espera a la corrida de la semana siguiente."""
+    sub, pending, attempt = _stale()
+    delete = QuerySet.delete
+
+    def down(self):
+        if self.model is NewsletterSubscriber:
+            raise OperationalError("la base no responde")
+        return delete(self)
+
+    monkeypatch.setattr(QuerySet, "delete", down)
+    result = purge_stale_pii.apply()
+    assert (result.state, type(result.result)) == ("FAILURE", OperationalError)
+    runs = [
+        r for r in caplog.records if r.getMessage() == "La purga de suscriptores pendientes falló"
+    ]
+    assert len(runs) == 4  # el intento y tres reintentos
+    assert NewsletterSubscriber.objects.filter(pk=pending.pk).exists()

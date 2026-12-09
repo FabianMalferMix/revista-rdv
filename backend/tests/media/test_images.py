@@ -1,35 +1,16 @@
 """Imágenes responsivas (srcset + width/height), sin una consulta por imagen."""
 
-from io import BytesIO
-
 import pytest
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
-from django.test import TestCase
-from PIL import Image
 
-from apps.media.models import MediaAsset
 from apps.people.models import Contributor
+from tests.factories import make_image
 
 pytestmark = pytest.mark.django_db
 
 
-def _img_upload(name="test.jpg", size=(1000, 600)):
-    buf = BytesIO()
-    Image.new("RGB", size, (120, 120, 120)).save(buf, format="JPEG")
-    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
-
-
-def _asset(name="test.jpg", size=(1000, 600), alt="alt"):
-    """Una imagen subida y ya procesada: el guardado confirma y corre la tarea que encola."""
-    with TestCase.captureOnCommitCallbacks(execute=True):
-        a = MediaAsset.objects.create(file=_img_upload(name, size), alt_text=alt)
-    a.refresh_from_db()
-    return a
-
-
 def test_derivatives_and_dimensions_populated():
-    a = _asset("big.jpg", (1000, 600))
+    a = make_image("big", alt="alt", size=(1000, 600), processed=True)
     assert (a.width, a.height) == (1000, 600)  # dimensiones pobladas/reparadas
     ss = a.srcset()
     assert "big__480w.jpg 480w" in ss
@@ -43,13 +24,13 @@ def test_derivatives_and_dimensions_populated():
 
 
 def test_srcset_empty_for_small_image():
-    a = _asset("small.jpg", (200, 150))
+    a = make_image("small", alt="alt", size=(200, 150), processed=True)
     assert (a.width, a.height) == (200, 150)
     assert a.srcset() == ""  # 200 < todos los anchos objetivo → sin derivados
 
 
 def test_responsive_img_tag_renders_all_attrs():
-    a = _asset("t.jpg", (1000, 600), alt="alt X")
+    a = make_image("t", alt="alt X", size=(1000, 600), processed=True)
     html = Template(
         "{% load images %}{% responsive_img a sizes='50vw' css_class='cover' %}"
     ).render(Context({"a": a}))
@@ -61,7 +42,7 @@ def test_responsive_img_tag_renders_all_attrs():
 
 def test_responsive_img_decorativa_emite_alt_vacio():
     """Una imagen que acompaña a un texto que ya la nombra se declara decorativa."""
-    a = _asset("d.jpg", (300, 200), alt="alt del recurso")
+    a = make_image("d", alt="alt del recurso", size=(300, 200), processed=True)
     html = Template("{% load images %}{% responsive_img a decorativa=True %}").render(
         Context({"a": a})
     )
@@ -72,7 +53,7 @@ def test_responsive_img_con_alt_vacio_cae_al_del_recurso():
     """Las fotos de un evento pasan su pie como `alt`; si el pie está en blanco debe
     quedar el texto alternativo del recurso, no una imagen muda. Por eso lo decorativo
     se pide con su propio argumento y no con `alt=""`."""
-    a = _asset("e.jpg", (300, 200), alt="alt del recurso")
+    a = make_image("e", alt="alt del recurso", size=(300, 200), processed=True)
     html = Template("{% load images %}{% responsive_img a alt=pie %}").render(
         Context({"a": a, "pie": ""})
     )
@@ -80,7 +61,7 @@ def test_responsive_img_con_alt_vacio_cae_al_del_recurso():
 
 
 def test_responsive_img_hero_is_not_lazy():
-    a = _asset()
+    a = make_image("test", alt="alt", size=(1000, 600), processed=True)
     html = Template("{% load images %}{% responsive_img a lazy=False %}").render(Context({"a": a}))
     assert f'src="{a.file.url}"' in html  # control: la imagen se dibuja
     assert "loading=" not in html  # imagen destacada (LCP): sin lazy
@@ -92,7 +73,7 @@ def test_members_photo_has_no_n_plus_one(django_assert_num_queries):
             slug=f"m{i}",
             display_name=f"M{i}",
             is_member=True,
-            photo=_asset(f"m{i}.jpg", (300, 300), alt=f"m{i}"),
+            photo=make_image(f"m{i}", alt=f"m{i}", size=(300, 300), processed=True),
         )
     # 1 sola query (con JOIN a photo); acceder a .photo no añade consultas.
     with django_assert_num_queries(1):

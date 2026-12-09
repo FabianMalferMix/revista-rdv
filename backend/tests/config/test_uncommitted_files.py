@@ -21,7 +21,7 @@ from apps.media.models import MediaAsset
 from apps.submissions.models import Submission
 from config.uncommitted_files import TransactionalFileSystemStorage
 from tests.factories import admin_form_fields, image_bytes, make_article
-from tests.remote_sites import response
+from tests.remote_sites import jpeg_response
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -70,7 +70,7 @@ def _still_there(written):
 def test_a_text_whose_save_fails_after_copying_its_images_leaves_no_copy(
     client, editor, remote_sites, written
 ):
-    remote_sites.serve(FOTO, response(image_bytes(), headers={"Content-Type": "image/jpeg"}))
+    remote_sites.serve(FOTO, jpeg_response())
     article = make_article(title="Antes", owner=editor)
     url = reverse("admin:content_article_change", args=[article.pk])
     client.force_login(editor)

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from django.test import Client
 
+from config.context_processors import version_estaticos
 from config.staticfiles import STYLESHEETS
 
 pytestmark = pytest.mark.django_db
@@ -80,7 +81,6 @@ def test_manda_el_mas_reciente_aunque_sea_un_guion(settings, tmp_path):
     guion = tmp_path / "static" / "js" / "registros.js"
     guion.write_text("")
     os.utime(guion, (2_000, 2_000))
-    from config.context_processors import version_estaticos
 
     assert version_estaticos(None) == {"version_estaticos": "?v=2000"}
 

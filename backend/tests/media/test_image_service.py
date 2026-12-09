@@ -18,13 +18,12 @@ from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image, ImageFile
-from PIL.TiffImagePlugin import IFDRational
 
 from apps.media.management.commands import generate_image_derivatives
 from apps.media.models import MediaAsset
 from apps.media.services import process_image
 from apps.showcase.models import SiteProfile
-from tests.factories import make_publication, soup
+from tests.factories import image_bytes, make_image, make_publication, soup
 
 pytestmark = pytest.mark.django_db
 BLUE = (31, 115, 199)
@@ -35,25 +34,6 @@ CACHE_DOWN = {
         "LOCATION": "redis://127.0.0.1:6399/0",
     }
 }
-
-
-def _jpeg(size=(1200, 800), color=BLUE, gps=False):
-    buf = BytesIO()
-    exif = Image.Exif()
-    if gps:
-        exif[0x8825] = {1: "S", 2: (IFDRational(33), IFDRational(27), IFDRational(0))}
-    Image.new("RGB", size, color).save(buf, format="JPEG", exif=exif)
-    return buf.getvalue()
-
-
-def _processed(name, size=(1200, 800)):
-    """Una imagen subida, ya confirmada y procesada por la tarea que encola."""
-    with TestCase.captureOnCommitCallbacks(execute=True):
-        asset = MediaAsset.objects.create(
-            file=SimpleUploadedFile(f"{name}.jpg", _jpeg(size)), alt_text=name
-        )
-    asset.refresh_from_db()
-    return asset
 
 
 def _near(color, rgb):
@@ -92,7 +72,11 @@ def test_an_upload_is_cleaned_at_once_and_copied_after_commit(
     client, editor, django_capture_on_commit_callbacks
 ):
     client.force_login(editor)
-    upload = SimpleUploadedFile("recital.jpg", _jpeg(gps=True), content_type="image/jpeg")
+    upload = SimpleUploadedFile(
+        "recital.jpg",
+        image_bytes(size=(1200, 800), color=BLUE, gps=True),
+        content_type="image/jpeg",
+    )
     with django_capture_on_commit_callbacks() as callbacks:
         response = client.post(
             reverse("admin:media_mediaasset_add"),
@@ -115,7 +99,7 @@ def test_an_upload_is_cleaned_at_once_and_copied_after_commit(
 
 
 def test_editing_an_image_without_changing_its_file_does_not_decode_it(client, editor, decoded):
-    asset = _processed("tapa")
+    asset = make_image("tapa", alt="tapa", size=(1200, 800), color=BLUE, processed=True)
     decoded.clear()
     client.force_login(editor)
     response = client.post(
@@ -130,9 +114,17 @@ def test_editing_an_image_without_changing_its_file_does_not_decode_it(client, e
 @override_settings(CACHES=CACHE_DOWN)
 def test_the_home_opens_no_image_even_with_the_cache_down(client, opened):
     for n in range(3):
-        make_publication(slug=f"pub-{n}", position=n, cover=_processed(f"tapa-{n}", (300, 420)))
+        make_publication(
+            slug=f"pub-{n}",
+            position=n,
+            cover=make_image(
+                f"tapa-{n}", alt=f"tapa-{n}", size=(300, 420), color=BLUE, processed=True
+            ),
+        )
     profile = SiteProfile.load()
-    profile.hero_image = _processed("obra", (1600, 900))
+    profile.hero_image = make_image(
+        "obra", alt="obra", size=(1600, 900), color=BLUE, processed=True
+    )
     with TestCase.captureOnCommitCallbacks(execute=True):
         profile.save()
     opened.clear()
@@ -144,8 +136,8 @@ def test_the_home_opens_no_image_even_with_the_cache_down(client, opened):
 
 
 def test_an_unreadable_image_is_a_warning_naming_it_and_the_command_fails(caplog):
-    pending = MediaAsset.objects.create(file=SimpleUploadedFile("nueva.jpg", _jpeg()), alt_text="x")
-    broken = _processed("rota")
+    pending = make_image("nueva", alt="x", size=(1200, 800), color=BLUE)
+    broken = make_image("rota", alt="rota", size=(1200, 800), color=BLUE, processed=True)
     with broken.file.storage.open(broken.file.name, "wb") as fh:
         fh.write(b"ya no es una imagen")
     MediaAsset.objects.filter(pk=broken.pk).update(border_color="")
@@ -156,9 +148,11 @@ def test_an_unreadable_image_is_a_warning_naming_it_and_the_command_fails(caplog
         match=rf"1 de 2 imágenes no se pudieron limpiar o leer \(recursos {broken.pk}\)",
     ):
         call_command("generate_image_derivatives", verbosity=0)
-    warnings = [r.getMessage() for r in caplog.records if r.name == "apps.media.services"]
-    assert len(warnings) == 1
-    assert broken.file.name in warnings[0] and f"recurso {broken.pk}" in warnings[0]
+    ((level, message),) = [
+        (r.levelno, r.getMessage()) for r in caplog.records if r.name == "apps.media.services"
+    ]
+    assert level == logging.WARNING
+    assert broken.file.name in message and f"recurso {broken.pk}" in message
     pending.refresh_from_db()
     assert _near(pending.border_color, BLUE), "the other images are still processed"
 
@@ -193,7 +187,7 @@ def test_an_image_that_fails_unexpectedly_does_not_stop_the_others(monkeypatch, 
 def test_each_copy_is_resized_once_from_the_next_wider_one(monkeypatch):
     """Una portada de 3000 px: diecisiete copias en nueve anchos, cada ancho a partir del
     anterior."""
-    obra = _processed("ancha", (3000, 1800))
+    obra = make_image("ancha", alt="ancha", size=(3000, 1800), color=BLUE, processed=True)
     profile = SiteProfile.load()
     profile.hero_image = obra
     profile.save()  # sin confirmar: las copias de portada aún no se hacen
