@@ -2,7 +2,8 @@
 
 Todo enlace de un video de YouTube arma el mismo reproductor; el índice enseña miniaturas y la
 ficha reproduce; el pódcast solo lleva audio; la base no guarda un registro sin archivo ni
-enlace, y un registro publicado no enseña su evento oculto.
+enlace, ni uno «Video» con archivo, que el panel pide guardar como «Audio»; y un registro
+publicado no enseña su evento oculto.
 """
 
 import xml.dom.minidom as minidom
@@ -17,7 +18,7 @@ from django.utils import timezone
 
 from apps.agenda.models import Event
 from apps.media.models import Recording
-from tests.factories import make_event, make_image, make_recording, soup
+from tests.factories import admin_form_fields, make_event, make_image, make_recording, soup
 
 pytestmark = pytest.mark.django_db
 
@@ -208,6 +209,51 @@ def test_recording_with_file_only_is_valid(client):
     )
     player = soup(client, r.get_absolute_url()).select_one(".player-audio audio")
     assert player["src"] == r.file_url()
+
+
+def _audio_file():
+    return SimpleUploadedFile("lectura.mp3", b"ID3\x04\x00\x00\x00")
+
+
+@pytest.mark.parametrize(
+    "embed_url", ["", "https://vimeo.com/76979871"], ids=["sin-enlace", "con-enlace"]
+)
+def test_the_database_keeps_no_video_with_a_file(embed_url):
+    """El archivo solo puede ser de audio: la base no guarda un registro «Video» con archivo,
+    tampoco si además tiene un enlace, y el mismo registro como «Audio» lo guarda (el
+    control)."""
+    with pytest.raises(IntegrityError, match="recording_file_is_audio"), transaction.atomic():
+        make_recording(
+            slug="con-archivo", kind=Recording.Kind.VIDEO, embed_url=embed_url, file=_audio_file()
+        )
+    make_recording(
+        slug="con-archivo", kind=Recording.Kind.AUDIO, embed_url=embed_url, file=_audio_file()
+    )
+    assert Recording.objects.get(slug="con-archivo").kind == Recording.Kind.AUDIO
+
+
+def test_the_panel_says_a_file_is_audio_and_saves_it_as_audio(client, editor):
+    """El panel no guarda un registro «Video» con archivo y dice por qué, una sola vez; el mismo
+    registro como «Audio» se guarda."""
+    url = reverse("admin:media_recording_add")
+    client.force_login(editor)
+    data = {
+        **admin_form_fields(client.get(url).content, "recording_form"),
+        "title": "Lectura en el patio",
+        "slug": "lectura-en-el-patio",
+        "kind": Recording.Kind.VIDEO,
+    }
+    page = BeautifulSoup(client.post(url, {**data, "file": _audio_file()}).content, "html.parser")
+    assert [" ".join(li.get_text().split()) for li in page.select(".errorlist li")] == [
+        "Un archivo solo puede ser de audio: elige el tipo «Audio». Un video se publica con su "
+        "enlace para incrustar."
+    ]
+    assert not Recording.objects.exists()
+    data["kind"] = Recording.Kind.AUDIO
+    response = client.post(url, {**data, "file": _audio_file()})
+    assert response.status_code == 302
+    saved = Recording.objects.get(slug="lectura-en-el-patio")
+    assert (saved.kind, saved.file.name.endswith(".mp3")) == (Recording.Kind.AUDIO, True)
 
 
 def test_podcast_feed_emits_itunes_namespace(client):

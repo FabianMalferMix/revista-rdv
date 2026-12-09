@@ -1,11 +1,11 @@
 {% load embeds images %}
 {% comment %}
    El reproductor de un registro: el de su proveedor, que solo se carga al pulsar; el archivo
-   propio, en audio o en video; o, si no se puede incrustar, un enlace al proveedor.
+   propio, que es siempre de audio; o, si no se puede incrustar, un enlace al proveedor.
 
    Parámetros (se incluye con `only`):
      r           el registro (obligatorio)
-     titulo_id   el id del título que nombra al reproductor de audio o de video
+     titulo_id   el id del título que nombra al reproductor de audio
 {% endcomment %}{% with src=r.embed_url|embed_src proveedor=r.embed_url|embed_provider %}
   {% if src %}
     {% comment %}
@@ -41,15 +41,15 @@
       </div>
     </div>
   {% elif r.file %}
-    {% if r.kind == "video" %}
-      <video controls preload="none" {% if titulo_id %}aria-labelledby="{{ titulo_id }}" {% endif %}{% if r.poster %}poster="{{ r.poster.file.url }}"{% endif %} src="{{ r.file.url }}"></video>
-    {% else %}
-      {% comment %} Un audio con póster lo enseña a la izquierda, a su proporción. {% endcomment %}
-      <div class="player-audio">
-        {% if r.poster %}<span class="riso-duo">{% sizes "poster-audio" as sizes %}{% responsive_img r.poster css_class="player-audio-poster" sizes=sizes decorativa=True %}</span>{% endif %}
-        <audio controls preload="none" {% if titulo_id %}aria-labelledby="{{ titulo_id }}" {% endif %}src="{{ r.file_url }}"></audio>
-      </div>
-    {% endif %}
+    {% comment %}
+       El audio lo entrega la vista que mira si el registro es público, porque Caddy no sirve
+       desde /media/ los archivos de los registros. Con póster, lo enseña a la izquierda, a su
+       proporción.
+    {% endcomment %}
+    <div class="player-audio">
+      {% if r.poster %}<span class="riso-duo">{% sizes "poster-audio" as sizes %}{% responsive_img r.poster css_class="player-audio-poster" sizes=sizes decorativa=True %}</span>{% endif %}
+      <audio controls preload="none" {% if titulo_id %}aria-labelledby="{{ titulo_id }}" {% endif %}src="{{ r.file_url }}"></audio>
+    </div>
   {% elif r.embed_url %}
     <p><a class="btn" href="{{ r.embed_url }}" rel="noopener" target="_blank">Ver / escuchar ↗</a></p>
   {% endif %}

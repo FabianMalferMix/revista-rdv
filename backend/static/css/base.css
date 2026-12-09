@@ -94,9 +94,8 @@
    como una tira vertical. Con el alto en auto manda la proporción —la que fije el
    CSS o, si no fija ninguna, la del archivo—. Las reglas que dan alto explícito
    (.partner-logo) no cambian: son de una capa posterior. */
-img, video{max-width:100%; height:auto}
-audio, video{width:100%; margin:6px 0}
-video{border:1px solid var(--border); border-radius:4px; background:#000}
+img{max-width:100%; height:auto}
+audio{width:100%; margin:6px 0}
 /* El texto base crece con el monitor: 16 px hasta los 800 de ancho, 17,6 a 1440 y
    18,8 a 1920, con tope en 19. La parte en rem respeta el tamaño que la persona tenga
    configurado en su navegador; la parte en vw añade el crecimiento. */

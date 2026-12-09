@@ -2,8 +2,8 @@
 
 La transcripción sale plegada justo después del reproductor, y el poema enlazado, como «Leer el
 poema →»; el reproductor se nombra con el título del registro. El panel avisa, sin impedirlo,
-al guardar un audio publicado sin transcripción ni poema. La ficha de un poema emite un video
-como video.
+al guardar un audio publicado sin transcripción ni poema. La ficha del registro y la del poema
+que lo enlaza reproducen su archivo en un audio.
 """
 
 import pytest
@@ -20,11 +20,11 @@ pytestmark = pytest.mark.django_db
 TRANSCRIPT = "Primero se presenta el colectivo.\n\nDespués, el poema completo."
 
 
-def _recording(kind=Recording.Kind.AUDIO, **fields):
+def _recording(**fields):
     return Recording.objects.create(
         slug="lectura",
         title="Lectura en la plaza",
-        kind=kind,
+        kind=Recording.Kind.AUDIO,
         file=SimpleUploadedFile("lectura.mp3", b"ID3\x04\x00\x00\x00"),
         published=True,
         published_at=timezone.now(),
@@ -95,15 +95,17 @@ def test_the_panel_warns_about_a_published_audio_with_nothing_to_read(
     assert Recording.objects.get(pk=recording.pk).transcript == transcript
 
 
-@pytest.mark.parametrize(
-    ("kind", "element"), [(Recording.Kind.VIDEO, "video"), (Recording.Kind.AUDIO, "audio")]
-)
-def test_the_poem_page_plays_the_recording_with_its_own_element(client, kind, element):
-    recording = _recording(kind=kind)
+@pytest.mark.parametrize("page", ["registro", "poema"])
+def test_the_file_plays_in_an_audio_from_the_checked_view(client, page):
+    """El archivo es siempre de audio: las dos fichas lo reproducen en un solo audio, desde la
+    vista que mira si el registro es público, no desde su dirección en /media/."""
+    recording = _recording()
     poem = publish(
         Poem.objects.create(slug="umbral", title="Umbral", body="v", recording=recording)
     )
-    block = BeautifulSoup(client.get(poem.get_absolute_url()).content, "html.parser").select_one(
-        ".lectura-registro"
-    )
-    assert [tag.name for tag in block.select("audio, video")] == [element]
+    url = {"registro": recording.get_absolute_url(), "poema": poem.get_absolute_url()}[page]
+    main = BeautifulSoup(client.get(url).content, "html.parser").select_one("main")
+    assert [(tag.name, tag["src"]) for tag in main.select("audio, video")] == [
+        ("audio", recording.file_url())
+    ]
+    assert recording.file_url() != recording.file.url
