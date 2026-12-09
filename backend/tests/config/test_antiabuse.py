@@ -194,12 +194,16 @@ def test_failed_attempts_lock_the_account_only_from_that_ip(client, two_staff_ac
 @override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=3)
 def test_axes_and_ratelimit_share_the_same_ip_resolver(client, two_staff_accounts):
     """El bloqueo cuenta por la misma IP que el límite de peticiones, la de más a la derecha:
-    cambiar lo que el cliente inventa a su izquierda no le da más intentos. Si los dos controles
-    resolvieran distinto, uno de ellos contaría la IP que inventa el cliente."""
+    cambiar lo que el cliente inventa a su izquierda no le da más intentos, y otra conexión
+    sigue entrando aunque invente a su izquierda la IP del atacante. Contar por la de más a la
+    izquierda le daría intentos sin fin; contar por la de la conexión, que tras Caddy es la
+    misma para todos, dejaría la cuenta bloqueada para todo el mundo."""
     for i in range(3):
         _login(client, "duena", "no-es-su-clave", f"1.2.3.{i}, {ATTACKER}")
     response = _login(client, "duena", "clave-correcta-de-la-duena", f"9.9.9.9, {ATTACKER}")
     assert response.status_code == 429
+    response = _login(Client(), "duena", "clave-correcta-de-la-duena", f"{ATTACKER}, {OTHER_IP}")
+    assert response.status_code == 302
 
 
 @override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=3)
