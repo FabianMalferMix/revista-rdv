@@ -14,11 +14,11 @@ import pytest
 from django.conf import settings
 
 from config.redaction import token_route_prefixes
+from tests.factories import INVENTED_TOKEN
 
 CADDYFILE = settings.BASE_DIR.parent / "infra" / "caddy" / "Caddyfile"
 FIELDS = ("request>uri", "request>headers>Referer", "request>headers>Hx-Current-Url")
 _FILTER = re.compile(r'^\s*(request>\S+) regexp "([^"]+)" "([^"]+)"\s*$', re.M)
-VALUE = "no-es-una-credencial"
 
 
 def _filters():
@@ -37,6 +37,8 @@ def test_each_log_redacts_the_uri_and_both_headers():
 def test_every_token_route_is_redacted_by_caddy(prefix):
     for field, pattern, replacement in _filters():
         # La sintaxis de estas expresiones es la misma en Go y en Python, salvo $1.
-        redacted = re.sub(pattern, replacement.replace("$1", r"\1"), f"https://x{prefix}{VALUE}/")
-        assert VALUE not in redacted, (field, prefix)
+        redacted = re.sub(
+            pattern, replacement.replace("$1", r"\1"), f"https://x{prefix}{INVENTED_TOKEN}/"
+        )
+        assert INVENTED_TOKEN not in redacted, (field, prefix)
         assert "<redactado>" in redacted

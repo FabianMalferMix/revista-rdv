@@ -3,8 +3,9 @@
 Se siembra VOLUMEN (12 artículos/poemas, 8 eventos/registros/publicaciones) y se
 afirma que cada vista se mantiene bajo un techo FIJO de consultas. Como el techo no
 crece con la cantidad de piezas, una regresión N+1 (una consulta por ítem) lo
-superaría de inmediato. Los techos llevan holgura sobre lo medido hoy, salvo el de la
-búsqueda, que en el peor caso llega justo a su techo.
+superaría de inmediato. Los techos llevan holgura sobre lo medido hoy, que se mide con el
+perfil del sitio ya en la base, como en producción: así, lo que cuesta una vista no depende de
+las pruebas que corrieron antes.
 """
 
 import pytest
@@ -48,20 +49,25 @@ from tests.factories import (
 
 pytestmark = pytest.mark.django_db
 
-# vista -> techo de consultas (medido hoy + holgura). «Medido» es el peor caso: la primera
-# petición sin la fila del perfil del sitio, que la crea con tres consultas más que las
-# siguientes. La fila la siembra una migración, y una prueba con transacciones reales la borra
-# al vaciar las tablas.
+# vista -> techo de consultas (medido hoy + holgura)
 BUDGETS = {
-    "site:home": 24,  # medido 16 (el sello de convocatoria pregunta si hay una abierta)
-    "content:text_archive": 10,  # 8
-    "content:poem_index": 10,  # 8
-    "people:member_index": 8,  # 6
-    "agenda:agenda": 8,  # 6
-    "showcase:publication_index": 10,  # 6
-    "media:recording_index": 10,  # 7
-    "showcase:dossier": 22,  # 14
+    "site:home": 24,  # medido 13 (el sello de convocatoria pregunta si hay una abierta)
+    "content:text_archive": 10,  # 5
+    "content:poem_index": 10,  # 5
+    "people:member_index": 8,  # 3
+    "agenda:agenda": 8,  # 3
+    "showcase:publication_index": 10,  # 3
+    "media:recording_index": 10,  # 4
+    "showcase:dossier": 22,  # 11
 }
+
+
+@pytest.fixture
+def _warm_profile():
+    """El perfil del sitio, ya en la base, como en producción, donde lo siembra una migración.
+    Una prueba con transacciones reales lo borra al vaciar las tablas, y la primera petición que
+    no lo encuentra lo crea, con tres consultas más."""
+    SiteProfile.load()
 
 
 @pytest.fixture
@@ -76,21 +82,23 @@ def _seed_volume():
 
 
 @pytest.mark.parametrize("view_name", list(BUDGETS))
-def test_hot_view_stays_within_query_budget(view_name, _seed_volume, django_assert_max_num_queries):
+def test_hot_view_stays_within_query_budget(
+    view_name, _warm_profile, _seed_volume, django_assert_max_num_queries
+):
     with django_assert_max_num_queries(BUDGETS[view_name]):
         assert Client().get(reverse(view_name)).status_code == 200
 
 
-def test_article_detail_query_budget(django_assert_max_num_queries):
+def test_article_detail_query_budget(_warm_profile, django_assert_max_num_queries):
     art = publish(make_article(slug="perf-detalle", title="Detalle Perf"))
-    with django_assert_max_num_queries(12):  # medido 11
+    with django_assert_max_num_queries(12):  # medido 8
         assert Client().get(reverse("content:article_detail", args=[art.slug])).status_code == 200
 
 
-def test_search_query_budget(_seed_volume, django_assert_max_num_queries):
+def test_search_query_budget(_warm_profile, _seed_volume, django_assert_max_num_queries):
     # Tres de las consultas son la búsqueda: textos, poemas y una que une los otros cuatro
     # tipos; los textos y los poemas no precargan sus autores.
-    with django_assert_max_num_queries(10):  # medido 10
+    with django_assert_max_num_queries(10):  # medido 7
         assert Client().get(reverse("site:search") + "?q=Perf").status_code == 200
 
 
@@ -261,7 +269,8 @@ def test_a_listing_costs_the_same_with_one_piece_of_each_or_three(
         last = _seed_listed(2)
     with CaptureQueriesContext(connection) as three:
         body = client.get(reverse(name)).content.decode()
-    # Control: el listado enseña lo de la última siembra (el feed, el texto; el pódcast, el registro).
+    # Control: el listado enseña lo de la última siembra: el feed, su texto; el pódcast, su
+    # registro.
     expected = {"sitemap": last, "feed": [last[3]], "recordings_feed": [last[-1]]}[name]
     assert [url for url in expected if url not in body] == []
     assert len(three) == len(one), "una consulta más por pieza"

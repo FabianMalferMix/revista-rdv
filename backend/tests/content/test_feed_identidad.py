@@ -4,6 +4,8 @@
 también el feed. Y quien lee un RSS es prensa y gestores, la audiencia del sitio.
 """
 
+from xml.etree import ElementTree
+
 import pytest
 from django.test import Client
 
@@ -14,10 +16,8 @@ pytestmark = pytest.mark.django_db
 
 def _canal(cliente=None):
     """Título y descripción del <channel>, tal como salen por HTTP."""
-    xml = (cliente or Client()).get("/feed/").content.decode()
-    canal = xml.split("<channel>", 1)[1]
-    corta = lambda etiqueta: canal.split(f"<{etiqueta}>", 1)[1].split(f"</{etiqueta}>", 1)[0]  # noqa: E731
-    return corta("title"), corta("description")
+    canal = ElementTree.fromstring((cliente or Client()).get("/feed/").content).find("channel")
+    return canal.findtext("title"), canal.findtext("description")
 
 
 def test_el_titulo_sale_del_perfil_no_del_codigo():

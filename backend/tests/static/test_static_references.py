@@ -63,7 +63,7 @@ def test_every_static_tag_in_the_templates_points_to_a_file():
         for plantilla in carpeta.rglob("*.html"):
             for match in STATIC_TAG.finditer(plantilla.read_text(encoding="utf-8")):
                 referencias.setdefault(match["path"], plantilla.name)
-    assert len(referencias) >= 10, "la expresión dejó de encontrar las referencias"
+    assert len(referencias) >= 10, "la expresión no encuentra las referencias"
     faltan = _missing(referencias)
     assert not faltan, [f"{ruta} (en {referencias[ruta]})" for ruta in faltan]
 

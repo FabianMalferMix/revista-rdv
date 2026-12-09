@@ -11,10 +11,12 @@ import pytest
 from django.contrib.admin.sites import AdminSite
 from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
+from django.urls import reverse
 
 from apps.content import workflow
-from apps.content.admin import ArticleAdmin, PoemAdmin
-from apps.content.models import Article, EditorialStatus, Poem
+from apps.content.admin import ArticleAdmin
+from apps.content.models import Article, EditorialStatus
+from tests.factories import make_article, make_poem, soup
 
 pytestmark = pytest.mark.django_db
 
@@ -26,25 +28,26 @@ SOLO_EDITOR = {
 }
 
 
-def _peticion(user):
-    req = RequestFactory().get("/admin/content/article/")
-    req.user = user
-    return req
+def _ofrecidas(client, modelo):
+    """Las acciones del desplegable de la lista del panel. Con la lista vacía no hay desplegable:
+    la autora tiene que tener una pieza."""
+    sopa = soup(client, reverse(f"admin:content_{modelo}_changelist"))
+    return {opcion["value"] for opcion in sopa.select('select[name="action"] option[value]')} - {""}
 
 
-def _acciones(admin_obj, user):
-    return set(admin_obj.get_actions(_peticion(user)))
-
-
-def test_al_autor_solo_le_queda_enviar_a_revision(autor):
-    acciones = _acciones(ArticleAdmin(Article, AdminSite()), autor)
+def test_al_autor_solo_le_queda_enviar_a_revision(client, autor):
+    make_article(owner=autor)
+    client.force_login(autor)
+    acciones = _ofrecidas(client, "article")
     assert "do_submit" in acciones
     assert acciones & SOLO_EDITOR == set()
 
 
-def test_el_filtro_alcanza_tambien_a_los_poemas(autor):
+def test_el_filtro_alcanza_tambien_a_los_poemas(client, autor):
     """Vive en la base compartida: si se declarara por subclase, se olvidaría en una."""
-    acciones = _acciones(PoemAdmin(Poem, AdminSite()), autor)
+    make_poem(owner=autor)
+    client.force_login(autor)
+    acciones = _ofrecidas(client, "poem")
     assert "do_submit" in acciones
     assert acciones & SOLO_EDITOR == set()
 
@@ -54,7 +57,9 @@ def test_no_se_lleva_por_delante_las_acciones_que_no_son_transiciones(autor):
     una propia, que no pide permiso, se queda.
 
     Se prueba con una acción propia y no con `delete_selected`, que a una autora se le retira
-    por su propio permiso: pide el de borrar, y `has_delete_permission` se lo niega por rol.
+    por su propio permiso: pide el de borrar, y `has_delete_permission` se lo niega por rol. Y
+    sin HTTP, porque el panel registrado no tiene ninguna acción así: se pregunta a una copia
+    suya que la añade.
     """
 
     class ArticleAdminConExtra(ArticleAdmin):
@@ -63,7 +68,9 @@ def test_no_se_lleva_por_delante_las_acciones_que_no_son_transiciones(autor):
         def exportar(self, request, queryset):  # pragma: no cover - no se ejecuta
             pass
 
-    acciones = _acciones(ArticleAdminConExtra(Article, AdminSite()), autor)
+    peticion = RequestFactory().get(reverse("admin:content_article_changelist"))
+    peticion.user = autor
+    acciones = set(ArticleAdminConExtra(Article, AdminSite()).get_actions(peticion))
     assert "exportar" in acciones
     assert acciones & SOLO_EDITOR == set()
 

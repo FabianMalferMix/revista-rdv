@@ -58,7 +58,7 @@ def _providers_named_in(text):
     """Los proveedores que nombra una frase del panel: lo que va tras «enlace de», hasta el
     paréntesis o la coma que siguen («YouTube, Vimeo o SoundCloud» da los tres)."""
     names = re.search(r"enlace de (.+?)(?: \(|, en «)", text)
-    assert names, f"la frase ya no dice «enlace de…»: {text}"
+    assert names, f"la frase no dice «enlace de…»: {text}"
     return set(re.split(r", | o ", names[1]))
 
 

@@ -22,8 +22,18 @@ from apps.content.models import EditorialStatus
 from apps.media.models import Recording
 from apps.people.models import Contributor
 from apps.showcase.models import SiteProfile
+from apps.site.portada import TOPE_TIRADA
+from apps.site.templatetags.portada import in_words
 from tests import css
-from tests.factories import instances_built, make_event, make_image, make_photo, make_poem
+from tests.factories import (
+    instances_built,
+    make_event,
+    make_image,
+    make_photo,
+    make_poem,
+    make_recording,
+    soup,
+)
 from tests.scripts import taken_from_common
 
 pytestmark = pytest.mark.django_db
@@ -32,18 +42,15 @@ REGISTROS_JS = (settings.BASE_DIR / "static" / "js" / "registros.js").read_text(
 
 
 def _registro(slug, **kw):
-    datos = {
-        "title": slug.capitalize(),
-        "embed_url": "https://youtu.be/xyz123ab",
-        "published": True,
-        "featured": True,
-    }
-    datos.update(kw)
-    return Recording.objects.create(slug=slug, **datos)
+    """Un registro publicado y destacado, con el título de su slug."""
+    kw.setdefault("title", slug.capitalize())
+    kw.setdefault("embed_url", "https://youtu.be/xyz123ab")
+    kw.setdefault("featured", True)
+    return make_recording(slug=slug, **kw)
 
 
 def _tirada(client):
-    sopa = BeautifulSoup(client.get(reverse("site:home")).content, "html.parser")
+    sopa = soup(client, reverse("site:home"))
     return sopa, sopa.select_one("section.tirada")
 
 
@@ -308,7 +315,6 @@ def test_the_pile_has_a_place_for_every_recording_in_the_tirada():
     """Cada pliego tiene su lugar en la pila: TOPE_TIRADA − 1 niveles detrás del de arriba y
     otros tantos delante, cada uno con su desplazamiento y su `z-index`. Si sube el tope y la
     hoja no, el pliego que sobra queda tapado bajo el de arriba en el estado inicial."""
-    from apps.site.portada import TOPE_TIRADA
 
     apiladas = [r.selector for r in css.rules() if r.context == () and "z-index" in r]
     detras = [
@@ -368,8 +374,6 @@ def test_a_pliego_title_drops_a_step_past_34_letters(client):
 def test_the_colophon_writes_every_possible_count_in_words(client):
     """El colofón cuenta en letras los registros de la tirada, también cuando llega a su tope:
     cada cuenta posible, de dos al tope, tiene su palabra."""
-    from apps.site.portada import TOPE_TIRADA
-    from apps.site.templatetags.portada import in_words
 
     sin_palabra = [n for n in range(2, TOPE_TIRADA + 1) if not in_words(n).isalpha()]
     assert not sin_palabra, f"el colofón diría estas cuentas en cifras: {sin_palabra}"
@@ -386,7 +390,7 @@ def test_the_recording_dealt_on_top_goes_one_level_over_the_pile():
     de la hoja (el `z-index` de cada pliego). El guion no lleva una altura propia que tenga que
     ganarle a mano a la de la hoja."""
     niveles = re.findall(r"zIndex: ([\w.]+)", REGISTROS_JS)
-    assert niveles, "el reparto ya no anima la altura de los pliegos"
+    assert niveles, "el reparto no anima la altura de los pliegos"
     assert not [n for n in niveles if n[0].isdigit()], niveles
 
 

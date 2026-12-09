@@ -1,4 +1,9 @@
+"""Los poemas: siguen el flujo editorial de los textos y dejan el mismo rastro, y quien los
+escribe no los publica. Su ficha respeta los versos, las sangrías y las estrofas, con el cuerpo
+escapado, y una colección los ordena junto a los textos por su posición."""
+
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
 from apps.content import workflow
@@ -10,7 +15,7 @@ from apps.content.models import (
     EditorialTransition,
     PublishStatus,
 )
-from tests.factories import make_article, make_poem, make_published_poem
+from tests.factories import make_article, make_poem, make_published_poem, publish
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
@@ -29,22 +34,22 @@ def test_poem_uses_editorial_workflow(editor, autor):
 
 
 def test_poem_transitions_have_generic_audit_trail(editor, autor):
-    poem = make_poem(owner=autor, status=S.IN_REVIEW)
+    """El rastro editorial es uno para textos y poemas: cada entrada sabe de qué pieza es, y cada
+    pieza ve solo las suyas, también si un texto tiene su mismo id."""
     article = make_article(owner=autor, status=S.IN_REVIEW)
+    poem = make_poem(owner=autor, status=S.IN_REVIEW, pk=article.pk)
     workflow.perform_transition(poem, "accept", editor, note="ok poema")
     workflow.perform_transition(article, "accept", editor, note="ok artículo")
 
     entry = poem.transitions.latest("created_at")
     assert entry.item == poem
     assert (entry.from_status, entry.to_status) == (S.IN_REVIEW, S.APPROVED)
-    # Cada pieza ve solo sus entradas: `for_item` filtra por tipo de pieza y por id.
-    assert EditorialTransition.objects.for_item(poem).count() == 1
-    assert EditorialTransition.objects.for_item(article).count() == 1
+    # Con el mismo id en las dos tablas, solo el tipo de pieza separa sus entradas.
+    assert [e.note for e in EditorialTransition.objects.for_item(poem)] == ["ok poema"]
+    assert [e.note for e in EditorialTransition.objects.for_item(article)] == ["ok artículo"]
 
 
 def test_author_cannot_publish_poem(autor):
-    from django.core.exceptions import PermissionDenied
-
     poem = make_poem(owner=autor, status=S.APPROVED)
     with pytest.raises(PermissionDenied):
         workflow.perform_transition(poem, "publish", autor)
@@ -81,12 +86,10 @@ def test_poem_body_is_escaped(client):
 
 
 def test_collection_merges_articles_and_poems_by_position(client):
-    from tests.factories import publish as _publish
-
     collection = Collection.objects.create(
         slug="mixta", title="Colección Mixta", status=PublishStatus.PUBLISHED
     )
-    article = _publish(make_article(slug="pieza-a", title="Artículo En Mixta"))
+    article = publish(make_article(slug="pieza-a", title="Artículo En Mixta"))
     poem = make_published_poem(slug="pieza-p", title="Poema En Mixta")
     CollectionArticle.objects.create(collection=collection, article=article, position=1)
     CollectionPoem.objects.create(collection=collection, poem=poem, position=0)

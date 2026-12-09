@@ -1,3 +1,7 @@
+"""El tiempo de lectura de un texto sale de las palabras de su cuerpo, a doscientas por minuto,
+y un texto corto lleva al menos un minuto.
+"""
+
 import pytest
 
 from tests.factories import make_article

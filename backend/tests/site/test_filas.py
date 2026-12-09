@@ -9,6 +9,7 @@ hoja de estilos y con tools/ux.
 """
 
 import re
+from datetime import timedelta
 
 import pytest
 from bs4 import BeautifulSoup
@@ -41,10 +42,6 @@ from tests.factories import (
 pytestmark = pytest.mark.django_db
 
 
-def _sopa(client, nombre, *args):
-    return soup(client, reverse(nombre, args=args))
-
-
 # ── El primer verso ───────────────────────────────────────────────────────
 
 
@@ -52,7 +49,7 @@ def test_la_fila_del_poema_cita_su_primer_verso(client):
     """La fila cita el primer verso: es lo que permite reconocer un poema sin abrirlo, como
     en el índice de primeros versos de una antología."""
     make_published_poem(slug="patio", body="\n   Llueve sobre el patio\nsegundo verso\n")
-    fila = _sopa(client, "content:poem_index").select_one("li.fila--poema")
+    fila = soup(client, reverse("content:poem_index")).select_one("li.fila--poema")
     assert fila.select_one("p.fila-verso").get_text() == "Llueve sobre el patio"
     assert "segundo verso" not in fila.get_text()
 
@@ -68,7 +65,7 @@ def test_el_primer_verso_va_escapado(client):
 def test_un_primer_verso_muy_largo_se_corta(client):
     """Un poema en prosa abre con un párrafo: la fila cita su arranque, no el párrafo."""
     make_published_poem(slug="prosa", body="palabra " * 60)
-    verso = _sopa(client, "content:poem_index").select_one("p.fila-verso").get_text()
+    verso = soup(client, reverse("content:poem_index")).select_one("p.fila-verso").get_text()
     assert len(verso) <= 90 and verso.endswith("…")
 
 
@@ -81,7 +78,7 @@ def test_la_portada_no_se_llena_con_un_poema_en_prosa(client):
 
 def test_un_poema_sin_texto_no_deja_un_parrafo_vacio(client):
     poem = make_published_poem(slug="vacio", body="   \n\n")
-    row = _sopa(client, "content:poem_index").select_one("li.fila--poema")
+    row = soup(client, reverse("content:poem_index")).select_one("li.fila--poema")
     assert row.select_one(".fila-titulo a")["href"] == poem.get_absolute_url()  # control
     assert row.select_one("p.fila-verso") is None
 
@@ -90,7 +87,7 @@ def test_en_un_listado_de_poemas_la_cejilla_poema_no_se_repite(client):
     """«Poema» en cada fila de /poemas/ no dice nada. En una colección, donde se mezclan
     con textos, sí distingue."""
     poema = make_published_poem(slug="uno", title="Poema Uno")
-    row = _sopa(client, "content:poem_index").select_one("li.fila")
+    row = soup(client, reverse("content:poem_index")).select_one("li.fila")
     assert row.select_one(".fila-titulo").get_text(strip=True) == "Poema Uno"  # control
     assert row.select_one(".kicker") is None
 
@@ -98,12 +95,14 @@ def test_en_un_listado_de_poemas_la_cejilla_poema_no_se_repite(client):
         slug="mezcla", title="Mezcla", status=PublishStatus.PUBLISHED
     )
     CollectionPoem.objects.create(collection=coleccion, poem=poema, position=0)
-    cejilla = _sopa(client, "content:collection_detail", "mezcla").select_one("li.fila .kicker")
+    cejilla = soup(client, reverse("content:collection_detail", args=["mezcla"])).select_one(
+        "li.fila .kicker"
+    )
     assert cejilla is not None and cejilla.get_text(strip=True) == "Poema"
 
     autora = Contributor.objects.create(slug="autora", display_name="Autora", is_member=True)
     PoemContributor.objects.create(poem=poema, contributor=autora)
-    ficha = _sopa(client, "people:member_detail", "autora")
+    ficha = soup(client, reverse("people:member_detail", args=["autora"]))
     assert ficha.select_one("li.fila--poema") is not None
     assert ficha.select_one("li.fila--poema .kicker") is None
 
@@ -119,8 +118,8 @@ def test_la_fila_de_un_texto_reparte_fecha_titulo_y_firma(client):
     firma = Contributor.objects.create(slug="firma", display_name="Quien Firma")
     ArticleContributor.objects.create(article=articulo, contributor=firma)
 
-    sopa = _sopa(client, "content:text_archive")
-    assert sopa.select_one("ul.filas") is not None, "la lista dejó de ser un contenedor de filas"
+    sopa = soup(client, reverse("content:text_archive"))
+    assert sopa.select_one("ul.filas") is not None, "la lista no es un contenedor de filas"
     fila = sopa.select_one("li.article-card.fila")
     hijos = list(fila.find_all(recursive=False))
     assert [h.name for h in hijos] == ["time", "div", "p"], "fecha, cuerpo y pie, en ese orden"
@@ -143,7 +142,7 @@ def test_la_fila_tiene_un_solo_enlace_al_texto(client):
     la fila en <a> —o repetir el enlace en la fecha— daría al lector de pantalla dos
     paradas por texto, o un enlace con el nombre de toda la fila."""
     articulo = make_published_article(slug="unico", title="Un solo enlace")
-    fila = _sopa(client, "content:text_archive").select_one("li.fila")
+    fila = soup(client, reverse("content:text_archive")).select_one("li.fila")
     hacia_el_texto = [a for a in fila.find_all("a") if a["href"] == articulo.get_absolute_url()]
     assert len(hacia_el_texto) == 1
     assert hacia_el_texto[0].get_text() == "Un solo enlace"
@@ -279,7 +278,6 @@ def test_no_rule_styles_the_card_title_by_its_tag(client):
 def test_la_trayectoria_son_filas_y_un_hito_no_enlaza(client):
     """El hito no tiene página propia: su fila no lleva enlace, y por eso el CSS no le da
     estado al pasar el puntero (se apoya en que no hay <a> dentro del título)."""
-    from datetime import timedelta
 
     hecho = make_event(
         slug="hecho",
@@ -290,7 +288,7 @@ def test_la_trayectoria_son_filas_y_un_hito_no_enlaza(client):
     Milestone.objects.create(year=2019, title="Fundación", description="Primera lectura.")
     make_publication(slug="libro", title="Libro del año", year=2021)
 
-    sopa = _sopa(client, "agenda:trayectoria")
+    sopa = soup(client, reverse("agenda:trayectoria"))
     filas = {f.select_one(".fila-titulo").get_text(strip=True): f for f in sopa.select("li.fila")}
     assert set(filas) == {"Recital hecho", "Fundación", "Libro del año"}
 
@@ -327,7 +325,7 @@ def test_la_mencion_de_prensa_es_una_fila_con_su_cita(client):
         position=0,
     )
     PressMention.objects.create(title="Sin enlace", outlet="Diario Dos", position=1)
-    con, sin = _sopa(client, "showcase:press_index").select("li.fila")
+    con, sin = soup(client, reverse("showcase:press_index")).select("li.fila")
 
     enlace = con.select_one("h2.fila-titulo a")
     assert enlace["href"] == "https://example.com/nota"

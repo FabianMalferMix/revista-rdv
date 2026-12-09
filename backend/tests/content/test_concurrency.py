@@ -11,9 +11,14 @@ import threading
 from datetime import timedelta
 
 import pytest
+from django.core import mail
 from django.db import connection
+from django.test import Client
+from django.urls import reverse
 from django.utils import timezone
 
+from apps.community.models import NewsletterSubscriber
+from apps.community.views import ALTA_NEUTRA
 from apps.content.models import Article, EditorialStatus, EditorialTransition
 from apps.content.tasks import publish_due_items
 from apps.content.workflow import perform_transition
@@ -31,7 +36,7 @@ def _run_concurrently(fn, n):
         barrier.wait()
         try:
             results[i] = fn()
-        except Exception as exc:  # noqa: BLE001 — se inspecciona en la aserción
+        except Exception as exc:  # se inspecciona en la aserción
             errors[i] = exc
         finally:
             connection.close()
@@ -89,12 +94,6 @@ def test_subscribe_same_email_stays_unique_under_concurrency():
     """Cinco altas simultáneas del mismo correo por el formulario: cada una recibe la respuesta
     de siempre y queda una sola fila, porque el UNIQUE y el get_or_create absorben la carrera.
     Dos altas a la vez pueden mandar dos correos de confirmación: no se afirma cuántos."""
-    from django.core import mail
-    from django.test import Client
-    from django.urls import reverse
-
-    from apps.community.models import NewsletterSubscriber
-    from apps.community.views import ALTA_NEUTRA
 
     def do():
         return Client().post(

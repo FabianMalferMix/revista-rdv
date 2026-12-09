@@ -2,11 +2,12 @@
 
 Toda respuesta lleva la política en vigor, no en modo de informe, con sus directivas; si la
 respuesta ya trae una, se respeta. El nonce entra en la cabecera solo si la plantilla lo usa, es
-el mismo en toda la petición y lo lleva el JSON-LD de un texto. Los estilos en línea se permiten
-solo en el panel, y los guiones en línea, nunca. htmx y TinyMCE se sirven desde el propio sitio,
-y htmx no mete estilos en línea. Entre los estáticos, que la política no cubre, no hay documentos
-navegables propios, y los que traen las apps (los SVG del panel) no llevan guiones. La cabecera
-Permissions-Policy niega la geolocalización, la cámara, el micrófono y el pago.
+el mismo en toda la respuesta, cambia en la siguiente y lo llevan los bloques JSON-LD. Los estilos
+en línea se permiten solo en el panel, y los guiones en línea, nunca. htmx y TinyMCE se sirven
+desde el propio sitio, y htmx no mete estilos en línea. Entre los estáticos, que la política no
+cubre, no hay documentos navegables propios, y los que traen las apps (los SVG del panel) no
+llevan guiones. La cabecera Permissions-Policy niega la geolocalización, la cámara, el micrófono y
+el pago, salvo que la respuesta traiga la suya.
 """
 
 import json
@@ -14,18 +15,16 @@ import re
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.http import HttpResponse
-from django.test import RequestFactory
-from django.urls import reverse
-from django.utils import timezone
+from django.urls import path, reverse
 
-from apps.content.models import EditorialStatus
-from config.csp import ContentSecurityPolicyMiddleware
+from config import urls as site_urls
 from config.staticfiles import STYLESHEETS, TINYMCE_DIR
 from tests import css
-from tests.factories import make_article
+from tests.factories import make_published_article
 
 CSP = "Content-Security-Policy"
 CSP_RO = "Content-Security-Policy-Report-Only"
@@ -36,30 +35,90 @@ NAVIGABLE = {".html", ".htm", ".xhtml", ".svg", ".xml"}
 SCRIPTING = re.compile(r"<script|\son[a-z]+\s*=|javascript:|<foreignObject", re.I)
 
 
-# ── Middleware (unitario, sin BD) ─────────────────────────────
+def _own_policy(request):
+    """Una respuesta que trae su propia política y su Permissions-Policy."""
+    response = HttpResponse("ok")
+    response[CSP] = "default-src 'none'"
+    response["Permissions-Policy"] = "fullscreen=()"
+    return response
 
 
-def _mw(get_response=None):
-    return ContentSecurityPolicyMiddleware(get_response or (lambda r: HttpResponse("ok")))
+# Las direcciones del sitio y una más, la de esa respuesta: @pytest.mark.urls(__name__).
+urlpatterns = [path("politica-propia/", _own_policy), *site_urls.urlpatterns]
 
 
-def test_sets_enforcing_header_by_default():
-    resp = _mw()(RequestFactory().get("/"))
-    assert CSP in resp and CSP_RO not in resp
-    policy = resp[CSP]
-    for directive in [
-        "default-src 'self'",
-        "script-src 'self'",
-        # En el sitio público, sin 'unsafe-inline' (ver test_style_src_* más abajo).
-        "style-src 'self'",
-        "img-src 'self' data:",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-        "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
+def _policy(response):
+    """La política de la respuesta, directiva a directiva: {nombre: fuentes}."""
+    return dict(part.split(" ", 1) for part in response[CSP].split("; "))
+
+
+# ── La cabecera, en las respuestas ────────────────────────────
+
+
+@pytest.mark.django_db
+def test_sets_enforcing_header_by_default(client):
+    response = client.get(reverse("site:home"))
+    assert response.status_code == 200
+    assert CSP_RO not in response
+    policy = _policy(response)
+    for name, sources in [
+        ("default-src", "'self'"),
+        ("style-src", "'self'"),
+        ("img-src", "'self' data:"),
+        ("object-src", "'none'"),
+        ("base-uri", "'self'"),
+        ("form-action", "'self'"),
+        ("frame-ancestors", "'none'"),
+        ("frame-src", "'self' https://www.youtube-nocookie.com https://player.vimeo.com"),
     ]:
-        assert directive in policy
+        assert policy[name] == sources, name
+    # Los guiones, del sitio y con el nonce de la página (ver más abajo).
+    assert policy["script-src"].startswith("'self' 'nonce-")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "name", ["site:home", "content:text_archive", "site:search", "media:recording_index"]
+)
+def test_style_src_no_relaja_nada_en_el_sitio_publico(client, name):
+    """El sitio público no tiene ni un atributo `style=` ni un bloque <style> —el CSS va
+    en un fichero estático y el saneo nh3 descarta `style` del HTML autoral—, así que no
+    hay motivo para permitir estilos en línea justo en las páginas que ve el público."""
+    response = client.get(reverse(name))
+    assert response.status_code == 200
+    assert _policy(response)["style-src"] == "'self'"
+    assert "'unsafe-inline'" not in response[CSP]
+
+
+def test_style_src_se_relaja_solo_en_el_panel(admin_client):
+    """El admin de Django y TinyMCE inyectan estilos en línea y no admiten nonce."""
+    response = admin_client.get(reverse("admin:content_article_changelist"))
+    assert response.status_code == 200
+    policy = _policy(response)
+    assert policy["style-src"] == "'self' 'unsafe-inline'"
+    # Relajar los estilos no arrastra a los guiones.
+    assert policy["script-src"] == "'self'"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("name", ["robots", "feed"])
+def test_no_nonce_when_template_does_not_use_it(client, name):
+    """El robots.txt y el feed no llevan guiones en línea: su cabecera no trae nonce. El control,
+    una página que sí lo usa, es la ficha de un texto (abajo)."""
+    response = client.get(reverse(name))
+    assert response.status_code == 200
+    assert _policy(response)["script-src"] == "'self'"
+
+
+@pytest.mark.urls(__name__)
+def test_does_not_override_upstream_policy(client):
+    response = client.get("/politica-propia/")
+    assert response.status_code == 200
+    assert response[CSP] == "default-src 'none'"
+    assert response["Permissions-Policy"] == "fullscreen=()"
+
+
+# ── Los estáticos, que la política no cubre ───────────────────
 
 
 def test_no_hay_documentos_navegables_entre_los_estaticos():
@@ -86,10 +145,10 @@ def test_no_static_document_carries_scripts():
     los únicos documentos son los iconos SVG del panel, que trae Django. Ninguno lleva un
     elemento `script`, un atributo de evento, una dirección `javascript:` ni HTML incrustado."""
     documents = {
-        path: storage
+        name: storage
         for finder in finders.get_finders()
-        for path, storage in finder.list([])
-        if Path(path).suffix.lower() in NAVIGABLE
+        for name, storage in finder.list([])
+        if Path(name).suffix.lower() in NAVIGABLE
     }
     assert "admin/img/icon-addlink.svg" in documents, "control: se recorren los del panel"
     # Control: el patrón reconoce cada forma en un icono como los del panel.
@@ -103,72 +162,14 @@ def test_no_static_document_carries_scripts():
     ):
         assert SCRIPTING.search(with_script), with_script
     scripted = []
-    for path, storage in sorted(documents.items()):
-        with storage.open(path) as document:
+    for name, storage in sorted(documents.items()):
+        with storage.open(name) as document:
             if SCRIPTING.search(document.read().decode("utf-8")):
-                scripted.append(path)
+                scripted.append(name)
     assert scripted == []
 
 
-def test_style_src_no_relaja_nada_en_el_sitio_publico():
-    """El sitio público no tiene ni un atributo `style=` ni un bloque <style> —el CSS va
-    en un fichero estático y el saneo nh3 descarta `style` del HTML autoral—, así que no
-    hay motivo para permitir estilos en línea justo en las páginas que ve el público."""
-    for ruta in ["/", "/textos/", "/buscar/", "/registros/"]:
-        policy = _mw()(RequestFactory().get(ruta))[CSP]
-        assert "style-src 'self';" in policy or policy.endswith("style-src 'self'")
-        assert "'unsafe-inline'" not in policy
-
-
-def test_style_src_se_relaja_solo_en_el_panel():
-    """El admin de Django y TinyMCE inyectan estilos en línea y no admiten nonce."""
-    policy = _mw()(RequestFactory().get("/admin/content/article/"))[CSP]
-    assert "style-src 'self' 'unsafe-inline'" in policy
-    # Relajar los estilos no debe arrastrar a los scripts.
-    assert "script-src 'self'" in policy
-    assert "script-src 'self' 'unsafe-inline'" not in policy
-
-
-def test_no_nonce_when_template_does_not_use_it():
-    # Sin acceder a request.csp_nonce, la directiva no incluye nonce alguno.
-    policy = _mw()(RequestFactory().get("/"))[CSP]
-    assert "script-src 'self'" in policy  # control: la directiva está
-    assert "'nonce-" not in policy
-
-
-def test_nonce_appears_in_header_when_used_and_matches():
-    holder = {}
-
-    def get_response(request):
-        holder["nonce"] = str(request.csp_nonce)  # simula el uso en plantilla
-        return HttpResponse("ok")
-
-    resp = _mw(get_response)(RequestFactory().get("/"))
-    assert f"script-src 'self' 'nonce-{holder['nonce']}'" in resp[CSP]
-
-
-def test_same_nonce_is_stable_within_request():
-    seen = []
-
-    def get_response(request):
-        seen.append(str(request.csp_nonce))
-        seen.append(str(request.csp_nonce))
-        return HttpResponse("ok")
-
-    _mw(get_response)(RequestFactory().get("/"))
-    assert seen[0] == seen[1]
-
-
-def test_does_not_override_upstream_policy():
-    def get_response(request):
-        r = HttpResponse("ok")
-        r[CSP] = "default-src 'none'"
-        return r
-
-    assert _mw(get_response)(RequestFactory().get("/"))[CSP] == "default-src 'none'"
-
-
-# ── Integración: self-host y cabecera en páginas reales ───────
+# ── El sitio que la cumple ────────────────────────────────────
 
 
 @pytest.mark.django_db
@@ -197,17 +198,21 @@ def test_htmx_no_mete_estilos_en_linea_que_la_csp_bloquea(client):
 
 @pytest.mark.django_db
 def test_article_detail_jsonld_carries_matching_nonce(client):
-    article = make_article(slug="csp-art", title="Artículo CSP")
-    article.status = EditorialStatus.PUBLISHED
-    article.published_at = timezone.now()
-    article.save()
-
-    resp = client.get(reverse("content:article_detail", args=[article.slug]))
-    assert resp.status_code == 200
-    body = resp.content.decode()
-    match = re.search(r'application/ld\+json" nonce="([^"]+)"', body)
-    assert match, "el JSON-LD debe llevar nonce"
-    assert f"'nonce-{match.group(1)}'" in resp[CSP]
+    """Los dos bloques JSON-LD de la ficha de un texto, el de todas las páginas y el suyo, llevan
+    el nonce de la cabecera: el mismo en toda la respuesta, y otro en la siguiente."""
+    article = make_published_article(slug="csp-art", title="Artículo CSP")
+    url = reverse("content:article_detail", args=[article.slug])
+    seen = []
+    for _ in range(2):
+        response = client.get(url)
+        assert response.status_code == 200
+        page = BeautifulSoup(response.content, "html.parser")
+        blocks = page.select('script[type="application/ld+json"]')
+        assert len(blocks) == 2
+        (nonce,) = {block["nonce"] for block in blocks}
+        assert _policy(response)["script-src"] == f"'self' 'nonce-{nonce}'"
+        seen.append(nonce)
+    assert seen[0] != seen[1]
 
 
 def test_admin_article_add_selfhosts_tinymce(admin_client):

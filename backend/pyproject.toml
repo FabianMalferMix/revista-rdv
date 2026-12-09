@@ -4,9 +4,16 @@ line-length = 100
 extend-exclude = ["staticfiles", "**/migrations/*"]
 
 [tool.ruff.lint]
-# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear, C4 comprehensions.
-select = ["E", "W", "F", "I", "UP", "B", "C4"]
+# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear, C4 comprehensions y PLC0415,
+# imports dentro de una función.
+select = ["E", "W", "F", "I", "UP", "B", "C4", "PLC0415"]
 ignore = ["E501"]  # el largo de línea lo gestiona el formateador
+
+[tool.ruff.lint.per-file-ignores]
+# Una prueba importa arriba lo que usa, a la vista. Fuera de tests/, un import dentro de una
+# función tiene su motivo: un import circular, lo que solo se carga al arrancar o, en conftest.py,
+# lo que solo usa un fixture.
+"!tests/**" = ["PLC0415"]
 
 # ── Cobertura (pytest-cov) ────────────────────────────────
 [tool.coverage.run]

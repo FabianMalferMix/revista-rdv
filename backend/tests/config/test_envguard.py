@@ -4,7 +4,8 @@ Con DEBUG=0 el sitio no arranca con secretos de plantilla, hosts por defecto, or
 sin https, sin el dominio que sirve Caddy, con un correo sin remitente o de ejemplo, ni con
 defensas apagadas sin autorización. Las pruebas de la función usan valores ya interpretados;
 las del final cargan `config.settings` en un proceso aparte, para comprobar que el guard
-recibe lo mismo que usa Django.
+recibe lo mismo que usa Django. Con esos mismos ajustes, la sonda del contenedor entra por el
+loopback aunque DJANGO_ALLOWED_HOSTS nombre solo el dominio.
 """
 
 import os
@@ -241,10 +242,10 @@ BACKEND_DIR = settings.BASE_DIR
 CI_SECRET = "ci-prod-secret-Kx7mQ9vLpZ4wR8nT3bY6cF1jH5dG0sA2eU7oI4aN9qW"
 
 
-def _load_settings(env, expression="'ok'"):
-    """Importa config.settings con `env` como único entorno e imprime `expression`."""
+def _python(env, code):
+    """Corre `code` en un proceso aparte, con DJANGO_DEBUG=0 y `env` como único entorno."""
     return subprocess.run(
-        [sys.executable, "-c", f"import config.settings as s; print({expression})"],
+        [sys.executable, "-c", code],
         cwd=BACKEND_DIR,
         env={"PATH": os.environ["PATH"], "DJANGO_DEBUG": "0", **env},
         capture_output=True,
@@ -252,6 +253,11 @@ def _load_settings(env, expression="'ok'"):
         timeout=60,
         check=False,
     )
+
+
+def _load_settings(env, expression="'ok'"):
+    """Importa config.settings con `env` como único entorno e imprime `expression`."""
+    return _python(env, f"import config.settings as s; print({expression})")
 
 
 # Los arranques de Django con DJANGO_DEBUG=0 que escribe .github/workflows/ci.yml, con el
@@ -307,6 +313,29 @@ ENTORNOS_CI = {
 def test_los_entornos_debug0_del_ci_pasan_el_guard(nombre):
     result = _load_settings(ENTORNOS_CI[nombre])
     assert result.returncode == 0, f"{nombre} quedaría en rojo: {result.stderr[-500:]}"
+
+
+# Lo que hace la sonda del contenedor: pide /healthz/ por el loopback, sin TLS. Y un host ajeno.
+PROBE = textwrap.dedent(
+    """
+    import django
+    django.setup()
+    from django.test import Client
+    for host in ("127.0.0.1", "localhost", "otro.example"):
+        print(host, Client().get("/healthz/", headers={"host": host}).status_code)
+    """
+)
+
+
+def test_loopback_always_allowed_for_internal_healthcheck():
+    """La sonda del contenedor pega a /healthz/ con Host=127.0.0.1, y el sitio la atiende aunque
+    DJANGO_ALLOWED_HOSTS nombre solo el dominio: si no, respondería 400 (DisallowedHost) y el
+    contenedor quedaría marcado como enfermo. Control: a un host ajeno le responde el 400."""
+    result = _python(
+        {**ENTORNOS_CI["test / check"], "DJANGO_SETTINGS_MODULE": "config.settings"}, PROBE
+    )
+    assert result.returncode == 0, result.stderr[-500:]
+    assert result.stdout.splitlines() == ["127.0.0.1 200", "localhost 200", "otro.example 400"]
 
 
 # Lo justo de YAML para leer ci.yml sin PyYAML, que no es dependencia de la suite: los jobs, el

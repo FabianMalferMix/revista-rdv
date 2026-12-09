@@ -11,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from apps.media.models import Recording
+from tests.factories import streamed
 
 pytestmark = pytest.mark.django_db
 AUDIO = b"ID3 una lectura en el puerto"
@@ -27,15 +28,10 @@ def _recording(published=True):
     )
 
 
-def _body(response):
-    # Leerlo entero cierra el archivo; el cliente de pruebas lo cierra sin cortar la base.
-    return b"".join(response.streaming_content)
-
-
 def _status(client, url):
     response = client.get(url)
     if response.streaming:
-        _body(response)
+        streamed(response)
     return response.status_code
 
 
@@ -43,7 +39,7 @@ def test_a_published_recording_serves_its_audio(client):
     recording = _recording()
     response = client.get(recording.file_url())
     assert response.status_code == 200
-    assert _body(response) == AUDIO
+    assert streamed(response) == AUDIO
 
 
 def test_unpublishing_a_recording_stops_serving_its_audio(client):
@@ -58,7 +54,7 @@ def test_the_team_still_hears_an_unpublished_recording(client, editor):
     recording = _recording(published=False)
     client.force_login(editor)
     response = client.get(recording.file_url())
-    assert _body(response) == AUDIO
+    assert streamed(response) == AUDIO
     assert response["Cache-Control"] == "private, no-store"
 
 

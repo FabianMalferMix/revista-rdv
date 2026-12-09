@@ -25,22 +25,18 @@ EMAIL = "lectora.rechazada@example.com"
 
 
 @pytest.fixture
-def worker_log(settings):
+def worker_log(settings, restore_logging):
     """El log del worker como en producción: Celery lo configura con el LOGGING en JSON, y
     la consola escribe en un búfer en lugar de stderr."""
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
     production = deepcopy(settings.LOGGING)
     production["handlers"]["console"]["formatter"] = "json"
     settings.LOGGING = production
     celery_app.log.already_setup = False
     celery_app.log.setup_logging_subsystem()
     stream = io.StringIO()
-    (console,) = [h for h in root.handlers if isinstance(h.formatter, JsonFormatter)]
+    (console,) = [h for h in logging.getLogger().handlers if isinstance(h.formatter, JsonFormatter)]
     console.setStream(stream)
-    yield lambda: [json.loads(line) for line in stream.getvalue().splitlines()]
-    root.handlers[:] = handlers
-    root.setLevel(level)
+    return lambda: [json.loads(line) for line in stream.getvalue().splitlines()]
 
 
 def _send():

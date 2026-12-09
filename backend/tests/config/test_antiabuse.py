@@ -15,6 +15,7 @@ import time
 
 import pytest
 from bs4 import BeautifulSoup
+from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 from django.urls import reverse
 
@@ -103,35 +104,37 @@ def test_past_the_limit_the_usual_page_answers_429(client, frozen_rate_limit_win
 # ── Resolución de IP tras el proxy: un cupo por cliente, no uno global ──────
 
 
-def test_client_ip_uses_rightmost_forwarded_for_and_is_spoof_safe():
-    """La IP se toma de la entrada MÁS A LA DERECHA de X-Forwarded-For (la que añade
-    Caddy); un valor inyectado por el cliente a la izquierda se ignora."""
-    from django.test import RequestFactory
-
-    from config.clientip import client_ip
-
-    req = RequestFactory().post(
-        "/", HTTP_X_FORWARDED_FOR="1.2.3.4, 9.9.9.9, 203.0.113.7", REMOTE_ADDR="172.20.0.5"
-    )
-    assert client_ip(req) == "203.0.113.7"
+# Caddy añade a la derecha de X-Forwarded-For la IP de quien se conecta; lo de su izquierda lo
+# escribe el cliente. La de la derecha es de documentación (203.0.113.0/24), que ipware no tiene
+# por pública, y las de la izquierda, públicas: un resolutor que saltara las direcciones que no
+# son públicas contaría la que inventa el cliente.
+CLIENT = "203.0.113.7"
 
 
-def test_client_ip_falls_back_to_remote_addr_without_proxy():
-    from django.test import RequestFactory
-
-    from config.clientip import client_ip
-
-    req = RequestFactory().post("/", REMOTE_ADDR="198.51.100.4")
-    assert client_ip(req) == "198.51.100.4"
+def _subscribe_from(client, email, **meta):
+    return client.post(reverse("community:subscribe"), {"email": email, "next": "/"}, **meta)
 
 
-def test_axes_and_ratelimit_share_the_same_ip_resolver():
-    """Ambos controles resuelven la IP con el MISMO callable: si divergieran, el límite por
-    IP se colapsaría en un cubo global tras el proxy."""
-    from django.conf import settings
+def test_client_ip_uses_rightmost_forwarded_for_and_is_spoof_safe(client, frozen_rate_limit_window):
+    """La IP es la entrada MÁS A LA DERECHA de X-Forwarded-For, la que añade Caddy: lo que el
+    cliente inventa a su izquierda no le da otro cupo."""
+    for i in range(5):  # rate 5/m: cinco pasan
+        forwarded = f"1.2.3.{i}, {CLIENT}"
+        response = _subscribe_from(client, f"ok{i}@example.com", HTTP_X_FORWARDED_FOR=forwarded)
+        assert response.status_code == 302
+    forwarded = f"1.2.3.4, 9.9.9.9, {CLIENT}"
+    response = _subscribe_from(client, "extra@example.com", HTTP_X_FORWARDED_FOR=forwarded)
+    assert response.status_code == 429
 
-    assert settings.RATELIMIT_IP_META_KEY == "config.clientip.client_ip"
-    assert settings.AXES_CLIENT_IP_CALLABLE == "config.clientip.client_ip"
+
+def test_client_ip_falls_back_to_remote_addr_without_proxy(client, frozen_rate_limit_window):
+    """Sin X-Forwarded-For, sin proxy delante, cuenta la IP de la conexión: cada una tiene su
+    cupo."""
+    for i in range(5):
+        _subscribe_from(client, f"ok{i}@example.com", REMOTE_ADDR="198.51.100.4")
+    extra = _subscribe_from(client, "extra@example.com", REMOTE_ADDR="198.51.100.4")
+    other = _subscribe_from(client, "otra@example.com", REMOTE_ADDR="198.51.100.5")
+    assert (extra.status_code, other.status_code) == (429, 302)
 
 
 def test_rate_limit_buckets_are_isolated_per_client_ip(client, frozen_rate_limit_window):
@@ -172,8 +175,6 @@ def _login(client, username, password, ip):
 
 @pytest.fixture
 def two_staff_accounts(db):
-    from django.contrib.auth import get_user_model
-
     model = get_user_model()
     model.objects.create_user("duena", password="clave-correcta-de-la-duena", is_staff=True)
     model.objects.create_user("autora", password="clave-correcta-de-la-autora", is_staff=True)
@@ -188,6 +189,17 @@ def test_failed_attempts_lock_the_account_only_from_that_ip(client, two_staff_ac
     # La dueña entra desde su conexión, y otra cuenta entra desde la misma IP.
     assert _login(Client(), "duena", "clave-correcta-de-la-duena", OTHER_IP).status_code == 302
     assert _login(Client(), "autora", "clave-correcta-de-la-autora", ATTACKER).status_code == 302
+
+
+@override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=3)
+def test_axes_and_ratelimit_share_the_same_ip_resolver(client, two_staff_accounts):
+    """El bloqueo cuenta por la misma IP que el límite de peticiones, la de más a la derecha:
+    cambiar lo que el cliente inventa a su izquierda no le da más intentos. Si los dos controles
+    resolvieran distinto, uno de ellos contaría la IP que inventa el cliente."""
+    for i in range(3):
+        _login(client, "duena", "no-es-su-clave", f"1.2.3.{i}, {ATTACKER}")
+    response = _login(client, "duena", "clave-correcta-de-la-duena", f"9.9.9.9, {ATTACKER}")
+    assert response.status_code == 429
 
 
 @override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=3)

@@ -8,17 +8,14 @@ filete de su territorio.
 """
 
 from datetime import timedelta
-from io import BytesIO
 
 import pytest
 from bs4 import BeautifulSoup
-from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 
 from apps.content.models import EditorialStatus
-from apps.media.models import MediaAsset, Recording
+from apps.media.models import Recording
 from apps.people.models import Contributor
 from apps.showcase.models import SiteProfile
 from apps.site.services import ultima_publicacion
@@ -26,6 +23,7 @@ from tests import css
 from tests.factories import (
     make_article,
     make_event,
+    make_image,
     make_poem,
     make_publication,
     make_published_article,
@@ -35,18 +33,6 @@ from tests.factories import (
 pytestmark = pytest.mark.django_db
 
 PUBLICADO = EditorialStatus.PUBLISHED
-
-
-def _portada(client):
-    return soup(client, reverse("site:home"))
-
-
-def _cubierta(nombre):
-    buffer = BytesIO()
-    Image.new("RGB", (50, 70), (10, 20, 30)).save(buffer, format="JPEG")
-    recurso = MediaAsset(alt_text=nombre)
-    recurso.file.save(f"{nombre}.jpg", ContentFile(buffer.getvalue()))
-    return recurso
 
 
 def _featured_excerpt(client, body):
@@ -100,7 +86,7 @@ def test_los_poemas_se_leen_por_sus_tres_primeros_versos(client):
             published_at=ahora - timedelta(days=dias),
             body="\nUno\n    dos, con sangría\n\ntres\ncuatro",
         )
-    filas = _portada(client).select(".home-obra .fila--poema")
+    filas = soup(client, reverse("site:home")).select(".home-obra .fila--poema")
     assert [f.h3.get_text(strip=True) for f in filas] == ["Primero", "Segundo", "Tercero"]
     assert [v.get_text() for v in filas[0].select(".fila-versos span")] == [
         "Uno",
@@ -137,7 +123,7 @@ def test_el_orden_de_los_bloques(client):
     make_publication(slug="dos", title="Dos")
     secciones = [
         clase
-        for seccion in _portada(client).select("main section")
+        for seccion in soup(client, reverse("site:home")).select("main section")
         for clase in seccion["class"]
         if clase.startswith("home-") and clase != "home-block"
     ]
@@ -149,7 +135,7 @@ def test_cada_seccion_lleva_su_cejilla_y_su_territorio(client):
         Contributor.objects.create(slug=f"m{i}", display_name=f"Integrante {i}", is_member=True)
     make_poem(status=PUBLICADO, published_at=timezone.now())
     make_article(status=PUBLICADO, published_at=timezone.now())
-    sopa = _portada(client)
+    sopa = soup(client, reverse("site:home"))
     cabezas = {
         cabeza.h2.get_text(): (
             cabeza.get("data-territorio"),
@@ -171,16 +157,23 @@ def test_cada_seccion_lleva_su_cejilla_y_su_territorio(client):
 def test_las_publicaciones_las_ensena_todas(client):
     """Arriba no va ningún libro: el bloque de publicaciones los enseña todos, también los que
     tienen cubierta."""
-    make_publication(slug="primera", title="Primera", position=0, cover=_cubierta("c1"))
-    make_publication(slug="segunda", title="Segunda", position=1, cover=_cubierta("c2"))
+    make_publication(
+        slug="primera", title="Primera", position=0, cover=make_image("c1", alt="c1", size=(50, 70))
+    )
+    make_publication(
+        slug="segunda", title="Segunda", position=1, cover=make_image("c2", alt="c2", size=(50, 70))
+    )
     make_publication(slug="tercera", title="Tercera", position=2)
-    titulos = [t.get_text() for t in _portada(client).select(".home-publicaciones .estante-titulo")]
+    titulos = [
+        t.get_text()
+        for t in soup(client, reverse("site:home")).select(".home-publicaciones .estante-titulo")
+    ]
     assert titulos == ["Primera", "Segunda", "Tercera"]
 
 
 def test_con_un_solo_libro_hay_bloque_de_publicaciones(client):
-    make_publication(slug="unica", title="Única", cover=_cubierta("c1"))
-    assert _portada(client).select_one(".home-publicaciones") is not None
+    make_publication(slug="unica", title="Única", cover=make_image("c1", alt="c1", size=(50, 70)))
+    assert soup(client, reverse("site:home")).select_one(".home-publicaciones") is not None
 
 
 def test_el_cierre_lleva_sus_puertas_la_ultima_actividad_y_la_fecha(client):
@@ -199,7 +192,7 @@ def test_el_cierre_lleva_sus_puertas_la_ultima_actividad_y_la_fecha(client):
         published=True,
         published_at=ahora - timedelta(days=2),
     )
-    cierre = _portada(client).select_one(".home-cierre")
+    cierre = soup(client, reverse("site:home")).select_one(".home-cierre")
     puertas = {a.get_text(): a["href"] for a in cierre.select(".pie-entidad a")}
     assert puertas == {
         "Dossier": reverse("showcase:dossier"),
@@ -214,7 +207,10 @@ def test_el_cierre_lleva_sus_puertas_la_ultima_actividad_y_la_fecha(client):
 
 
 def test_sin_correo_el_cierre_lleva_tres_puertas(client):
-    puertas = [a.get_text() for a in _portada(client).select(".home-cierre .pie-entidad a")]
+    puertas = [
+        a.get_text()
+        for a in soup(client, reverse("site:home")).select(".home-cierre .pie-entidad a")
+    ]
     assert puertas == ["Dossier", "Prensa", "Aliados"]
 
 

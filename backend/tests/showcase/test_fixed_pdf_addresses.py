@@ -11,18 +11,13 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from apps.showcase.models import Publication, SiteProfile
-from tests.factories import admin_form_fields
+from tests.factories import admin_form_fields, streamed
 
 pytestmark = pytest.mark.django_db
 
 
 def _pdf(name, text):
     return SimpleUploadedFile(name, b"%PDF-1.4 " + text, content_type="application/pdf")
-
-
-def _body(response):
-    # Leerlo entero cierra el archivo; el cliente de pruebas lo cierra sin cortar la base.
-    return b"".join(response.streaming_content)
 
 
 def _upload_in_panel(client, change_url, form_id, field, upload, capture):
@@ -58,7 +53,7 @@ def test_the_dossier_address_gives_the_new_pdf_after_a_replacement(
         django_capture_on_commit_callbacks,
     )
     first_name = SiteProfile.load().dossier_pdf.name
-    assert _body(admin_client.get("/dossier.pdf")) == b"%PDF-1.4 uno"
+    assert streamed(admin_client.get("/dossier.pdf")) == b"%PDF-1.4 uno"
 
     _upload_in_panel(
         admin_client,
@@ -70,7 +65,7 @@ def test_the_dossier_address_gives_the_new_pdf_after_a_replacement(
     )
     assert SiteProfile.load().dossier_pdf.name != first_name, "the file kept its old name"
     response = admin_client.get("/dossier.pdf")
-    assert _body(response) == b"%PDF-1.4 dos"
+    assert streamed(response) == b"%PDF-1.4 dos"
     assert response["Cache-Control"] == "no-cache"
     assert response["Content-Type"] == "application/pdf"
 
@@ -83,7 +78,7 @@ def test_the_publication_address_gives_the_new_pdf_after_a_replacement(
     change = reverse("admin:showcase_publication_change", args=[publication.pk])
     url = publication.pdf_url()
     assert url == "/publicacion/un-libro.pdf"
-    assert _body(client.get(url)) == b"%PDF-1.4 primera"
+    assert streamed(client.get(url)) == b"%PDF-1.4 primera"
 
     _upload_in_panel(
         client,
@@ -96,7 +91,7 @@ def test_the_publication_address_gives_the_new_pdf_after_a_replacement(
     publication.refresh_from_db()
     assert publication.pdf_url() == url
     response = client.get(url)
-    assert _body(response) == b"%PDF-1.4 segunda"
+    assert streamed(response) == b"%PDF-1.4 segunda"
     assert response["Cache-Control"] == "no-cache"
 
 
@@ -116,13 +111,13 @@ def test_the_buttons_link_the_fixed_address(client):
 def test_an_unpublished_publication_pdf_is_not_found(client, editor):
     publication = _publication(pdf=_pdf("un-libro.pdf", b"libro"))
     url = publication.pdf_url()
-    assert _body(client.get(url)) == b"%PDF-1.4 libro"
+    assert streamed(client.get(url)) == b"%PDF-1.4 libro"
 
     Publication.objects.filter(pk=publication.pk).update(published=False)
     assert client.get(url).status_code == 404
     client.force_login(editor)
     preview = client.get(url)
-    assert _body(preview) == b"%PDF-1.4 libro"
+    assert streamed(preview) == b"%PDF-1.4 libro"
     assert preview["Cache-Control"] == "private, no-store"
 
 
@@ -136,8 +131,8 @@ def test_without_a_pdf_the_fixed_addresses_are_not_found(client):
     profile.save()
     publication.pdf = _pdf("un-libro.pdf", b"libro")
     publication.save()
-    assert _body(client.get("/dossier.pdf")) == b"%PDF-1.4 kit"
-    assert _body(client.get("/publicacion/un-libro.pdf")) == b"%PDF-1.4 libro"
+    assert streamed(client.get("/dossier.pdf")) == b"%PDF-1.4 kit"
+    assert streamed(client.get("/publicacion/un-libro.pdf")) == b"%PDF-1.4 libro"
 
 
 def test_behind_caddy_django_names_the_file_and_asks_to_revalidate(client, settings):

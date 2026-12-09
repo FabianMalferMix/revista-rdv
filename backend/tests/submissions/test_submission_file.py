@@ -8,7 +8,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from apps.submissions.models import Submission
+from apps.submissions.models import Submission, private_storage
 
 pytestmark = pytest.mark.django_db
 
@@ -83,7 +83,5 @@ def test_the_attachment_is_saved_as_a_file_and_its_type_is_not_guessed(client, e
 
 
 def test_private_storage_has_no_public_url():
-    from apps.submissions.models import private_storage
-
     with pytest.raises(ValueError, match="no tienen URL pública"):
         private_storage().url("submissions/2026/11/manuscrito.pdf")

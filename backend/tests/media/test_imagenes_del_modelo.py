@@ -6,15 +6,12 @@ una consulta por fila.
 """
 
 from datetime import timedelta
-from io import BytesIO
 
 import pytest
-from django.core.files.base import ContentFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 
 from apps.agenda.models import EventPhoto
 from apps.content.models import (
@@ -27,21 +24,19 @@ from apps.content.models import (
     PublishStatus,
     Section,
 )
-from apps.media.models import MediaAsset
 from apps.people.models import Contributor
 from apps.reviews.models import BookAuthor, Publisher, Work
 from apps.showcase.models import Partner
-from tests.factories import make_article, make_event, make_published_poem, make_recording, soup
+from tests.factories import (
+    make_article,
+    make_event,
+    make_image,
+    make_published_poem,
+    make_recording,
+    soup,
+)
 
 pytestmark = pytest.mark.django_db
-
-
-def _imagen(nombre, alt="Imagen", credito=""):
-    buffer = BytesIO()
-    Image.new("RGB", (30, 40), (10, 20, 30)).save(buffer, format="JPEG")
-    recurso = MediaAsset(alt_text=alt, credit=credito)
-    recurso.file.save(f"{nombre}.jpg", ContentFile(buffer.getvalue()))
-    return recurso
 
 
 def _texto(slug, **extra):
@@ -58,7 +53,7 @@ def _texto(slug, **extra):
 
 
 def test_la_fila_de_un_texto_ensena_su_imagen_a_una_tinta(client):
-    _texto("con-imagen", cover_image=_imagen("portada"))
+    _texto("con-imagen", cover_image=make_image("portada"))
     _texto("sin-imagen")
     filas = {
         f.select_one(".fila-titulo").get_text(strip=True): f
@@ -76,7 +71,7 @@ def test_la_fila_de_un_texto_ensena_su_imagen_a_una_tinta(client):
 
 
 def test_la_agenda_ensena_el_afiche_de_cada_actividad(client):
-    make_event(slug="con-afiche", title="Con afiche", poster=_imagen("afiche"))
+    make_event(slug="con-afiche", title="Con afiche", poster=make_image("afiche"))
     make_event(slug="sin-afiche", title="Sin afiche")
     tarjetas = soup(client, reverse("agenda:agenda")).select("li.event-card")
     afiches = {
@@ -87,7 +82,7 @@ def test_la_agenda_ensena_el_afiche_de_cada_actividad(client):
 
 
 def test_la_proxima_actividad_de_la_portada_lleva_su_afiche(client):
-    make_event(slug="proxima", title="Próxima", poster=_imagen("afiche-proximo"))
+    make_event(slug="proxima", title="Próxima", poster=make_image("afiche-proximo"))
     proxima = soup(client, reverse("site:home")).select_one(".next-event")
     assert proxima.select_one(".next-event-afiche img") is not None
 
@@ -97,7 +92,7 @@ def test_la_trayectoria_ensena_el_afiche_en_la_fila(client):
         slug="pasada",
         title="Pasada",
         starts_at=timezone.now() - timedelta(days=30),
-        poster=_imagen("afiche-pasado"),
+        poster=make_image("afiche-pasado"),
     )
     fila = soup(client, reverse("agenda:trayectoria")).select_one("li.fila--con-miniatura")
     assert fila is not None and fila.select_one(".fila-miniatura img") is not None
@@ -111,7 +106,7 @@ def test_el_album_dice_de_quien_son_las_fotos_y_cual_es_cual(client):
     for i, credito in enumerate(["Archivo", "Ana Pérez", "Archivo"]):
         EventPhoto.objects.create(
             event=evento,
-            asset=_imagen(f"foto-{i}", credito=credito),
+            asset=make_image(f"foto-{i}", credit=credito),
             position=i,
             caption=f"Foto {i}",
         )
@@ -128,7 +123,7 @@ def test_el_album_dice_de_quien_son_las_fotos_y_cual_es_cual(client):
 
 def test_sin_credito_no_hay_linea_de_creditos(client):
     evento = make_event(slug="sin-credito", starts_at=timezone.now() - timedelta(days=3))
-    EventPhoto.objects.create(event=evento, asset=_imagen("anonima"), position=0)
+    EventPhoto.objects.create(event=evento, asset=make_image("anonima"), position=0)
     sopa = soup(client, evento.get_absolute_url())
     assert sopa.select_one(".galeria-creditos") is None
     assert sopa.select_one(".lightbox figcaption").get_text(strip=True) == "1 / 1"
@@ -144,7 +139,7 @@ def test_los_aliados_van_por_tipo_en_el_orden_de_los_tipos(client):
         ("Fondo Uno", Partner.Kind.FINANCIAMIENTO),
         ("Editorial Uno", Partner.Kind.EDITORIAL),
     ):
-        Partner.objects.create(name=nombre, kind=tipo, logo=_imagen(f"logo-{tipo}"))
+        Partner.objects.create(name=nombre, kind=tipo, logo=make_image(f"logo-{tipo}"))
     sopa = soup(client, reverse("showcase:partner_index"))
     grupos = [g.select_one("h2").get_text(strip=True) for g in sopa.select(".aliados-grupo")]
     assert grupos == ["Financiamiento", "Editoriales", "Espacios"]
@@ -156,7 +151,7 @@ def test_un_aliado_sin_logo_lleva_su_nombre_en_la_caja_del_logo(client):
     logo. En /aliados/ el nombre ya va escrito al lado, así que la caja no se lee dos veces; en
     el dossier va solo en la caja, sin el pie que llevan los logos."""
     Partner.objects.create(name="Fondo Sin Logo", kind=Partner.Kind.FINANCIAMIENTO)
-    Partner.objects.create(name="Fondo Con Logo", logo=_imagen("logo-con"))
+    Partner.objects.create(name="Fondo Con Logo", logo=make_image("logo-con"))
     caja = soup(client, reverse("showcase:partner_index")).select_one(".partner-logo--texto")
     assert caja.get_text() == "Fondo Sin Logo" and caja["aria-hidden"] == "true"
     aliados = soup(client, reverse("showcase:dossier")).select(".dossier-aliados li")
@@ -181,13 +176,13 @@ def test_las_imagenes_de_los_listados_no_cuestan_una_consulta_por_fila(client, v
     def sembrar(desde, hasta):
         for i in range(desde, hasta):
             if crear == "textos":
-                _texto(f"t{i}", cover_image=_imagen(f"t{i}"))
+                _texto(f"t{i}", cover_image=make_image(f"t{i}"))
             else:
                 dias = timedelta(days=i + 1)
                 make_event(
                     slug=f"e{i}",
                     starts_at=timezone.now() + (dias if crear == "proximas" else -dias),
-                    poster=_imagen(f"e{i}"),
+                    poster=make_image(f"e{i}"),
                 )
 
     def consultas():
@@ -241,9 +236,9 @@ def test_the_rows_of_a_page_cost_the_same_with_two_or_six(client, view):
     def seed(start, stop):
         for i in range(start, stop):
             other = Contributor.objects.create(
-                slug=f"firma-{i}", display_name=f"Firma {i}", photo=_imagen(f"retrato-{i}")
+                slug=f"firma-{i}", display_name=f"Firma {i}", photo=make_image(f"retrato-{i}")
             )
-            article = _texto(f"t{i}", section=section, cover_image=_imagen(f"t{i}"))
+            article = _texto(f"t{i}", section=section, cover_image=make_image(f"t{i}"))
             article.reviewed_works.add(work)
             ArticleContributor.objects.create(article=article, contributor=member)
             ArticleContributor.objects.create(article=article, contributor=other, position=1)

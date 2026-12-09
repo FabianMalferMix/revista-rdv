@@ -199,8 +199,11 @@ def test_con_una_sola_no_hay_guion(client):
 
 
 def test_el_guion_saca_al_frente_sin_moverse_solo():
-    """El lomo pasa a ser un botón («Sacar al frente» antes del título que se ve), el foco va
-    al título de la ficha nueva, y nada avanza solo ni escribe estilos en línea."""
+    """Nada avanza solo, ni escribe estilos en línea (la CSP no los admite), ni toca la dirección
+    de la página, y si se anima lo dice common.js, que responde que no a quien pidió menos
+    movimiento. Que el lomo pase a ser un botón que saca su libro al frente, con el foco en el
+    título de la ficha nueva, lo ve la prueba de humo, en el navegador."""
+    assert "canAnimate" in taken_from_common(ESTANTE_JS)  # control: se lee el guion del estante
     for prohibido in (
         "setInterval",
         "setTimeout",
@@ -210,10 +213,6 @@ def test_el_guion_saca_al_frente_sin_moverse_solo():
         "history.",
     ):
         assert prohibido not in ESTANTE_JS
-    assert "enlace.replaceWith(boton)" in ESTANTE_JS and "'Sacar al frente: '" in ESTANTE_JS
-    assert "querySelector('.estante-titulo').focus({ preventScroll: true })" in ESTANTE_JS
-    # Si se anima lo dice common.js, que responde que no a quien pidió menos movimiento.
-    assert "canAnimate" in taken_from_common(ESTANTE_JS)
 
 
 def test_la_tabla_tiene_aire_al_final_ni_medio_vacia_ni_saturada():
@@ -222,22 +221,19 @@ def test_la_tabla_tiene_aire_al_final_ni_medio_vacia_ni_saturada():
 
 
 def test_el_cambio_de_libro_es_suave():
-    """Cada libro se desliza desde donde estaba hasta su lugar nuevo (FLIP), el elegido
-    gira desde el lomo hasta quedar de frente, y las fichas, apiladas en la misma celda, se
-    funden. Un cambio a medias se corta antes del siguiente. Con «reducir movimiento», al
-    instante."""
-    assert "getBoundingClientRect().left" in ESTANTE_JS and "translateX(${dx}px)" in ESTANTE_JS
-    assert "rotateY(-80deg)" in ESTANTE_JS
-    assert "seccion.getAnimations({ subtree: true }).forEach((a) => a.cancel())" in ESTANTE_JS
+    """Las fichas, apiladas en la misma celda, se funden una en otra. Que cada libro se deslice
+    desde donde estaba, que el elegido gire desde el lomo, que un cambio a medias se corte antes
+    del siguiente y que con «reducir movimiento» todo cambie al instante lo ve la prueba de humo,
+    en el navegador."""
     assert css.rule((), ".estante-fichas")["display"] == "grid"
     assert css.rule((), ".estante-ficha")["grid-area"] == "1 / 1"
 
 
 def test_el_cambio_de_libro_va_sin_prisa():
-    """Los libros se mueven con la curva de la tirada, en casi un segundo: una curva que
-    hiciera casi todo el recorrido en los primeros 90 ms se vería demasiado rápida. Los dos
-    guiones la toman de common.js, que la lee de la hoja, donde está una sola vez."""
-    assert "const DESLIZA = 800;" in ESTANTE_JS and "const GIRO = 900;" in ESTANTE_JS
+    """Los libros se mueven con la curva de la tirada: una curva que hiciera casi todo el
+    recorrido en los primeros 90 ms se vería demasiado rápida. Los dos guiones la toman de
+    common.js, que la lee de la hoja, donde está una sola vez. Que los libros la usen, y en casi
+    un segundo, lo ve la prueba de humo."""
     registros_js = (BACKEND / "static" / "js" / "registros.js").read_text()
     for guion in (ESTANTE_JS, registros_js):
         assert "CURVA" in taken_from_common(guion)

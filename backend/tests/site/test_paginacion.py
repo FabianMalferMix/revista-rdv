@@ -8,6 +8,7 @@ import re
 
 import pytest
 from bs4 import BeautifulSoup
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -42,6 +43,11 @@ def _nav(html):
     return BeautifulSoup(html, "html.parser").select_one("nav.pagination")
 
 
+def _count(nav):
+    """La cuenta de la paginación tal como se lee: «1–12 de 13 poemas»."""
+    return re.sub(r"\s+", " ", nav.select_one(".pagination-count").get_text()).strip()
+
+
 def test_una_sola_pagina_no_muestra_paginacion(client):
     _poemas(3)
     page = soup(client, reverse("content:poem_index"))
@@ -53,18 +59,15 @@ def test_la_paginacion_cuenta_lo_que_hay(client):
     _poemas(13)
     nav = _nav(client.get(reverse("content:poem_index")).content)
     assert nav is not None
-    cuenta = re.sub(r"\s+", " ", nav.select_one(".pagination-count").get_text()).strip()
-    assert cuenta == "1–12 de 13 poemas"
+    assert _count(nav) == "1–12 de 13 poemas"
 
     # Una sola pieza en la página: su posición, sin rango.
     nav = _nav(client.get(reverse("content:poem_index") + "?page=2").content)
-    cuenta = re.sub(r"\s+", " ", nav.select_one(".pagination-count").get_text()).strip()
-    assert cuenta == "13 de 13 poemas"
+    assert _count(nav) == "13 de 13 poemas"
 
     make_published_poem(slug="p13")
     nav = _nav(client.get(reverse("content:poem_index") + "?page=2").content)
-    cuenta = re.sub(r"\s+", " ", nav.select_one(".pagination-count").get_text()).strip()
-    assert cuenta == "13–14 de 14 poemas"
+    assert _count(nav) == "13–14 de 14 poemas"
 
 
 def test_la_pagina_actual_y_los_extremos_se_marcan_sin_depender_del_color(client):
@@ -101,15 +104,17 @@ def test_los_textos_y_los_registros_usan_la_misma_paginacion(client):
 
 
 def test_text_archive_paginates_full_list(client):
+    """El archivo cuenta todos los textos publicados y enseña doce por página; la segunda, el
+    resto."""
     for i in range(15):
         make_published_article(slug=f"a{i}")
-    resp = client.get(reverse("content:text_archive"))
-    assert resp.status_code == 200
-    page = resp.context["articles"]
-    assert page.paginator.count == 15
-    assert len(page.object_list) == 12
-    page2 = client.get(reverse("content:text_archive") + "?page=2").context["articles"]
-    assert len(page2.object_list) == 3
+    url = reverse("content:text_archive")
+    first = soup(client, url)
+    assert len(first.select("li.article-card")) == 12
+    assert _count(first.select_one("nav.pagination")) == "1–12 de 15 textos"
+    last = soup(client, url, data={"page": "2"})
+    assert len(last.select("li.article-card")) == 3
+    assert _count(last.select_one("nav.pagination")) == "13–15 de 15 textos"
 
 
 @pytest.mark.parametrize(
@@ -132,8 +137,7 @@ def test_the_reviews_of_a_work_a_publisher_or_an_author_go_twelve_by_twelve(clie
     first = soup(client, url)
     assert len(first.select("li.article-card")) == 12
     nav = first.select_one("nav.pagination")
-    count = re.sub(r"\s+", " ", nav.select_one(".pagination-count").get_text()).strip()
-    assert count == "1–12 de 13 textos"
+    assert _count(nav) == "1–12 de 13 textos"
     assert nav.find(string=re.compile("Anteriores")).parent.name == "span"
     next_link = nav.find("a", rel="next")
     assert next_link.get_text() == "Siguientes →" and next_link["href"] == "?page=2"
@@ -141,8 +145,7 @@ def test_the_reviews_of_a_work_a_publisher_or_an_author_go_twelve_by_twelve(clie
     last = soup(client, url + "?page=2")
     assert len(last.select("li.article-card")) == 1
     nav = last.select_one("nav.pagination")
-    count = re.sub(r"\s+", " ", nav.select_one(".pagination-count").get_text()).strip()
-    assert count == "13 de 13 textos"
+    assert _count(nav) == "13 de 13 textos"
     assert nav.find("a", rel="prev").get_text() == "← Anteriores"
 
 
@@ -242,9 +245,9 @@ def test_only_a_page_that_exists_is_served(client, view):
 
 
 def test_las_tres_listas_comparten_el_parcial():
-    """Ninguna plantilla vuelve a escribir su propio bloque de paginación."""
-    from django.conf import settings
-
+    """Las listas que paginan comparten el parcial: ninguna plantilla escribe su propio bloque de
+    paginación. Lee el código de las plantillas porque la invariante es de todas, también de las
+    que ninguna prueba recorre."""
     plantillas = settings.BASE_DIR / "templates"
     paginated = [
         p for p in plantillas.rglob("*.html") if 'class="pagination"' in p.read_text("utf-8")

@@ -12,20 +12,16 @@ a cualquiera.
 
 import json
 import logging
+import sys
 
 import pytest
 from django.urls import reverse
 
 from config.logformat import JsonFormatter
+from tests.factories import INVENTED_TOKEN
 
-# Valor deliberadamente ANODINO: minúsculas, con guiones y sin entropía. Un literal con
-# pinta de credencial —mayúsculas, dígitos, longitud— haría saltar la regla
-# `generic-api-key` de gitleaks y dejaría el job `security` en rojo. Silenciarlo con la
-# allowlist funcionaría, pero cada excepción es una rendija permanente en el escáner; sale
-# más barato que la prueba no parezca un secreto.
-VALOR_INVENTADO = "no-es-una-credencial"
 # La ruta sale del URLconf, como la redacción: si se renombra, la prueba la sigue.
-RUTA = reverse("community:unsubscribe", args=[VALOR_INVENTADO])
+RUTA = reverse("community:unsubscribe", args=[INVENTED_TOKEN])
 
 
 class _PeticionFalsa:
@@ -51,35 +47,33 @@ def _formatea(**extra):
 
 
 def test_el_mensaje_va_redactado():
-    assert _formatea()["message"] == f"Not Found: {RUTA.replace(VALOR_INVENTADO, '<redactado>')}"
+    assert _formatea()["message"] == f"Not Found: {RUTA.replace(INVENTED_TOKEN, '<redactado>')}"
 
 
 def test_el_objeto_request_no_filtra_el_token():
     """El caso real: `django.request` pasa `extra={'request': <WSGIRequest ...>}`."""
     salida = _formatea(request=_PeticionFalsa(), status_code=404)
-    assert VALOR_INVENTADO not in json.dumps(salida)
+    assert INVENTED_TOKEN not in json.dumps(salida)
     assert "<redactado>" in salida["request"]
 
 
 def test_un_extra_de_texto_tampoco():
     salida = _formatea(ruta_original=RUTA)
     assert "<redactado>" in salida["ruta_original"]  # control: el dato sale, tapado
-    assert VALOR_INVENTADO not in json.dumps(salida)
+    assert INVENTED_TOKEN not in json.dumps(salida)
 
 
 def test_la_traza_tampoco():
     try:
         raise ValueError(f"fallo procesando {RUTA}")
     except ValueError:
-        import sys
-
         registro = logging.LogRecord(
             "django.request", logging.ERROR, __file__, 1, "boom", (), sys.exc_info()
         )
         salida = json.loads(JsonFormatter().format(registro))
     dumped = json.dumps(salida)
     assert "ValueError" in dumped and "<redactado>" in dumped  # control: la traza sale, tapada
-    assert VALOR_INVENTADO not in dumped
+    assert INVENTED_TOKEN not in dumped
 
 
 def test_no_se_redacta_lo_que_no_es_un_token():

@@ -1,10 +1,10 @@
 """Las imágenes del HTML de autor solo se publican si son del propio sitio.
 
-La CSP (`img-src 'self'`) bloquea las de otro sitio, que saldrían rotas, y pedirlas le contaría a ese
-sitio cada visita. El saneado las quita enteras, con su `srcset` y con el enlace o la figura que solo
-las contenían; las del propio sitio (una ruta relativa o el origen de SITE_URL) quedan. Al guardar
-desde el panel, las de otro sitio se copian antes a Recursos (test_remote_images.py), y el panel lo
-dice junto al cuerpo.
+La CSP (`img-src 'self'`) bloquea las de otro sitio, que saldrían rotas, y pedirlas le contaría a
+ese sitio cada visita. El saneado las quita enteras, con su `srcset` y con el enlace o la figura que
+solo las contenían; las del propio sitio (una ruta relativa o el origen de SITE_URL) quedan. Al
+guardar desde el panel, las de otro sitio se copian antes a Recursos (test_remote_images.py), y el
+panel lo dice junto al cuerpo.
 """
 
 import pytest
@@ -64,7 +64,8 @@ def test_an_image_from_the_site_is_kept(src):
 
 def test_srcset_never_brings_an_image_from_another_site():
     html = clean_html(
-        '<img src="https://tercero.example/a.jpg" srcset="https://tercero.example/a2.jpg 2x" alt="a">'
+        '<img src="https://tercero.example/a.jpg" '
+        'srcset="https://tercero.example/a2.jpg 2x" alt="a">'
         '<img srcset="https://tercero.example/b.jpg 1x" alt="b">'
         '<img src="/media/c.jpg" srcset="https://tercero.example/c2.jpg 2x" alt="c">'
     )

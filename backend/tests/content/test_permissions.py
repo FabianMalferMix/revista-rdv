@@ -1,3 +1,10 @@
+"""Quién edita un texto, según su estado y no solo su rol.
+
+La autora edita lo suyo mientras es borrador o le piden cambios, y no mientras se revisa ni una
+vez publicado. La editora edita cualquiera, en cualquier estado. Quien no es su dueña ni editora
+no lo edita.
+"""
+
 import pytest
 
 from apps.content import permissions

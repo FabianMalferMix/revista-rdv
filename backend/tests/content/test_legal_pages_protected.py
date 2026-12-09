@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.checks import run_checks
 from django.core.exceptions import ValidationError
+from django.test import Client
 from django.urls import reverse
 
 from apps.content.models import LEGAL_PAGES, Page, PublishStatus
@@ -158,8 +159,6 @@ def test_deploy_check_fails_if_a_legal_page_is_missing_or_unpublished(legal_page
 
 
 def test_legal_pages_published(legal_pages):
-    from django.test import Client
-
     c = Client()
     for slug in ["privacidad", "cookies", "terminos"]:
         assert c.get(reverse("content:page_detail", args=[slug])).status_code == 200

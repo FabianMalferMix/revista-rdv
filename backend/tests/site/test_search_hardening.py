@@ -18,6 +18,7 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from apps.showcase.models import SiteProfile
 from apps.site.views import SEARCH_MAX_QUERY
 from tests.factories import (
     SEARCH_PANEL_HEADERS,
@@ -138,10 +139,8 @@ def test_the_search_field_shows_what_was_searched(client, written, searched):
 
 def test_el_limit_viaja_al_sql(client):
     """El recorte a 10 va en el SQL (LIMIT), no en Python después de materializar todas las
-    filas. Se comprueba en el SQL emitido, que es donde importa."""
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
+    filas. Se comprueba en el SQL emitido, que es donde importa, y en la lista: de los 25 textos
+    que casan, enseña los diez del tope."""
     for i in range(25):
         make_article(title=f"Umbral numero {i}", status="published")
     with CaptureQueriesContext(connection) as capturadas:
@@ -152,37 +151,37 @@ def test_el_limit_viaja_al_sql(client):
     assert consultas_fts, "no se emitió ninguna consulta de búsqueda"
     for sql in consultas_fts:
         assert "LIMIT 10" in sql, f"consulta FTS sin LIMIT: {sql[:200]}"
-    # Acotado a la lista de resultados: contar <li> en toda la página mediría también el
-    # mapa del sitio del pie, que tiene los suyos.
-    import re
+    # Dentro de la lista de resultados: el mapa del sitio del pie tiene sus propios <li>.
+    resultados = BeautifulSoup(resp.content, "html.parser").select(".search-list li")
+    assert len(resultados) == 10
 
-    lista = re.search(rb'<ul class="search-list">.*?</ul>', resp.content, re.S)
-    assert lista, "no se renderizó la lista de resultados"
-    assert lista.group(0).count(b"<li>") <= 10
+
+def _full_text(queries):
+    return [sql for sql in queries if "search_vector" in sql]
 
 
 def test_el_coste_no_crece_con_el_tamano_del_archivo(client):
-    """Invariante que cierra el vector de amplificación: la misma consulta debe costar
-    lo mismo con 5 piezas que con 30."""
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
+    """Invariante que cierra el vector de amplificación: la misma búsqueda cuesta lo mismo con
+    5 piezas que con 30, la petición entera y no solo sus dos consultas de texto completo
+    (textos y poemas). Se mide con el perfil del sitio ya en la base: la primera petición que no
+    lo encuentra lo crea, con tres consultas más."""
 
-    def consultas_fts():
+    def consultas():
         with CaptureQueriesContext(connection) as capturadas:
             client.get(BUSCAR, {"q": "umbral"})
-        return [q for q in capturadas if "search_vector" in q["sql"]]
+        return [q["sql"] for q in capturadas]
 
+    SiteProfile.load()
     for i in range(5):
         make_article(title=f"Umbral numero {i}", status="published")
-    pocas = consultas_fts()
+    pocas = consultas()
 
     for i in range(5, 30):
         make_article(title=f"Umbral numero {i}", status="published")
-    muchas = consultas_fts()
+    muchas = consultas()
 
-    # Dos consultas acotadas (artículos y poemas), sea cual sea el tamaño del archivo.
-    # No se compara el total de consultas de la petición: varía con cachés calientes.
-    assert len(pocas) == len(muchas) == 2
+    assert len(_full_text(pocas)) == len(_full_text(muchas)) == 2
+    assert len(pocas) == len(muchas), "una consulta más por resultado"
 
 
 @override_settings(RATELIMIT_ENABLE=True)
@@ -202,8 +201,6 @@ def test_the_panel_announces_the_limit_as_well(client, frozen_rate_limit_window)
     """En el panel de la lupa, el aviso llega también a la región que se anuncia: los
     resultados no son una región viva. Llega con un 200, porque htmx no pinta una
     respuesta de error."""
-    from bs4 import BeautifulSoup
-
     make_article(title="Umbral", status="published")
     for i in range(65):
         ultima = client.get(BUSCAR, {"q": f"umbral {i}"}, headers=SEARCH_PANEL_HEADERS)

@@ -7,23 +7,15 @@ con lo que guarda la base, no con esos atributos: con ellos, la condición nunca
 la columna quedaría en NULL para siempre, con una apertura de archivo en cada instanciación.
 """
 
-from io import BytesIO
-
 import pytest
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db import connection
-from PIL import Image
 
 from apps.media.models import MediaAsset
 from apps.media.services import process_image
+from tests.factories import make_image
 
 pytestmark = pytest.mark.django_db
-
-
-def _jpeg(ancho=1600, alto=1000):
-    buf = BytesIO()
-    Image.new("RGB", (ancho, alto), (10, 80, 160)).save(buf, "JPEG", quality=70)
-    return buf.getvalue()
 
 
 def _columna(pk):
@@ -34,23 +26,17 @@ def _columna(pk):
         return cur.fetchone()
 
 
-def _recurso(ancho=1600, alto=1000):
-    return MediaAsset.objects.create(
-        alt_text="prueba", file=SimpleUploadedFile("foto.jpg", _jpeg(ancho, alto))
-    )
-
-
 def test_post_init_disfraza_la_columna_vacia():
     """Con la columna a NULL, el ORM enseña el ancho del archivo: por eso el servicio lee la
     base, y sin esta prueba las demás parecerían absurdas."""
-    a = _recurso()
+    a = make_image("foto", alt="prueba", size=(1600, 1000))
     MediaAsset.objects.filter(pk=a.pk).update(width=None, height=None)
     assert _columna(a.pk) == (None, None)
     assert MediaAsset.objects.get(pk=a.pk).width == 1600  # el ORM lo tapa
 
 
 def test_repara_la_columna_cuando_esta_a_nulo():
-    a = _recurso()
+    a = make_image("foto", alt="prueba", size=(1600, 1000))
     MediaAsset.objects.filter(pk=a.pk).update(width=None, height=None)
     process_image(a.pk)
     assert _columna(a.pk) == (1600, 1000)
@@ -59,7 +45,7 @@ def test_repara_la_columna_cuando_esta_a_nulo():
 def test_repara_aunque_los_derivados_ya_existan():
     """Con los derivados en su sitio, el atajo de rendimiento no se salta la reparación: una
     columna a NULL hace abrir el archivo."""
-    a = _recurso()
+    a = make_image("foto", alt="prueba", size=(1600, 1000))
     process_image(a.pk)  # deja 240/480/960/1440 en disco
     MediaAsset.objects.filter(pk=a.pk).update(width=None, height=None)
     process_image(a.pk)
@@ -77,7 +63,7 @@ def test_no_corrige_una_dimension_equivocada_y_es_deliberado():
     guardar, así que el NULL aparece por caminos que se saltan `save()` (una migración de
     datos, `bulk_create`, una siembra), no un valor equivocado.
     """
-    a = _recurso()
+    a = make_image("foto", alt="prueba", size=(1600, 1000))
     process_image(a.pk)
     MediaAsset.objects.filter(pk=a.pk).update(width=99, height=99)
     process_image(a.pk)
@@ -85,9 +71,10 @@ def test_no_corrige_una_dimension_equivocada_y_es_deliberado():
 
 
 def test_el_comando_repara_todo_el_catalogo():
-    from django.core.management import call_command
-
-    recursos = [_recurso(), _recurso(1200, 800)]
+    recursos = [
+        make_image("foto", alt="prueba", size=(1600, 1000)),
+        make_image("foto", alt="prueba", size=(1200, 800)),
+    ]
     MediaAsset.objects.update(width=None, height=None)
     call_command("generate_image_derivatives", verbosity=0)
     assert [_columna(r.pk) for r in recursos] == [(1600, 1000), (1200, 800)]
@@ -96,7 +83,7 @@ def test_el_comando_repara_todo_el_catalogo():
 def test_no_reabre_el_archivo_cuando_no_hace_falta(monkeypatch):
     """Con la columna correcta, las copias en disco y el color medido, el servicio no abre
     nada: es el atajo que evita releer el catálogo en cada pasada."""
-    a = _recurso()
+    a = make_image("foto", alt="prueba", size=(1600, 1000))
     process_image(a.pk)
     a = MediaAsset.objects.get(pk=a.pk)
 

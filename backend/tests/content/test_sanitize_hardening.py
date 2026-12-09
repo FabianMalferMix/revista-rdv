@@ -9,6 +9,7 @@ actualización sin que nada avisara.
 import pytest
 from django.urls import reverse
 
+from apps.content.models import Article, Page
 from apps.content.sanitize import ALLOWED_URL_SCHEMES, clean_html
 from tests.factories import admin_form_fields, make_article
 
@@ -81,7 +82,6 @@ def test_los_enlaces_salen_con_rel_defensivo():
 def test_what_the_panel_saves_comes_out_clean(client, editor, model):
     """Lo que un editor guarda desde el panel, en un texto o en una página, queda saneado: el
     texto permitido sigue y el guion, con lo que traía, no."""
-    from apps.content.models import Page
 
     if model == "article":
         item = make_article(slug="desde-el-panel")
@@ -100,7 +100,6 @@ def test_what_the_panel_saves_comes_out_clean(client, editor, model):
 @pytest.mark.django_db
 def test_el_saneo_se_aplica_al_guardar_el_modelo():
     """El modelo sanea el cuerpo al guardarlo, aunque se escriba por fuera del formulario."""
-    from apps.content.models import Article
 
     art = Article.objects.create(
         slug="directo", title="Directo", body="<p>a</p><script>alert(1)</script>"

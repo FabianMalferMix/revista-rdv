@@ -7,6 +7,7 @@ repositorio: estas pruebas corren en el CI y se saltan en el contenedor de desar
 
 import re
 
+from apps.community.tasks import send_confirmation_email
 from tests.repo_root import read, services
 
 COMPOSES = ["docker-compose.yml", "docker-compose.prod.yml"]
@@ -105,7 +106,6 @@ def test_the_ci_runs_the_backup_scripts_with_their_production_options():
 def test_docker_waits_for_a_confirmation_email_to_finish():
     """Al parar el worker, Docker espera su stop_grace_period antes de matarlo: tiene que cubrir el
     límite duro del correo de confirmación, para que uno en curso termine."""
-    from apps.community.tasks import send_confirmation_email
 
     grace = re.search(r"^    stop_grace_period: (\d+)s$", _production()["worker"], re.M)
     assert grace, "control: el worker declara cuánto espera Docker"

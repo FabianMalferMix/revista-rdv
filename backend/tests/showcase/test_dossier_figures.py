@@ -3,9 +3,14 @@
 portada no lleva cifras.
 """
 
-from django.conf import settings
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
 
 from tests import css
+from tests.factories import make_event, soup
 
 
 def test_la_cifra_grande_solo_esta_en_el_dossier():
@@ -26,13 +31,14 @@ def test_la_cifra_grande_solo_esta_en_el_dossier():
     )
 
 
-def test_la_trayectoria_conserva_su_tira_y_el_dossier_tiene_sus_cifras():
-    """La trayectoria rotula sus cifras como dato; el dossier, con número grande. Ninguna de
-    las dos lleva la marca de portada, que heredaría su estilo."""
-    tpl = settings.BASE_DIR / "templates"
-    trayectoria = (tpl / "agenda/trayectoria.html").read_text(encoding="utf-8")
-    dossier = (tpl / "showcase/dossier.html").read_text(encoding="utf-8")
-    assert "stats-strip" in trayectoria, "la trayectoria ya no usa la tira de cifras"
-    assert "dossier-cifras" in dossier and "stats-strip" not in dossier
-    for texto in (trayectoria, dossier):
-        assert "hero-stats" not in texto
+@pytest.mark.django_db
+def test_la_trayectoria_conserva_su_tira_y_el_dossier_tiene_sus_cifras(client):
+    """La trayectoria rotula sus cifras como dato, en su tira; el dossier, con número grande, y
+    ninguna lleva la lista de la otra, que heredaría su tamaño."""
+    make_event(starts_at=timezone.now() - timedelta(days=10))  # una actividad hecha que contar
+    trayectoria = soup(client, reverse("agenda:trayectoria"))
+    dossier = soup(client, reverse("showcase:dossier"))
+    assert trayectoria.select(".stats-strip li"), "la trayectoria no usa la tira de cifras"
+    assert dossier.select(".dossier-cifras li"), "el dossier no enseña sus cifras"
+    assert trayectoria.select(".dossier-cifras") == []
+    assert dossier.select(".stats-strip") == []

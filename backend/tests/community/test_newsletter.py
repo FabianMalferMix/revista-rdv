@@ -5,21 +5,21 @@ from unittest import mock
 import pytest
 from bs4 import BeautifulSoup
 from django.core import mail
-from django.test import Client, override_settings
+from django.test import Client
 from django.urls import reverse
-from django.utils import timezone
+from kombu.exceptions import OperationalError
 
+from apps.community import views
 from apps.community.forms import SubscribeForm
 from apps.community.models import NewsletterSubscriber
 from apps.community.tasks import send_confirmation_email
 from apps.community.views import ALTA_NEUTRA
+from tests.factories import make_pending_subscriber
 
 pytestmark = pytest.mark.django_db
 S = NewsletterSubscriber.Status
-LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_subscribe_sends_confirmation_with_link(client, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         resp = client.post(
@@ -36,15 +36,10 @@ def test_subscribe_sends_confirmation_with_link(client, django_capture_on_commit
 
 def test_confirm_sets_confirmed(client):
     # La confirmación muta por POST; el GET solo muestra el botón.
-    NewsletterSubscriber.objects.create(
-        email="x@example.com",
-        token="tok-baja",
-        confirm_token="tok-confirm",
-        confirm_token_at=timezone.now(),
-    )
-    resp = client.post(reverse("community:confirm", args=["tok-confirm"]))
+    sub = make_pending_subscriber()
+    resp = client.post(reverse("community:confirm", args=[sub.confirm_token]))
     assert resp.status_code == 200
-    sub = NewsletterSubscriber.objects.get(email="x@example.com")
+    sub.refresh_from_db()
     assert sub.status == S.CONFIRMED and sub.confirmed_at is not None
 
 
@@ -69,7 +64,6 @@ def test_one_click_unsubscribe_skips_csrf():
     assert b"CSRF" in resp.content
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_already_confirmed_not_reconfirmed(client, django_capture_on_commit_callbacks):
     NewsletterSubscriber.objects.create(email="z@example.com", status=S.CONFIRMED, token="t")
     with django_capture_on_commit_callbacks(execute=True):
@@ -91,7 +85,6 @@ def test_subscribe_long_email_rejected_cleanly_not_500(client):
     assert campo["aria-invalid"] == "true"
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 def test_subscribe_next_same_site_is_honored(client):
     """Un `next` a una ruta del propio sitio sí se respeta."""
     resp = client.post(
@@ -102,7 +95,6 @@ def test_subscribe_next_same_site_is_honored(client):
     assert resp["Location"] == "/textos/"
 
 
-@override_settings(EMAIL_BACKEND=LOCMEM)
 @pytest.mark.parametrize("nxt", ["agenda", "//evil.com", "https://evil.example/phish", "feed", ""])
 def test_subscribe_with_a_bogus_next_returns_home(client, nxt):
     """Todo lo que no es una ruta local lleva a la portada, también una palabra suelta, que
@@ -130,9 +122,6 @@ def test_the_newsletter_page_also_sends_a_bogus_next_home(client, nxt):
 def test_subscribe_degrades_gracefully_when_broker_is_down(client):
     """Si el broker está caído al encolar el correo, el alta NO revienta con 500: el
     suscriptor queda guardado y el fallo se registra."""
-    from kombu.exceptions import OperationalError
-
-    from apps.community import views
 
     def enqueue_fail(*a, **k):
         raise OperationalError("broker inaccesible")

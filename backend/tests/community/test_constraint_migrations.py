@@ -7,12 +7,12 @@ de entonces las filas que la restricción prohibiría, migra y comprueba qué qu
 fixture `migrate` de `conftest.py`.
 """
 
+from datetime import timedelta
+
+from django.utils import timezone
+
 
 def test_subscribers_are_lowercased_and_merged_keeping_the_latest(migrate):
-    from datetime import timedelta
-
-    from django.utils import timezone
-
     old = migrate("community", "0003_newslettersubscriber_confirm_token_and_more")
     Subscriber = old.get_model("community", "NewsletterSubscriber")
     now = timezone.now()

@@ -8,6 +8,8 @@ import re
 import pytest
 from django.urls import reverse
 
+from tests.factories import soup
+
 pytestmark = pytest.mark.django_db
 
 
@@ -82,9 +84,9 @@ NAV_URLS = [
 
 
 def test_nav_links_intact_in_disclosure(client):
-    content = client.get(reverse("site:home")).content
-    assert b"nav-disclosure" in content
-    assert b"<summary>Men\xc3\xba</summary>" in content
-    # El disclosure no quita enlaces del DOM: los 9 están en la página.
-    for name in NAV_URLS:
-        assert reverse(name).encode() in content
+    """El menú del teléfono, plegado en «Menú», lleva dentro la barra y el mapa del sitio: no
+    deja fuera ninguna página. Se mira dentro del menú, porque el pie repite esos enlaces."""
+    menu = soup(client, reverse("site:home")).select_one("details.nav-disclosure")
+    assert menu.select_one("summary").get_text(strip=True) == "Menú"
+    inside = {link["href"] for link in menu.select("a[href]")}
+    assert [name for name in NAV_URLS if reverse(name) not in inside] == []

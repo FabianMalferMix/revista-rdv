@@ -12,6 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 from config import remote_fetch
+from tests.factories import image_bytes
 
 # Una dirección de internet, para los sitios que no dicen otra.
 PUBLIC = "93.184.215.14"
@@ -23,6 +24,11 @@ def response(body=b"", status="200 OK", headers=None):
     fields = {"Content-Type": "image/png", "Content-Length": str(len(body)), **(headers or {})}
     head = [f"HTTP/1.1 {status}"] + [f"{k}: {v}" for k, v in fields.items() if v is not None]
     return ("\r\n".join(head) + "\r\n\r\n").encode("latin-1") + body
+
+
+def jpeg_response(**kwargs):
+    """Una foto servida como JPEG: los argumentos van a `image_bytes` (tests/factories.py)."""
+    return response(image_bytes(**kwargs), headers={"Content-Type": "image/jpeg"})
 
 
 def redirect(location, status="302 Found"):

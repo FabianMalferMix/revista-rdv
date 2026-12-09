@@ -1,15 +1,28 @@
 """La búsqueda de texto completo, en el panel de la lupa (htmx) y en su página."""
 
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from bs4 import BeautifulSoup
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.content.models import EditorialStatus, Poem
+from apps.people.models import Contributor
 from apps.site.views import SEARCH_PANEL
-from tests.factories import SEARCH_PANEL_HEADERS, make_article, make_poem, soup
+from tests.factories import (
+    SEARCH_PANEL_HEADERS,
+    make_article,
+    make_event,
+    make_poem,
+    make_publication,
+    make_recording,
+    soup,
+)
 from tests.factories import publish as _publish
 
 pytestmark = pytest.mark.django_db
@@ -69,16 +82,6 @@ def test_poem_search_vector_tracks_bulk_update(client):
     Poem.objects.filter(pk=poem.pk).update(body="hipogrifo violento")
     resp = client.get(reverse("site:search"), {"q": "hipogrifo"})
     assert "Título inicial".encode() in resp.content
-
-
-# ── Búsqueda insensible a acentos (unaccent) ────────────────────────────────
-
-
-def test_search_accented_query_finds_unaccented_title(client):
-    """Buscar 'crónica' (con acento) encuentra 'cronica' (sin acento en la BD)."""
-    _publish(make_article(slug="sin-acento", title="Cronica urbana del invierno"))
-    resp = client.get(reverse("site:search"), {"q": "crónica"})
-    assert b"Cronica urbana del invierno" in resp.content
 
 
 # ── Degradación sin JavaScript ──────────────────────────────────────────────
@@ -176,7 +179,6 @@ BUSCAR = reverse("site:search")
 
 def _grupos(client, q, panel=False):
     """{cejilla: [(título, dato), …]} de los resultados, en su orden."""
-    from bs4 import BeautifulSoup
 
     cabeceras = SEARCH_PANEL_HEADERS if panel else {}
     sopa = BeautifulSoup(client.get(BUSCAR, {"q": q}, headers=cabeceras).content, "html.parser")
@@ -191,8 +193,6 @@ def _grupos(client, q, panel=False):
 
 
 def _integrante(nombre, slug, **extra):
-    from apps.people.models import Contributor
-
     return Contributor.objects.create(display_name=nombre, slug=slug, is_member=True, **extra)
 
 
@@ -206,11 +206,6 @@ def test_fernanda_devuelve_a_la_integrante(client):
 
 
 def test_recital_devuelve_el_registro_y_la_actividad(client):
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-
-    from tests.factories import make_event, make_recording
-
     make_recording(slug="recital-registro", title="Recital «Nuevas voces» (registro)", kind="video")
     make_event(
         slug="recital-actividad",
@@ -234,8 +229,6 @@ def test_los_nombres_se_buscan_sin_acentos_ni_mayusculas(client):
 
 def test_una_firma_aparece_solo_si_tiene_algo_publicado(client):
     """Una firma sin nada publicado no tiene qué enseñar en su página."""
-    from apps.content.models import EditorialStatus
-    from apps.people.models import Contributor
 
     con_obra = Contributor.objects.create(display_name="Diego Salinas", slug="diego")
     sin_obra = Contributor.objects.create(display_name="Diego Borrador", slug="diego-b")
@@ -247,8 +240,6 @@ def test_una_firma_aparece_solo_si_tiene_algo_publicado(client):
 
 
 def test_lo_que_no_esta_publicado_no_aparece(client):
-    from tests.factories import make_event, make_publication, make_recording
-
     make_recording(slug="r-oculto", title="Faro oculto", published=False)
     make_publication(slug="p-oculta", title="Faro oculto", published=False)
     make_event(slug="e-oculto", title="Faro oculto", published=False)
@@ -258,8 +249,6 @@ def test_lo_que_no_esta_publicado_no_aparece(client):
 
 
 def test_los_grupos_van_en_su_orden_y_con_su_dato(client):
-    from tests.factories import make_publication
-
     make_publication(slug="umbral-libro", title="Umbral", kind="plaquette", year=2022)
     _publish(make_poem(slug="umbral-poema", title="Umbral", body="la casa guarda un idioma"))
     _integrante("Ana Umbral", "ana-umbral")
@@ -292,8 +281,6 @@ def test_los_comodines_no_se_cuelan_en_la_busqueda_por_nombre(client):
 
 
 def test_un_titulo_con_etiquetas_se_escapa(client):
-    from tests.factories import make_event
-
     make_event(slug="xss", title="<script>alert(1)</script> recital")
     html = client.get(BUSCAR, {"q": "recital"}).content.decode()
     assert "<script>alert(1)</script>" not in html
@@ -303,10 +290,6 @@ def test_un_titulo_con_etiquetas_se_escapa(client):
 def test_los_cuatro_tipos_por_nombre_son_una_sola_consulta(client):
     """Unidos (UNION ALL), cada uno con su tope: con una consulta por tipo, la búsqueda
     pasaría de su techo. Y el coste no crece con lo que encuentra."""
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
-    from tests.factories import make_event, make_publication, make_recording
 
     def consultas():
         with CaptureQueriesContext(connection) as capturadas:

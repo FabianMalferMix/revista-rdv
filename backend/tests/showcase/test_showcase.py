@@ -1,10 +1,12 @@
-"""El perfil del sitio (`SiteProfile`): una sola fila, que se carga sin duplicarse y no se borra,
-y su procesador de contexto, que siempre entrega un perfil, aunque la base esté vacía."""
+"""El perfil del sitio (`SiteProfile`): una sola fila, que se carga sin duplicarse y no se borra.
+Si la tabla está vacía, la primera página que lo pide la crea, y firma con el nombre fijo."""
 
 import pytest
+from django.conf import settings
+from django.urls import reverse
 
-from apps.showcase.context_processors import site_profile as site_profile_cp
 from apps.showcase.models import SiteProfile
+from tests.factories import soup
 
 pytestmark = pytest.mark.django_db
 
@@ -31,17 +33,11 @@ def test_delete_is_noop():
     assert SiteProfile.objects.filter(pk=1).exists()
 
 
-def test_context_processor_returns_profile(rf):
-    profile = SiteProfile.load()
-    assert site_profile_cp(rf.get("/"))["site_profile"] == profile
-
-
-def test_context_processor_never_none_even_on_empty_db(rf):
-    # Aunque no exista la fila (QuerySet.delete elude el no-op), load() la recrea: el
-    # context_processor global nunca entrega None.
+def test_context_processor_never_none_even_on_empty_db(client):
+    """Aunque no exista la fila (el `delete` de un QuerySet no pasa por el del modelo), la portada
+    se pinta: el perfil que pide la crea, con el nombre fijo."""
     SiteProfile.objects.all().delete()
-    assert SiteProfile.objects.count() == 0
-    profile = site_profile_cp(rf.get("/"))["site_profile"]
-    # El perfil es perezoso: preguntar qué es lo carga.
-    assert isinstance(profile, SiteProfile)
+    assert SiteProfile.objects.count() == 0  # control: la tabla quedó vacía
+    portada = soup(client, reverse("site:home"))
+    assert portada.select_one("h1 .sr-only").get_text() == settings.SITE_NAME
     assert SiteProfile.objects.count() == 1

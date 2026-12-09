@@ -31,7 +31,8 @@ def _self_hosted_families():
 
 
 def _names(component, family):
-    """Si la celda nombra la familia entera: «Bricolage Grotesk» no está en «Bricolage Grotesque»."""
+    """Si la celda nombra la familia entera, no un trozo: «Bricolage Grotesk» no está en
+    «Bricolage Grotesque»."""
     return re.search(rf"(?<![\w-]){re.escape(family)}(?![\w-])", component) is not None
 
 

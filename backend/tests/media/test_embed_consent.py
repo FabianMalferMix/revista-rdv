@@ -7,14 +7,20 @@ página) lo comprueba en un navegador la prueba de humo, `tools/ux/browser-smoke
 """
 
 import re
+from datetime import date
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
+from bs4 import BeautifulSoup
+from django.conf import settings
 from django.template import Context, Template
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.media.models import Recording
 from apps.media.templatetags.embeds import embed_provider, embed_src
+from apps.showcase.models import SiteProfile
+from tests.factories import make_event, make_image, soup
 
 pytestmark = pytest.mark.django_db
 
@@ -42,8 +48,6 @@ def _recording(embed_url=YOUTUBE, **extra):
 def _iframes(html):
     """Iframes REALES del documento. No basta buscar la URL como subcadena: viaja en un
     atributo `data-`, que el navegador nunca descarga por su cuenta."""
-    from bs4 import BeautifulSoup
-
     return BeautifulSoup(html, "html.parser").find_all("iframe")
 
 
@@ -76,8 +80,6 @@ def test_sin_javascript_queda_un_enlace_al_proveedor():
 def test_la_portada_no_contacta_con_terceros(client):
     """La portada, la página más visitada, no reproduce: la tirada presenta el registro y lleva
     a su ficha, donde está el click-to-play."""
-    from apps.showcase.models import SiteProfile
-
     rec = _recording(featured=True)
     perfil = SiteProfile.load()
     perfil.featured_recording = rec
@@ -101,11 +103,10 @@ def test_la_ficha_del_registro_tampoco(client):
 def test_the_vimeo_player_does_not_follow_the_session(client):
     """La placa le pide a Vimeo su reproductor con `dnt=1`: sin sus cookies ni sus estadísticas
     de quien lo ve. Es la dirección que embeds.js carga al pulsar."""
-    from bs4 import BeautifulSoup
-
     rec = _recording(embed_url=VIMEO)
-    html = client.get(reverse("media:recording_detail", args=[rec.slug])).content.decode()
-    placa = BeautifulSoup(html, "html.parser").select_one(".player-consent")
+    placa = soup(client, reverse("media:recording_detail", args=[rec.slug])).select_one(
+        ".player-consent"
+    )
     src = urlsplit(placa["data-embed-src"])
     assert (src.netloc, src.path) == ("player.vimeo.com", "/video/123456789")
     assert parse_qs(src.query) == {"dnt": ["1"]}
@@ -116,11 +117,10 @@ def test_the_note_links_to_the_players_section_of_the_cookies_policy(client, leg
     proveedor. Su titular no tiene `id`: el enlace llega a él con un fragmento de texto, que el
     navegador solo sigue si dice, letra por letra, un titular de la página servida. Lo que pasa
     al pulsarlo (no se carga el reproductor) lo comprueba la prueba de humo."""
-    from bs4 import BeautifulSoup
-
     rec = _recording()
-    html = client.get(reverse("media:recording_detail", args=[rec.slug])).content.decode()
-    note = BeautifulSoup(html, "html.parser").select_one(".player-consent .embed-note")
+    note = soup(client, reverse("media:recording_detail", args=[rec.slug])).select_one(
+        ".player-consent .embed-note"
+    )
     links = [a for a in note.find_all("a") if a.find_parent("noscript") is None]
     assert len(links) == 1, "el aviso no enlaza a la política de cookies"
     link = links[0]
@@ -134,7 +134,7 @@ def test_the_note_links_to_the_players_section_of_the_cookies_policy(client, leg
     assert directive == ":~:text"
     # La coma, el guion y el ampersand separan las partes del fragmento: el texto va sin ellos.
     assert not re.search(r"[,&-]", text), f"el fragmento «{text}» no va codificado entero"
-    policy = BeautifulSoup(client.get(target.path).content, "html.parser")
+    policy = soup(client, target.path)
     headings = [h2.get_text() for h2 in policy.select("article .body h2")]
     assert len(headings) > 1, "la política de cookies no tiene secciones entre las que elegir"
     assert unquote(text) in headings, f"«{unquote(text)}» no es ningún titular de {headings}"
@@ -150,53 +150,31 @@ def test_the_filters_resolve_the_player_and_its_provider():
     assert embed_provider(YOUTUBE) == "YouTube"
     assert embed_provider(VIMEO) == "Vimeo"
     assert embed_provider("https://example.com/x") == ""
+    assert embed_provider("") == ""
 
 
-def test_la_ficha_sin_fecha_no_abre_con_un_separador_suelto(client):
+@pytest.mark.parametrize(
+    ("recorded_on", "line"),
+    [(date(2026, 3, 14), "14 Mar 2026 · Recital de prueba"), (None, "Recital de prueba")],
+)
+def test_la_ficha_sin_fecha_no_abre_con_un_separador_suelto(client, recorded_on, line):
     """El · separa la fecha y el evento, y sin fecha no encabeza la línea: `recorded_on` es
     opcional."""
-    from tests.factories import make_event
-
-    evento = make_event(title="Recital de prueba")
-    registro = _recording(recorded_on=None, event=evento)
-    html = client.get(registro.get_absolute_url()).content.decode()
-
-    bloque = re.search(r'<p class="meta">(.*?)</p>', html, re.S)
-    assert bloque, "la ficha ya no tiene línea de metadatos"
-    texto = re.sub(r"<[^>]+>", "", bloque.group(1)).strip()
-    assert not texto.startswith("·"), (
-        f"la línea de metadatos abre con un separador suelto: {texto!r}"
-    )
-    assert "Recital de prueba" in texto, "el evento dejó de mostrarse"
+    registro = _recording(recorded_on=recorded_on, event=make_event(title="Recital de prueba"))
+    meta = soup(client, registro.get_absolute_url()).select_one("header p.meta")
+    assert " ".join(meta.get_text().split()) == line
 
 
 # ── La placa nunca está vacía ─────────────────────────────────────────────
 
 
-def _poster(texto="Cartel del recital"):
-    from io import BytesIO
-
-    from django.core.files.base import ContentFile
-    from PIL import Image
-
-    from apps.media.models import MediaAsset
-
-    buffer = BytesIO()
-    Image.new("RGB", (64, 36), (10, 20, 30)).save(buffer, format="JPEG")
-    cartel = MediaAsset(alt_text=texto)
-    cartel.file.save("cartel.jpg", ContentFile(buffer.getvalue()))
-    return cartel
-
-
 def test_con_poster_la_placa_lo_ensena_y_es_propio():
     """El póster es una imagen del sitio, nunca la miniatura del proveedor: esa conectaría
     con YouTube antes del clic. Es decorativo: el título ya está en la página."""
-    from bs4 import BeautifulSoup
-    from django.conf import settings
-
-    placa = BeautifulSoup(_render(_recording(poster=_poster())), "html.parser").select_one(
-        ".player-consent"
-    )
+    placa = BeautifulSoup(
+        _render(_recording(poster=make_image("cartel", alt="Cartel del recital", size=(64, 36)))),
+        "html.parser",
+    ).select_one(".player-consent")
     imagen = placa.select_one(".riso-duo img")
     assert imagen is not None, "la placa con póster no lo enseña"
     assert imagen["src"].startswith(settings.MEDIA_URL)
@@ -206,10 +184,6 @@ def test_con_poster_la_placa_lo_ensena_y_es_propio():
 
 
 def test_sin_poster_la_placa_lleva_su_caratula():
-    from bs4 import BeautifulSoup
-
-    from tests.factories import make_event
-
     evento = make_event(title="Recital de la placa")
     placa = BeautifulSoup(
         _render(_recording(title="Lectura sin cartel", event=evento)), "html.parser"
@@ -218,8 +192,6 @@ def test_sin_poster_la_placa_lleva_su_caratula():
     assert caratula is not None, "una placa azul vacía no dice qué registro es"
     assert caratula.select_one(".rec-caratula-titulo").get_text() == "Lectura sin cartel"
     # Sin fecha de grabación, el año sale de su evento.
-    from django.utils import timezone
-
     anio = timezone.localtime(evento.starts_at).year
     assert caratula.select_one(".rotulo").get_text() == f"Video · Recital · {anio}"
     assert caratula["aria-hidden"] == "true", "el título ya se lee en la página"
@@ -227,8 +199,6 @@ def test_sin_poster_la_placa_lleva_su_caratula():
 
 def test_el_boton_de_reproducir_se_llama_como_el_registro():
     """El botón es un cuadrado con un triángulo: su nombre va en texto oculto."""
-    from bs4 import BeautifulSoup
-
     boton = BeautifulSoup(_render(_recording(title="Recital")), "html.parser").select_one(
         ".embed-play"
     )

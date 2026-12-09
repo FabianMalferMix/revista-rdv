@@ -18,6 +18,9 @@ import re
 import pytest
 from django.conf import settings
 from django.urls import reverse
+from django.utils import timezone
+
+from apps.community.models import NewsletterSubscriber
 
 PLANTILLAS = settings.BASE_DIR / "templates"
 
@@ -39,7 +42,7 @@ def test_hay_plantillas_que_revisar():
         for linea in plantilla.read_text("utf-8").splitlines()
         if "{#" in linea
     ]
-    assert len(comentarios) >= 10, "control: la búsqueda dejó de encontrar los comentarios"
+    assert len(comentarios) >= 10, "control: la búsqueda no encuentra los comentarios"
 
 
 @pytest.mark.parametrize("plantilla", _plantillas(), ids=lambda p: str(p.name))
@@ -99,9 +102,6 @@ def test_las_vistas_publicas_no_emiten_restos_de_plantilla(client, ruta):
 def test_las_paginas_del_boletin_tampoco(client):
     """Las páginas de confirmar y de darse de baja del boletín piden un token y no están en la
     lista de vistas públicas: se revisan aparte."""
-    from django.utils import timezone
-
-    from apps.community.models import NewsletterSubscriber
 
     sub = NewsletterSubscriber.objects.create(
         email="higiene@example.com",

@@ -21,7 +21,13 @@ from apps.content.models import (
     Tag,
 )
 from apps.showcase.models import SiteProfile
-from tests.factories import make_poem, make_published_article, make_published_poem, soup
+from tests.factories import (
+    make_poem,
+    make_publication,
+    make_published_article,
+    make_published_poem,
+    soup,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -125,7 +131,9 @@ def test_la_firma_de_cada_pagina_es_la_del_grupo_del_pie_que_la_enlaza(client):
     html = client.get(reverse("site:home")).content.decode()
     pie = html.split('<footer class="site-foot">')[1]
     grupos = re.findall(r'<div class="foot-group">\s*<h2>([^<]+)</h2>(.*?)</div>', pie, re.S)
-    assert {rotulo for rotulo, _ in grupos} >= set(GRUPOS_DEL_PIE), "el pie cambió sus grupos"
+    assert {rotulo for rotulo, _ in grupos} >= set(GRUPOS_DEL_PIE), (
+        "al pie le falta alguno de sus grupos"
+    )
     comprobadas = 0
     for rotulo, enlaces in grupos:
         if rotulo not in GRUPOS_DEL_PIE:
@@ -155,7 +163,7 @@ def test_toda_cabecera_de_pagina_lleva_su_firma():
             seen += 1
             if 'territorio="' not in inclusion and plantilla.name != "search.html":
                 sin_firma.append(plantilla.name)
-    assert seen >= len(INDICES), "control: la búsqueda dejó de encontrar las cabeceras"
+    assert seen >= len(INDICES), "control: la búsqueda no encuentra las cabeceras"
     assert not sin_firma, f"cabeceras sin firma de territorio: {sin_firma}"
 
 
@@ -204,7 +212,7 @@ def test_no_tab_title_hardcodes_the_repository_name():
                 titles += 1
                 if "Reseñas" in linea:
                     fijos.append(plantilla.name)
-    assert titles >= 10, "control: la búsqueda dejó de encontrar los títulos de pestaña"
+    assert titles >= 10, "control: la búsqueda no encuentra los títulos de pestaña"
     assert not fijos, f"títulos con el nombre fijo: {fijos}"
 
 
@@ -226,7 +234,7 @@ LISTADOS_ANCHOS = INDICES + ["site:home", "site:search"]
 def test_la_portada_y_los_indices_usan_el_carril_ancho(client, nombre):
     html = client.get(reverse(nombre)).content.decode()
     assert re.search(r'<main id="main" class="lienzo lienzo--ancho">', html), (
-        f"{nombre} sigue en el carril de lectura"
+        f"{nombre} va en el carril de lectura"
     )
 
 
@@ -254,12 +262,11 @@ def test_las_paginas_de_lectura_se_quedan_en_su_carril(client):
 
 def test_el_contenido_de_las_bandas_de_la_portada_vuelve_al_carril_ancho(client):
     """Una banda va de borde a borde; lo que lleva dentro, no."""
-    from tests.factories import make_publication
 
     make_publication(slug="en-banda", title="Libro en banda", featured=True)
     html = client.get(reverse("site:home")).content.decode()
     # Con otros atributos después de la clase: el estante lleva data-estante.
     bandas = re.findall(r'<section class="home-block band[^"]*"[^>]*>(.*?)</section>', html, re.S)
-    assert bandas, "la portada ya no tiene bandas"
+    assert bandas, "la portada no tiene bandas"
     for banda in bandas:
-        assert 'class="band-in"' in banda, "una banda perdió su contenedor interior"
+        assert 'class="band-in"' in banda, "una banda no tiene su contenedor interior"

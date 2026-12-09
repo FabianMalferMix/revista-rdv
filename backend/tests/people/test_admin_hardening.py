@@ -5,18 +5,15 @@ enumera cuentas ajenas, y el despliegue no restaura en silencio lo que se ajust�
 """
 
 import pytest
-from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import RequestFactory
 from django.urls import reverse
 
-from apps.content.admin import ArticleAdmin
 from apps.content.models import Article
-from apps.media.admin import MediaAssetAdmin
 from apps.media.models import MediaAsset
-from tests.factories import soup
+from tests.factories import admin_form_fields, image_bytes, make_article, make_image, soup
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -31,10 +28,16 @@ def _reloaded(user):
     return User.objects.get(pk=user.pk)  # vacía la caché de permisos
 
 
-def _peticion(user):
-    req = RequestFactory().get("/admin/")
-    req.user = user
-    return req
+def _save_article(client, article, **changes):
+    """Manda el formulario del texto en el panel con sus valores y los cambios: la respuesta."""
+    url = reverse("admin:content_article_change", args=[article.pk])
+    data = admin_form_fields(client.get(url).content, "article_form")
+    return client.post(url, {**data, **changes})
+
+
+def _delete_article(client, article):
+    """Confirma el borrado del texto en el panel: la respuesta."""
+    return client.post(reverse("admin:content_article_delete", args=[article.pk]), {"post": "yes"})
 
 
 # ── uploaded_by no es editable ni enumera cuentas ─────────
@@ -48,56 +51,72 @@ def test_uploaded_by_no_se_elige_en_la_ficha(client, autor):
     assert not form.select("[name='uploaded_by']")
 
 
-def test_uploaded_by_se_asigna_solo_a_quien_sube(autor):
-    admin_obj = MediaAssetAdmin(MediaAsset, AdminSite())
-    asset = MediaAsset(alt_text="foto")
-    admin_obj.save_model(_peticion(autor), asset, form=None, change=False)
-    assert asset.uploaded_by == autor
+def test_uploaded_by_se_asigna_solo_a_quien_sube(client, autor):
+    client.force_login(autor)
+    photo = SimpleUploadedFile("ensayo.jpg", image_bytes(), content_type="image/jpeg")
+    response = client.post(
+        reverse("admin:media_mediaasset_add"),
+        {"file": photo, "alt_text": "Foto del ensayo", "caption": "", "credit": ""},
+    )
+    assert response.status_code == 302
+    assert MediaAsset.objects.get(alt_text="Foto del ensayo").uploaded_by == autor
 
 
-def test_no_se_reasigna_la_autoria_existente(autor, editor):
-    admin_obj = MediaAssetAdmin(MediaAsset, AdminSite())
-    asset = MediaAsset(alt_text="foto", uploaded_by=autor)
-    admin_obj.save_model(_peticion(editor), asset, form=None, change=True)
+def test_no_se_reasigna_la_autoria_existente(client, autor, editor):
+    asset = make_image("ensayo", alt="Foto del ensayo")
+    MediaAsset.objects.filter(pk=asset.pk).update(uploaded_by=autor)
+    client.force_login(editor)
+    response = client.post(
+        reverse("admin:media_mediaasset_change", args=[asset.pk]),
+        {"alt_text": "Foto del ensayo, corregida", "caption": "", "credit": ""},
+    )
+    assert response.status_code == 302
+    asset.refresh_from_db()
+    assert asset.alt_text == "Foto del ensayo, corregida"  # control: la editora la guardó
     assert asset.uploaded_by == autor
 
 
 # ── Los permisos del panel COMPONEN con los de Django ─────
 
 
-def test_revocar_el_permiso_de_modelo_surte_efecto(groups, editor):
-    """`has_change_permission` y `has_delete_permission` miran el permiso de modelo, no solo
-    el grupo: retirarle al grupo editor `content.change_article` y `content.delete_article`
-    basta, aunque el editor siga en él."""
-    admin_obj = ArticleAdmin(Article, AdminSite())
-    art = Article.objects.create(slug="a", title="A", owner=editor)
-    # Control: con los permisos del grupo, el editor cambia y borra.
-    assert admin_obj.has_change_permission(_peticion(editor), art) is True
-    assert admin_obj.has_delete_permission(_peticion(editor), art) is True
+def test_revocar_el_permiso_de_modelo_surte_efecto(client, groups, editor):
+    """Cambiar y borrar un texto en el panel miran el permiso de modelo, no solo el grupo:
+    retirarle al grupo editor `content.change_article` y `content.delete_article` basta, aunque
+    el editor siga en él."""
+    art = make_article(title="A", owner=editor)
+    delete_page = reverse("admin:content_article_delete", args=[art.pk])
+    client.force_login(editor)
+    # Control: con los permisos del grupo, el editor cambia el texto y llega a borrarlo.
+    assert _save_article(client, art, title="Cambiado").status_code == 302
+    assert client.get(delete_page).status_code == 200
     groups["editor"].permissions.remove(
         _permission("content.change_article"), _permission("content.delete_article")
     )
-    editor = _reloaded(editor)
-    assert admin_obj.has_change_permission(_peticion(editor), art) is False
-    assert admin_obj.has_delete_permission(_peticion(editor), art) is False
+    assert _save_article(client, art, title="Cambiado otra vez").status_code == 403
+    assert _delete_article(client, art).status_code == 403
+    art.refresh_from_db()
+    assert art.title == "Cambiado"
 
 
-def test_an_editor_changes_and_deletes_a_text_that_is_not_theirs(editor):
+def test_an_editor_changes_and_deletes_a_text_that_is_not_theirs(client, editor):
     """La composición no puede romper el caso normal."""
-    admin_obj = ArticleAdmin(Article, AdminSite())
-    art = Article.objects.create(slug="b", title="B")
-    assert admin_obj.has_change_permission(_peticion(editor), art) is True
-    assert admin_obj.has_delete_permission(_peticion(editor), art) is True
+    art = make_article(title="B")
+    client.force_login(editor)
+    assert _save_article(client, art, title="B corregido").status_code == 302
+    assert Article.objects.get(pk=art.pk).title == "B corregido"
+    assert _delete_article(client, art).status_code == 302
+    assert not Article.objects.filter(pk=art.pk).exists()
 
 
-def test_un_autor_con_permiso_no_puede_borrar(autor):
+def test_un_autor_con_permiso_no_puede_borrar(client, autor):
     """El borrado sigue reservado a editores aunque tenga el permiso de modelo."""
-    admin_obj = ArticleAdmin(Article, AdminSite())
     autor.user_permissions.add(_permission("content.delete_article"))
-    autor = _reloaded(autor)
-    assert autor.has_perm("content.delete_article")  # control: el permiso de modelo lo tiene
-    art = Article.objects.create(slug="c", title="C", owner=autor)
-    assert admin_obj.has_delete_permission(_peticion(autor), art) is False
+    # Control: el permiso de modelo lo tiene.
+    assert _reloaded(autor).has_perm("content.delete_article")
+    art = make_article(title="C", owner=autor)
+    client.force_login(autor)
+    assert _delete_article(client, art).status_code == 403
+    assert Article.objects.filter(pk=art.pk).exists()
 
 
 # ── setup_groups no revierte ajustes manuales ─────────────

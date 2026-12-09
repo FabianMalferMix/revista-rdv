@@ -124,4 +124,4 @@ def test_el_registro_sin_poster_va_al_final_del_indice_con_su_titulo_en_la_carat
     ficha = BeautifulSoup(client.get(registro.get_absolute_url()).content, "html.parser")
     placa = ficha.select_one(".player-consent")
     assert placa.select_one(".rec-caratula-titulo").get_text() == registro.title
-    assert placa.select_one(".player-mando .embed-play"), "la placa perdió su mando"
+    assert placa.select_one(".player-mando .embed-play"), "la placa no lleva su mando"

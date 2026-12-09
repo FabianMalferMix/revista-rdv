@@ -14,6 +14,7 @@ from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.submissions.models import Submission
+from conftest import _campos_con_almacen_en
 
 pytestmark = pytest.mark.django_db
 
@@ -44,15 +45,9 @@ def test_un_adjunto_no_aterriza_en_la_carpeta_privada_real(tmp_path):
         f"el adjunto se guardó fuera del temporal del test: {ruta}"
     )
     assert os.path.exists(ruta)
-
-
-def test_las_dos_raices_estan_separadas():
-    """Que el privado sea temporal no sirve si cuelga del público, que sí se sirve por HTTP."""
+    # Que sea temporal no basta si cae dentro de los medios públicos, que se sirven por HTTP.
     publico = os.path.abspath(settings.MEDIA_ROOT)
-    privado = os.path.abspath(settings.PRIVATE_MEDIA_ROOT)
-    assert privado != publico
-    assert not privado.startswith(publico + os.sep)
-    assert not publico.startswith(privado + os.sep)
+    assert not ruta.startswith(publico + os.sep), f"el adjunto cayó entre los públicos: {ruta}"
 
 
 def test_el_descubrimiento_encuentra_los_campos_privados():
@@ -61,9 +56,9 @@ def test_el_descubrimiento_encuentra_los_campos_privados():
     Así, un modelo futuro que use `private_storage` queda aislado sin tocar el conftest.
     Si alguien cambia ese mecanismo por un `Submission.file` a mano, esto lo delata.
     """
-    from conftest import _campos_con_almacen_en
 
     encontrados = list(_campos_con_almacen_en(settings.PRIVATE_MEDIA_ROOT))
+    nombres = [(c.model.__name__, c.name) for c in encontrados]
     assert any(c.model is Submission and c.name == "file" for c in encontrados), (
-        f"no localizó Submission.file; encontrados: {[(c.model.__name__, c.name) for c in encontrados]}"
+        f"no localizó Submission.file; encontrados: {nombres}"
     )

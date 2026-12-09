@@ -1,11 +1,11 @@
 """Las migraciones de las convocatorias y los envíos que corrigen o completan sus datos.
 
 Una convocatoria que cierra antes de abrir, o al abrir, se corrige antes de la restricción que
-exige cerrar después (0003); un envío ya rechazado recibe como fecha de resolución la de la
-migración, y uno recibido, ninguna (0004); y los tipos de propuesta pierden la tilde, y uno que
-no se ofrece pasa a «otro», antes de la restricción que solo admite los ofrecidos (0005), que
-se puede deshacer. Cada prueba crea con los modelos de entonces las filas que la migración
-corrige, migra y comprueba qué quedó, con el fixture `migrate` de `conftest.py`.
+exige cerrar después (0003); un envío ya rechazado o retirado recibe como fecha de resolución la
+de la migración, y uno en otro estado, ninguna (0004); y los tipos de propuesta pierden la
+tilde, y uno que no se ofrece pasa a «otro», antes de la restricción que solo admite los
+ofrecidos (0005), que se puede deshacer. Cada prueba crea con los modelos de entonces las filas
+que la migración corrige, migra y comprueba qué quedó, con el fixture `migrate` de `conftest.py`.
 """
 
 from datetime import timedelta
@@ -30,17 +30,22 @@ def test_a_call_with_crossed_dates_gets_them_swapped(migrate):
 
 
 def test_resolved_submissions_get_the_migration_date(migrate):
+    """Los envíos rechazados y retirados reciben la fecha en que corre la migración, que no
+    adelanta su purga; los de los demás estados quedan sin fecha."""
     old = migrate("submissions", "0003_convocatorias_cierran_despues_de_abrir")
     Submission = old.get_model("submissions", "Submission")
     common = {"author_name": "A", "author_email": "a@example.com", "title": "T", "body": "x"}
-    rejected = Submission.objects.create(status="rejected", **common)
-    received = Submission.objects.create(status="received", **common)
+    statuses = ("rejected", "withdrawn", "received", "in_review", "accepted")
+    ids = {status: Submission.objects.create(status=status, **common).pk for status in statuses}
+    before = timezone.now()
     new = migrate("submissions", "0004_submission_resolved_at")
+    after = timezone.now()
     dates = dict(
         new.get_model("submissions", "Submission").objects.values_list("pk", "resolved_at")
     )
-    assert dates[rejected.pk] is not None
-    assert dates[received.pk] is None
+    dated = {status: dates[pk] for status, pk in ids.items() if dates[pk] is not None}
+    assert set(dated) == {"rejected", "withdrawn"}
+    assert all(before <= date <= after for date in dated.values())
 
 
 def test_proposals_lose_the_accent_of_their_type_and_an_unknown_type_becomes_other(migrate):

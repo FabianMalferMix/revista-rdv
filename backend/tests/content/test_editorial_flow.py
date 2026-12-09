@@ -9,14 +9,13 @@ formulario, sin un 500. Registros y colecciones toman fecha al publicarse.
 from datetime import timedelta
 
 import pytest
-from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.content import workflow
 from apps.content.models import Collection, EditorialStatus, PublishStatus, editorial_models
 from apps.content.tasks import publish_due_items
-from tests.factories import make_article, make_recording
+from tests.factories import admin_form_fields, make_article, make_recording
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
@@ -106,31 +105,12 @@ def test_scheduling_from_the_panel_asks_for_the_date(client, editor):
     assert chosen.strftime("%Y-%m-%d %H:%M") == tomorrow.strftime("%Y-%m-%d %H:%M")
 
 
-def _form_data(page, form_id):
-    """Lo que enviaría el formulario del panel tal como se dibuja."""
-    form = BeautifulSoup(page.content, "html.parser").select_one(f"form#{form_id}")
-    data = {}
-    for field in form.select("input[name], textarea[name], select[name]"):
-        if field.get("type") in {"submit", "checkbox", "file"} or field["name"].startswith("_"):
-            continue
-        if field.name == "select":
-            chosen = [option["value"] for option in field.select("option[selected]")]
-            if field.has_attr("multiple"):
-                if chosen:
-                    data[field["name"]] = chosen
-                continue
-            data[field["name"]] = chosen[0] if chosen else ""
-        else:
-            data[field["name"]] = field.text if field.name == "textarea" else field.get("value", "")
-    return data
-
-
 def test_the_panel_will_not_save_a_scheduled_piece_without_a_date(client, editor):
     when = timezone.now() + timedelta(days=2)
     article = make_article(status=S.SCHEDULED, published_at=when)
     url = reverse("admin:content_article_change", args=[article.pk])
     client.force_login(editor)
-    data = _form_data(client.get(url), "article_form")
+    data = admin_form_fields(client.get(url).content, "article_form")
     assert "published_at_0" in data, "control: el formulario trae la fecha"
     data.update(published_at_0="", published_at_1="")
     response = client.post(url, data)

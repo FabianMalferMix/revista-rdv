@@ -1,10 +1,11 @@
 """Las sondas de salud (config/views.py y config/health.py).
 
-`/healthz/` dice solo que el proceso responde, con «ok», y el loopback por el que pega la sonda
-del contenedor está siempre entre los hosts permitidos. `/readyz/` responde 200 solo si el sitio
-puede operar y, si no, 503 con la lista de lo que falla y su causa en el log: la base, el broker,
-la caché, las migraciones pendientes, el disco casi lleno, las piezas programadas vencidas y el
-latido de las tareas, que deja `publish_due_items` y envejece cuando beat se detiene.
+`/healthz/` dice solo que el proceso responde, con «ok» (que la sonda del contenedor entra por el
+loopback, con los ajustes de producción, lo prueba `test_envguard.py`). `/readyz/` responde 200
+solo si el sitio puede operar y, si no, 503 con la lista de lo que falla y su causa en el log: la
+base, el broker, la caché, las migraciones pendientes, el disco casi lleno, las piezas
+programadas vencidas y el latido de las tareas, que deja `publish_due_items` y envejece cuando
+beat se detiene.
 """
 
 import secrets
@@ -18,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.content.models import EditorialStatus
+from apps.content.tasks import publish_due_items
 from config import health
 from tests.factories import make_article
 
@@ -28,15 +30,6 @@ def test_healthz_is_cheap_liveness(client):
     resp = client.get(reverse("healthz"))
     assert resp.status_code == 200
     assert resp.content == b"ok"
-
-
-def test_loopback_always_allowed_for_internal_healthcheck():
-    # La sonda del contenedor pega con Host=127.0.0.1; el loopback debe estar
-    # permitido siempre para no dar DisallowedHost→400 en prod.
-    from django.conf import settings
-
-    assert "127.0.0.1" in settings.ALLOWED_HOSTS
-    assert "localhost" in settings.ALLOWED_HOSTS
 
 
 def _all_up(monkeypatch, **overrides):
@@ -102,8 +95,6 @@ def test_stopped_tasks_turn_readyz_red_within_six_minutes(client, heartbeat_key,
 
 @pytest.mark.integration
 def test_publishing_scheduled_items_records_the_heartbeat(heartbeat_key):
-    from apps.content.tasks import publish_due_items
-
     assert "no han dejado latido" in health.check_heartbeat()
     publish_due_items()
     assert health.check_heartbeat() is None

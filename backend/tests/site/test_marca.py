@@ -20,17 +20,13 @@ pytestmark = pytest.mark.django_db
 IMG = Path(settings.BASE_DIR) / "static" / "img"
 
 
-def _sopa(client):
-    return soup(client, reverse("site:home"))
-
-
 def test_el_sello_de_la_cabecera_lleva_el_monograma_y_se_llama_como_el_colectivo(client):
     perfil = SiteProfile.load()
     perfil.name = "Repitentes del Verso"
     perfil.save()
-    marca = _sopa(client).select_one("a.brand")
+    marca = soup(client, reverse("site:home")).select_one("a.brand")
     monograma = marca.select_one("svg.brand-mono")
-    assert monograma is not None, "el sello perdió su monograma"
+    assert monograma is not None, "el sello no lleva su monograma"
     assert monograma["aria-hidden"] == "true", "el monograma es un dibujo: no se anuncia"
     assert [t.get_text() for t in monograma.select("text")] == ["R", "V"]
     assert marca.select_one(".brand-nombre").get_text() == "Repitentes del Verso"
@@ -42,7 +38,7 @@ def test_en_colores_forzados_se_ve_el_monograma():
 
 
 def test_la_pestana_lleva_el_icono_del_colectivo(client):
-    cabeza = _sopa(client).head
+    cabeza = soup(client, reverse("site:home")).head
     iconos = {e["href"].rsplit("/", 1)[-1] for e in cabeza.select('link[rel="icon"]')}
     assert iconos == {"favicon.ico", "icono-32.png"}
     assert cabeza.select_one('link[rel="apple-touch-icon"]')["href"].endswith("icono-180.png")

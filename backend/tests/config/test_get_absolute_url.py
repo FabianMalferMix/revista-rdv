@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
-from django.contrib.admin.sites import AdminSite
 from django.template.base import Lexer, TokenType
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver, resolve, reverse
@@ -68,35 +67,15 @@ def test_la_url_lleva_de_verdad_a_la_pieza():
     assert "Un texto" in respuesta.content.decode()
 
 
-def test_el_panel_ofrece_ver_en_el_sitio():
-    """Django solo pone el botón si el modelo sabe su URL.
-
-    No devuelve la URL directa sino su ruta de redirección `/admin/r/<tipo>/<id>/`, que
-    resuelve con `get_absolute_url`. Sin el método, `get_view_on_site_url` da None y el
-    botón no se dibuja; por eso se comprueba el enlace Y a dónde lleva.
-    """
-    from apps.content.admin import ArticleAdmin
-
-    admin_obj = ArticleAdmin(Article, AdminSite())
-    a = _articulo()
-
-    enlace = admin_obj.get_view_on_site_url(a)
-    assert enlace is not None, "sin enlace no hay botón «Ver en el sitio»"
-    assert enlace.startswith("/admin/r/")
-    assert admin_obj.get_view_on_site_url(None) is None  # ficha nueva: no hay dónde ir
-
-    # La cadena completa: el botón lleva de verdad a la pieza publicada. La vista de
-    # redirección del admin exige sesión de staff, igual que en uso real.
-    from django.contrib.auth import get_user_model
-
-    navegador = Client()
-    navegador.force_login(
-        get_user_model().objects.create_user(username="editor-prueba", password="x", is_staff=True)
-    )
-    respuesta = navegador.get(enlace)
-    assert respuesta.status_code == 302
-    # La vista de atajo devuelve una URI absoluta (http://testserver/...).
-    assert respuesta["Location"].endswith("/texto/un-texto/")
+def test_el_panel_ofrece_ver_en_el_sitio(client, editor):
+    """Django solo pone el botón si el modelo sabe su URL, y no enlaza la dirección directa sino
+    su ruta de redirección `/admin/r/<tipo>/<id>/`, que la busca con `get_absolute_url`: por eso
+    se comprueba el botón Y adónde lleva."""
+    article = _articulo()
+    client.force_login(editor)
+    button = _view_on_site(client, article)
+    assert button is not None, "sin enlace no hay botón «Ver en el sitio»"
+    assert _lands_on(client, button) == ("/texto/un-texto/", 200)
 
 
 @pytest.mark.parametrize("borrador", [True, False])
@@ -356,7 +335,7 @@ NOT_PUBLIC_PREFIXES = ("admin/", "envios/", "^media/")
 
 
 @pytest.mark.parametrize("path", PUBLIC_PATHS)
-def test_public_path_still_resolves(path):
+def test_every_public_path_resolves(path):
     resolve(path)  # Resolver404 si la ruta desapareció sin dejar su redirección
 
 

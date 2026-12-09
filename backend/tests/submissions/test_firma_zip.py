@@ -120,7 +120,7 @@ def test_no_se_extrae_nada_del_contenedor(client, monkeypatch):
 
 
 @pytest.mark.parametrize("ext", ["pdf", "rtf", "txt"])
-def test_los_formatos_sin_contenedor_no_cambian(ext):
+def test_formats_without_a_container_skip_the_index_check(ext):
     """Contra-prueba: la comprobación del índice solo alcanza a docx y odt."""
     datos = {"pdf": b"%PDF-1.4 x", "rtf": b"{\\rtf1 x", "txt": b"texto plano"}[ext]
     ok, error = _valida(f"a.{ext}", datos)

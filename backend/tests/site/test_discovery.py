@@ -11,7 +11,9 @@ import xml.dom.minidom as minidom
 from datetime import UTC, datetime
 
 import pytest
+from django.contrib.sites.requests import RequestSite
 from django.db.models import QuerySet
+from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
@@ -72,8 +74,6 @@ def test_every_sitemap_section_builds_urls_without_error():
     """Con datos sembrados, cada sección construye sus <url> (items + location +
     lastmod) sin lanzar: evita romper el sitemap entero por un filtro/campo/reverse
     mal escrito en cualquiera de las secciones de SITEMAPS."""
-    from django.contrib.sites.requests import RequestSite
-    from django.test import RequestFactory
 
     make_article(status=EditorialStatus.PUBLISHED, slug="seed-art")
     make_poem(status=EditorialStatus.PUBLISHED, slug="seed-poem")
@@ -159,7 +159,6 @@ def test_articles_feed_lists_published_hides_draft(client):
 
 def test_articles_feed_caps_at_twenty_items(client):
     """El RSS de artículos limita a 20 ítems (items()[:20]), aunque haya más."""
-    import xml.dom.minidom as minidom
 
     for i in range(25):
         make_article(status=EditorialStatus.PUBLISHED, published_at=timezone.now(), slug=f"cap-{i}")

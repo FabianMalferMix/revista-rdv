@@ -1,88 +1,116 @@
-import pytest
-from django.contrib.admin.sites import AdminSite
-from django.test import RequestFactory
+"""El panel de textos, según el rol de quien entra.
 
-from apps.content.admin import ArticleAdmin
+Lo que crea una autora es suyo, y editarlo no le cambia el dueño. La autora ve en la lista solo
+lo suyo, y la editora, todo. La autora cambia su borrador pero no lo publicado, y la editora
+cambia cualquiera. El estado no se escribe en el formulario de nadie (solo cambia con las
+transiciones), y la fecha de publicación solo la escribe la editora. Borrar es de la editora.
+"""
+
+import pytest
+from django.urls import reverse
+
 from apps.content.models import Article, EditorialStatus
-from tests.factories import make_article
+from tests.factories import admin_form_fields, make_article, soup
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
 
 
-def _admin():
-    return ArticleAdmin(Article, AdminSite())
+def _change_url(article):
+    return reverse("admin:content_article_change", args=[article.pk])
 
 
-def _request(user, with_messages=False):
-    req = RequestFactory().get("/admin/content/article/")
-    req.user = user
-    if with_messages:
-        from django.contrib.messages.storage.fallback import FallbackStorage
-
-        req.session = {}
-        req._messages = FallbackStorage(req)
-    return req
+def _save(client, url, **changes):
+    """Manda el formulario del panel con sus valores y los cambios: la respuesta."""
+    data = admin_form_fields(client.get(url).content, "article_form")
+    data.update(changes)
+    return client.post(url, data)
 
 
-def test_save_model_sets_owner_on_create(autor):
-    article = Article(slug="nuevo", title="Nuevo", body="cuerpo")
-    _admin().save_model(_request(autor), article, form=None, change=False)
-    assert article.owner == autor
+def _listed(client):
+    """Los títulos de la lista de textos del panel."""
+    page = soup(client, reverse("admin:content_article_changelist"))
+    return sorted(link.get_text() for link in page.select("#result_list .field-title a"))
 
 
-def test_save_model_keeps_owner_on_edit(editor, autor):
+def test_save_model_sets_owner_on_create(client, autor):
+    client.force_login(autor)
+    response = _save(
+        client,
+        reverse("admin:content_article_add"),
+        title="Nuevo",
+        slug="nuevo",
+        body="cuerpo",
+    )
+    assert response.status_code == 302
+    assert Article.objects.get(slug="nuevo").owner == autor
+
+
+def test_save_model_keeps_owner_on_edit(client, editor, autor):
     article = make_article(owner=autor, status=S.DRAFT)
-    _admin().save_model(_request(editor), article, form=None, change=True)
+    client.force_login(editor)
+    assert _save(client, _change_url(article), title="Corregido").status_code == 302
     article.refresh_from_db()
+    assert article.title == "Corregido"
     assert article.owner == autor  # editar no reasigna el dueño
 
 
-def test_queryset_scoped_for_author(editor, autor):
-    make_article(owner=editor, status=S.PUBLISHED)
-    own = make_article(owner=autor, status=S.DRAFT)
-    assert list(_admin().get_queryset(_request(autor))) == [own]
+def test_queryset_scoped_for_author(client, editor, autor):
+    make_article(owner=editor, status=S.PUBLISHED, title="De la editora")
+    make_article(owner=autor, status=S.DRAFT, title="De la autora")
+    client.force_login(autor)
+    assert _listed(client) == ["De la autora"]
 
 
-def test_queryset_full_for_editor(editor, autor):
-    make_article(owner=autor, status=S.DRAFT)
-    assert _admin().get_queryset(_request(editor)).count() == 1
+def test_queryset_full_for_editor(client, editor, autor):
+    make_article(owner=editor, status=S.PUBLISHED, title="De la editora")
+    make_article(owner=autor, status=S.DRAFT, title="De la autora")
+    client.force_login(editor)
+    assert _listed(client) == ["De la autora", "De la editora"]
 
 
-def test_change_permission_state_scoped_for_author(autor):
-    ma = _admin()
+def test_change_permission_state_scoped_for_author(client, autor):
     draft = make_article(owner=autor, status=S.DRAFT)
+    published = make_article(owner=autor, status=S.PUBLISHED, title="Publicado")
+    client.force_login(autor)
+    assert _save(client, _change_url(draft), title="Borrador corregido").status_code == 302
+    assert _save(client, _change_url(published), title="Cambiado").status_code == 403
+    draft.refresh_from_db()
+    published.refresh_from_db()
+    assert (draft.title, published.title) == ("Borrador corregido", "Publicado")
+
+
+def test_editor_can_change_any(client, editor, autor):
     published = make_article(owner=autor, status=S.PUBLISHED)
-    assert ma.has_change_permission(_request(autor), draft)
-    assert not ma.has_change_permission(_request(autor), published)
+    client.force_login(editor)
+    assert _save(client, _change_url(published), title="Corregido").status_code == 302
+    published.refresh_from_db()
+    assert published.title == "Corregido"
 
 
-def test_editor_can_change_any(editor, autor):
-    published = make_article(owner=autor, status=S.PUBLISHED)
-    assert _admin().has_change_permission(_request(editor), published)
-
-
-def test_status_always_readonly_published_at_author_only(autor, editor):
-    ma = _admin()
-    # status es readonly para TODOS (solo cambia por acciones de transición).
-    assert "status" in ma.get_readonly_fields(_request(autor))
-    assert "status" in ma.get_readonly_fields(_request(editor))
-    # published_at: readonly para el autor; editable para el editor (programación).
-    assert "published_at" in ma.get_readonly_fields(_request(autor))
-    assert "published_at" not in ma.get_readonly_fields(_request(editor))
-
-
-def test_publish_action_denied_for_author(autor):
-    # El autor no es editor: la acción no debe publicar (guarda de perform_transition).
-    article = make_article(owner=autor, status=S.APPROVED)
-    ma = _admin()
-    ma.do_publish(_request(autor, with_messages=True), Article.objects.filter(pk=article.pk))
-    article.refresh_from_db()
-    assert article.status == S.APPROVED  # sin cambios
-
-
-def test_author_cannot_delete(autor, editor):
-    ma = _admin()
+@pytest.mark.parametrize("role", ["autor", "editor"])
+def test_status_always_readonly_published_at_author_only(client, request, autor, role):
+    """El estado se lee y no se escribe en el formulario de nadie; la fecha de publicación solo
+    la escribe la editora (para programar), y la autora la lee."""
     article = make_article(owner=autor, status=S.DRAFT)
-    assert not ma.has_delete_permission(_request(autor), article)
-    assert ma.has_delete_permission(_request(editor), article)
+    client.force_login(request.getfixturevalue(role))
+    form = soup(client, _change_url(article)).select_one("form#article_form")
+    assert form.select_one(".field-status .readonly").get_text(strip=True) == "Borrador"
+    assert form.select_one('[name="status"]') is None
+    date_inputs = form.select('[name^="published_at"]')
+    if role == "editor":
+        assert len(date_inputs) == 2  # el día y la hora
+    else:
+        assert form.select_one(".field-published_at .readonly")
+        assert date_inputs == []
+
+
+def test_author_cannot_delete(client, autor, editor):
+    article = make_article(owner=autor, status=S.DRAFT)
+    url = reverse("admin:content_article_delete", args=[article.pk])
+    client.force_login(autor)
+    assert client.post(url, {"post": "yes"}).status_code == 403
+    assert Article.objects.filter(pk=article.pk).exists()
+    client.force_login(editor)
+    assert client.post(url, {"post": "yes"}).status_code == 302
+    assert not Article.objects.filter(pk=article.pk).exists()
