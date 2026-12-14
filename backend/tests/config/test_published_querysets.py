@@ -2,7 +2,9 @@
 
 El canario: cada modelo publicable usa uno de esos QuerySets, y su `published()` deja fuera lo
 oculto, en cada uno de sus estados, y dentro lo publicado, también desde una relación; de una pieza
-ya cargada, `is_published` responde lo mismo. Y los vigilantes: fuera de una clase QuerySet, ningún
+ya cargada, `is_published` responde lo mismo. Lo que tiene dirección propia sabe, además, si se
+publicó alguna vez (`ever_published()`): los textos y los poemas, por su bitácora, y lo demás, por
+la marca que guarda al publicarse. Y los vigilantes: fuera de una clase QuerySet, ningún
 filtro de lo publicado escrito a mano (`published=True`, `active=True` o `status=…PUBLISHED`,
 también a través de una relación) y ninguna pregunta a mano por una pieza (`r.published`,
 `p.active` o `x.status == …PUBLISHED`).
@@ -19,6 +21,7 @@ from django.db.models import BooleanField
 from django.utils import timezone
 
 from apps.agenda.models import Event
+from apps.content import workflow
 from apps.content.models import (
     Article,
     ArticleContributor,
@@ -31,7 +34,15 @@ from apps.people.models import Contributor
 from apps.showcase.models import Partner, PressMention
 from config import publishing
 from config.publishing import PUBLISHED, EditorialQuerySet, PublishableQuerySet
-from tests.factories import make_event, make_publication, make_recording
+from tests.factories import (
+    make_article,
+    make_event,
+    make_poem,
+    make_publication,
+    make_published_article,
+    make_published_poem,
+    make_recording,
+)
 
 SERIAL = count()
 
@@ -147,6 +158,60 @@ def test_published_works_from_the_relations():
     assert list(member.events.published()) == [shown["event"]]
     assert list(member.events.past()) == [shown["event"]]
     assert isinstance(Event.objects.all(), PublishableQuerySet)
+
+
+@pytest.mark.django_db
+def test_a_text_or_a_poem_was_published_if_its_log_says_so():
+    """Un texto o un poema se publicó alguna vez si está publicado o si su bitácora tiene una
+    entrada que llega a «publicado» o que sale de ahí: la suya, no la de otra pieza con su mismo
+    número."""
+    shown = make_published_article()
+    left = make_published_article(pk=987654)
+    workflow.perform_transition(left, "unpublish", workflow.SYSTEM)
+    reached = make_article()
+    for step in ("submit", "accept", "publish"):
+        workflow.perform_transition(reached, step, workflow.SYSTEM)
+    # Un estado cambiado sin pasar por el flujo: la bitácora recuerda que llegó a publicarse.
+    Article.objects.filter(pk=reached.pk).update(status=EditorialStatus.DRAFT)
+    in_review = make_article()
+    workflow.perform_transition(in_review, "submit", workflow.SYSTEM)
+    assert set(Article.objects.ever_published()) == {shown, left, reached}
+
+    poem_left = make_published_poem()
+    workflow.perform_transition(poem_left, "unpublish", workflow.SYSTEM)
+    # Un poema con el número del texto despublicado: esa entrada de la bitácora no es suya.
+    make_poem(pk=left.pk)
+    assert set(Poem.objects.ever_published()) == {poem_left}
+
+
+# Lo que tiene dirección propia y no tiene bitácora: guarda la marca al publicarse.
+WITH_THE_MARK = [
+    "content.Collection",
+    "content.Page",
+    "media.Recording",
+    "agenda.Event",
+    "showcase.Publication",
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("label", WITH_THE_MARK)
+def test_what_was_published_once_keeps_its_mark(label):
+    """Lo publicado guarda la marca al guardarse y la conserva despublicado. Lo publicado sin
+    marca, escrito sin `save()`, también se publicó; lo que nunca se publicó, no."""
+    model = apps.get_model(label)
+    status = "status" in {field.name for field in model._meta.concrete_fields}
+    left, unmarked = (BUILDERS[label](PUBLISHED if status else True) for _ in range(2))
+    if status:
+        left.status = "draft"
+    else:
+        left.published = False
+    left.save()
+    model.objects.filter(pk=unmarked.pk).update(was_published=False)
+    never = BUILDERS[label]("draft" if status else False)
+    mine = model.objects.filter(pk__in=[left.pk, unmarked.pk, never.pk])
+    assert set(mine.published()) == {unmarked}, "control: la marcada ya no está publicada"
+    assert set(mine.ever_published()) == {left, unmarked}
 
 
 # ── Los vigilantes ───────────────────────────────────────────────────────────────────────────
