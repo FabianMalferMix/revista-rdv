@@ -309,7 +309,7 @@ def url_for_recording(slug):
     return reverse("media:recording_detail", args=[slug])
 
 
-class Recording(TimestampedModel):
+class Recording(publishing.WasPublishedModel, TimestampedModel):
     """Registro de audio o video de una lectura/recital.
 
     La fuente es un archivo subido (`file`) **o** un enlace de uno de los proveedores de
@@ -408,7 +408,7 @@ class Recording(TimestampedModel):
         help_text="Orden en la tirada de la portada y en el índice: primero el número más bajo.",
     )
 
-    objects = publishing.PublishableQuerySet.as_manager()
+    objects = publishing.PublishableWasPublishedQuerySet.as_manager()
 
     class Meta:
         ordering = ["position", "-recorded_on", "-created_at"]

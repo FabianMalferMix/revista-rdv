@@ -61,6 +61,7 @@ from apps.devtools import identity
 from apps.devtools.management.base import DevelopmentCommand
 from apps.devtools.models import DevelopmentMarker
 from apps.showcase.models import SiteProfile
+from config.publishing import WasPublishedModel
 
 CARPETA = Path(settings.BASE_DIR) / "datos_de_desarrollo"
 
@@ -172,13 +173,18 @@ BY_SLUG = {"content.Page"}
 # la copia la llena.
 FILLED_IN_PLACE = {"showcase.SiteProfile"}
 
-# Los campos que no viajan: las cuentas del panel y lo que el servicio de imágenes vuelve a medir
-# al cargar.
+# Los campos que no viajan: las cuentas del panel, lo que el servicio de imágenes vuelve a medir
+# al cargar y la marca de lo que se publicó alguna vez, que `cargar` pone a lo que carga publicado.
 PRIVATE_FIELDS = {
     "people.Contributor": {"user"},
     "media.MediaAsset": {"uploaded_by", "metadata_stripped_at", "border_color", "derivatives"},
+    "media.Recording": {"was_published"},
     "content.Article": {"owner"},
     "content.Poem": {"owner"},
+    "content.Collection": {"was_published"},
+    "content.Page": {"was_published"},
+    "agenda.Event": {"was_published"},
+    "showcase.Publication": {"was_published"},
 }
 
 # Los campos que no viajan porque son la identidad del colectivo: `cargar` los pone desde
@@ -545,6 +551,11 @@ class Command(DevelopmentCommand):
                 identity.apply(SiteProfile.load())
                 # loaddata no pasa por la señal que anota las imágenes de cada cuerpo.
                 sync_all_body_images()
+                # Ni por el `save()` que marca lo que se publica.
+                for label in MODELOS:
+                    model = apps.get_model(label)
+                    if issubclass(model, WasPublishedModel):
+                        model.objects.published().update(was_published=True)
         call_command("generate_image_derivatives", verbosity=0)
         # La obra de la portada pide sus propias copias (AVIF y WebP), que hace SiteProfile al
         # guardarse. Se guardan solo esos campos: la fecha de actualización es la de la copia.

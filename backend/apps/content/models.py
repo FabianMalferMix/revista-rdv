@@ -111,6 +111,21 @@ DATED_STATUSES = (EditorialStatus.PUBLISHED, EditorialStatus.SCHEDULED, Editoria
 DATED_MESSAGE = "Lo publicado, programado o archivado necesita fecha de publicación."
 
 
+class EditorialItemQuerySet(publishing.EditorialQuerySet):
+    def ever_published(self):
+        """Lo publicado y lo que se publicó alguna vez, según la bitácora: una entrada que llega
+        a «publicado» o que sale de ahí. Lo publicado entra aunque no tenga entrada: una pieza
+        que llegó publicada sin pasar por el flujo (los datos de desarrollo) no la tiene."""
+        touches_published = EditorialTransition.objects.filter(
+            content_type=ContentType.objects.get_for_model(self.model),
+            object_id=models.OuterRef("pk"),
+        ).filter(
+            models.Q(from_status=EditorialStatus.PUBLISHED)
+            | models.Q(to_status=EditorialStatus.PUBLISHED)
+        )
+        return self.published() | self.filter(models.Exists(touches_published))
+
+
 class EditorialItem(TimestampedModel):
     """Base abstracta del flujo editorial: estado + dueño + fecha de publicación.
 
@@ -149,7 +164,7 @@ class EditorialItem(TimestampedModel):
         no la arrastra."""
         return EditorialTransition.objects.for_item(self)
 
-    objects = publishing.EditorialQuerySet.as_manager()
+    objects = EditorialItemQuerySet.as_manager()
 
     class Meta:
         abstract = True
@@ -210,7 +225,7 @@ def editorial_models():
     return [model for model in apps.get_models() if issubclass(model, EditorialItem)]
 
 
-class ArticleQuerySet(publishing.EditorialQuerySet):
+class ArticleQuerySet(EditorialItemQuerySet):
     def for_row(self):
         """Lo que pinta la fila de cada texto (`partials/_article_card.html`), traído con la
         lista: la sección de la cejilla, la imagen en miniatura y las firmas. Sin ello, cada fila
@@ -388,7 +403,7 @@ class ReviewedWork(models.Model):
         return f"«{self.work}», reseñada en «{self.article}»"
 
 
-class PoemQuerySet(publishing.EditorialQuerySet):
+class PoemQuerySet(EditorialItemQuerySet):
     def for_row(self):
         """Lo que pinta la fila de cada poema (`partials/_poem_card.html`), traído con la lista:
         las firmas y el registro, del que la fila avisa «con registro» (`published_recording`)."""
@@ -520,7 +535,7 @@ class PublishStatus(models.TextChoices):
     PUBLISHED = publishing.PUBLISHED, "Publicado"
 
 
-class Collection(models.Model):
+class Collection(publishing.WasPublishedModel):
     """Colección o antología: una agrupación curada de artículos y poemas.
 
     No es el dosier: así se llama el kit de prensa del colectivo.
@@ -564,7 +579,7 @@ class Collection(models.Model):
         verbose_name="poemas",
     )
 
-    objects = publishing.EditorialQuerySet.as_manager()
+    objects = publishing.EditorialWasPublishedQuerySet.as_manager()
 
     class Meta:
         # Las que aún no tienen fecha, al final.
@@ -631,7 +646,7 @@ class CollectionPoem(models.Model):
 LEGAL_PAGES = tuple(legal.pages())
 
 
-class Page(models.Model):
+class Page(publishing.WasPublishedModel):
     """Página estática, como Quiénes somos o Bases, o una de las legales (LEGAL_PAGES)."""
 
     slug = models.SlugField(
@@ -653,7 +668,7 @@ class Page(models.Model):
         max_length=320, blank=True, verbose_name="descripción para buscadores"
     )
 
-    objects = publishing.EditorialQuerySet.as_manager()
+    objects = publishing.EditorialWasPublishedQuerySet.as_manager()
 
     class Meta:
         ordering = ["title"]

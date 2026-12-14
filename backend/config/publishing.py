@@ -15,6 +15,10 @@ tests/config/test_published_querysets.py lo vigila.
 
 Las fichas piden su pieza con `piece_for`: a quien puede verla en el panel le sirven también lo
 que no está publicado, como vista previa.
+
+Lo que se publicó alguna vez, aunque hoy no se vea, lo da `ever_published()`: en el panel, su
+dirección no cambia (FrozenSlugAdminMixin). Los textos y los poemas lo leen en su bitácora
+editorial; lo demás que tiene dirección guarda una marca al publicarse (`WasPublishedModel`).
 """
 
 from django.contrib import admin
@@ -47,6 +51,41 @@ class PublishableQuerySet(models.QuerySet):
 
     def is_published(self, piece):
         return bool(getattr(piece, self.published_field))
+
+
+class WasPublishedQuerySet(models.QuerySet):
+    """El QuerySet de lo que guarda la marca de `WasPublishedModel`: va delante del de su
+    familia, que da `published()`."""
+
+    def ever_published(self):
+        """Lo publicado y lo que se publicó alguna vez. Lo publicado entra aunque no tenga la
+        marca: una fila escrita sin `save()` (`update()`, `loaddata`) no la lleva."""
+        return self.published() | self.filter(was_published=True)
+
+
+class EditorialWasPublishedQuerySet(WasPublishedQuerySet, EditorialQuerySet):
+    """Lo que se publica por su estado y guarda si se publicó alguna vez."""
+
+
+class PublishableWasPublishedQuerySet(WasPublishedQuerySet, PublishableQuerySet):
+    """Lo que se publica con una casilla y guarda si se publicó alguna vez."""
+
+
+class WasPublishedModel(models.Model):
+    """La marca de lo que se publicó alguna vez: se pone al guardarlo publicado y no se quita al
+    despublicarlo. La llevan las piezas con dirección propia que no tienen bitácora editorial;
+    su QuerySet es uno de los dos de arriba. Como las fechas de TimestampedModel, un `update()`
+    no la pone, y un `save(update_fields=…)` solo si la nombra."""
+
+    was_published = models.BooleanField("se publicó alguna vez", default=False, editable=False)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if is_published(self):
+            self.was_published = True
+        super().save(*args, **kwargs)
 
 
 def is_published(piece):
@@ -105,12 +144,14 @@ class ViewOnSiteIfVisibleMixin:
 
 
 class FrozenSlugAdminMixin:
-    """En el panel, la dirección (slug) de lo que ya es público es de solo lectura.
+    """En el panel, la dirección (slug) de lo que ya se publicó es de solo lectura.
 
     Cambiarla dejaría en 404 los enlaces difundidos (prensa, dossiers, redes), porque las
     fichas no guardan direcciones anteriores. Lo que se publica con un estado o una casilla
-    la congela al publicarse; lo demás (secciones, etiquetas, personas, obras), en cuanto
-    existe, porque su ficha puede estar enlazada desde cualquier pieza publicada.
+    la congela al publicarse la primera vez, y sigue congelada si después se despublica o se
+    archiva: al volver a publicarse, los enlaces de entonces vuelven a servir. Lo demás
+    (secciones, etiquetas, personas, obras), en cuanto existe, porque su ficha puede estar
+    enlazada desde cualquier pieza publicada.
     """
 
     def slug_is_frozen(self, obj):
@@ -118,7 +159,7 @@ class FrozenSlugAdminMixin:
             return False
         queryset = type(obj)._default_manager.all()
         if isinstance(queryset, (EditorialQuerySet, PublishableQuerySet)):
-            return queryset.published().filter(pk=obj.pk).exists()
+            return queryset.ever_published().filter(pk=obj.pk).exists()
         return True
 
     def get_readonly_fields(self, request, obj=None):

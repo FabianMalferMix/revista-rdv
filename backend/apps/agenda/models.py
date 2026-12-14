@@ -24,7 +24,7 @@ def url_for_year(year):
     return f"{reverse('agenda:trayectoria')}#{year_anchor(year)}"
 
 
-class EventQuerySet(publishing.PublishableQuerySet):
+class EventQuerySet(publishing.PublishableWasPublishedQuerySet):
     def upcoming(self):
         """Eventos publicados futuros, del más próximo al más lejano (Agenda). Con su afiche
         en la misma consulta: la agenda y la portada lo enseñan."""
@@ -41,7 +41,7 @@ class EventQuerySet(publishing.PublishableQuerySet):
         return self.published().filter(starts_at__lt=timezone.now()).select_related("poster")
 
 
-class Event(TimestampedModel):
+class Event(publishing.WasPublishedModel, TimestampedModel):
     """Actividad del colectivo: recital, lanzamiento, taller, festival…
 
     Un solo modelo alimenta dos vistas públicas: los eventos futuros forman la

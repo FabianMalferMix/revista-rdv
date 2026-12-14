@@ -219,7 +219,7 @@ def _contrast(one, other):
     return (light + 0.05) / (dark + 0.05)
 
 
-class Publication(TimestampedModel):
+class Publication(publishing.WasPublishedModel, TimestampedModel):
     """Publicación del catálogo vitrina (libro, plaquette, fanzine…). Sin pagos:
     la compra se deriva a enlaces externos (WhereToBuy) o a un PDF de descarga.
 
@@ -289,7 +289,7 @@ class Publication(TimestampedModel):
     published = models.BooleanField(default=False, verbose_name="publicada")
     position = models.PositiveSmallIntegerField(default=0, verbose_name="posición")
 
-    objects = publishing.PublishableQuerySet.as_manager()
+    objects = publishing.PublishableWasPublishedQuerySet.as_manager()
 
     class Meta:
         ordering = ["position", "-year", "title"]

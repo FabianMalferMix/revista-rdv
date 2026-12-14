@@ -35,6 +35,7 @@ from apps.media.models import MediaAsset
 from apps.showcase.models import Publication, SiteProfile
 from apps.submissions.models import Call
 from tests.factories import (
+    admin_form_fields,
     make_event,
     make_image,
     make_publication,
@@ -456,6 +457,27 @@ def test_loading_puts_the_identity_of_the_collective(exported, client):
     assert f"<title>{identity.PROFILE['name']}" in home
     assert all(f'"{url}"' in home for _, url in identity.SOCIAL_LINKS)
     assert identity.differences(SiteProfile.load()) == []
+
+
+@pytest.mark.django_db
+def test_what_loads_published_keeps_its_address_once_unpublished(exported, client, editor):
+    """`loaddata` no pasa por el `save()` que marca lo que se publica, y `cargar` marca lo que
+    carga publicado: despublicado después en el panel, su dirección sigue fija, como en la base
+    donde se publicó."""
+    exported(lambda: make_event(slug="lectura-cargada", title="Lectura cargada"))
+    call_command("datos_de_desarrollo", "cargar", verbosity=0)
+    url = reverse("admin:agenda_event_change", args=[Event.objects.get(slug="lectura-cargada").pk])
+    client.force_login(editor)
+    data = admin_form_fields(client.get(url).content, "event_form")
+    del data["published"]
+    assert client.post(url, data).status_code == 302
+    assert not Event.objects.published().exists(), "control: el panel la despublicó"
+
+    assert 'name="slug"' not in client.get(url).content.decode()
+    # Control: lo que nunca se publicó sigue ofreciendo su dirección.
+    never = make_event(published=False)
+    never_url = reverse("admin:agenda_event_change", args=[never.pk])
+    assert 'name="slug"' in client.get(never_url).content.decode()
 
 
 @pytest.mark.django_db

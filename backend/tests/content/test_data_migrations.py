@@ -5,8 +5,9 @@ y al deshacer esa migración, las que apuntan a un texto vuelven a él. Las pág
 faltan se crean (0007), la política de privacidad sembrada toma el texto vigente (0010), y las
 de cookies y de privacidad que conservan el texto anterior pasan al que nombra los reproductores
 de video (0024), así que una base que ya migró termina igual que una nueva; una página editada
-en el panel se conserva. Cada prueba crea con los modelos de entonces las filas que la migración
-transforma, migra y comprueba qué quedó, con el fixture `migrate` de `conftest.py`.
+en el panel se conserva. Las colecciones y las páginas publicadas quedan marcadas como publicadas
+alguna vez, y las demás no (0025). Cada prueba crea con los modelos de entonces las filas que la
+migración transforma, migra y comprueba qué quedó, con el fixture `migrate` de `conftest.py`.
 
 La migración que corrige los textos antes de su restricción se prueba en
 `test_constraint_migrations.py`, y la que copia el título y la firma en las entradas de la
@@ -166,4 +167,22 @@ def test_a_policy_edited_in_the_panel_keeps_its_text(migrate):
         assert _policies(migrate("content", "0024_legal_pages_name_the_players")) == {
             edited: bodies[edited],
             seeded: legal.pages()[seeded].body,
+        }
+
+
+def test_what_is_published_takes_the_mark_and_the_rest_does_not(migrate):
+    """Lo publicado hoy se publicó alguna vez. Lo que se publicó antes y hoy no lo está no dejó
+    rastro: queda sin marca."""
+    old = migrate("content", "0024_legal_pages_name_the_players")
+    for name, extra in (("Collection", {}), ("Page", {"body": "<p>Texto</p>"})):
+        rows = old.get_model("content", name).objects
+        for status in ("published", "draft"):
+            rows.create(slug=f"{name.lower()}-{status}", title=name, status=status, **extra)
+
+    new = migrate("content", "0025_was_published")
+    for name in ("Collection", "Page"):
+        rows = new.get_model("content", name).objects.filter(slug__startswith=name.lower())
+        assert dict(rows.values_list("slug", "was_published")) == {
+            f"{name.lower()}-published": True,
+            f"{name.lower()}-draft": False,
         }
