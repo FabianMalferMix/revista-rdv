@@ -1,8 +1,8 @@
 # Backlog de la auditoría de código
 
 > **Fuente:** [`docs/auditoria-codigo.md`](auditoria-codigo.md), commit `38fdf03` (2026-10-27), con 113 hallazgos.
-> **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11, y C36, el 2026-11-10. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
-> **Avance:** 110 de 110 tickets cerrados (de los 110: 57 S, 49 M y 4 L). Antes del lanzamiento son imprescindibles 38: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción.
+> **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11; C36, el 2026-11-10, y C37, el 2026-12-14. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
+> **Avance:** 110 de 114 tickets cerrados (de los 114: 59 S, 51 M y 4 L). Antes del lanzamiento son imprescindibles 39: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número.
 
 ## Cómo se usa
 
@@ -55,6 +55,7 @@
 | C34 | Las imágenes de otro sitio en el HTML de autor se admiten copiadas al sitio; mientras no haya copia, se quitan | B68, B86 |
 | C35 | En una vista previa, lo que no tiene página pública se nombra sin enlace | B90 |
 | C36 | TinyMCE pasa a la 8 y se usa bajo la GPL v2 o posterior (`license_key: 'gpl'`) | B84 |
+| C37 | La dirección queda fija desde la primera publicación, aunque la pieza se despublique o se archive. Reabre C6 | B112 |
 
 **Decisiones visuales de los tickets.** La de los sellos de «Prensa y gestión» (B55) la tomó el dueño el 2026-11-04: la palabra pequeña de los sellos azules, en el azul hundido. La de la navegación (B73) la aprobó el 2026-11-11: Prensa y Aliados van en «Prensa y gestión», la sub-fila de cada índice es la de su grupo, Agenda va antes que Trayectoria y Registros antes que Publicaciones (D35, en `docs/deferidos-y-decisiones.md` §1).
 
@@ -214,6 +215,15 @@
 | B108 | Las herramientas, revisadas por ruff y ESLint | — | S | no | hecho (#339) |
 | B109 | El panel, tercera vuelta | B95 | S | no | hecho (#336) |
 | B110 | El archivo de un registro, siempre audio | — | S | sí | hecho (#343) |
+
+**Tanda 9 — Lo que dejó la prueba del panel**
+
+| Ticket | Qué | Depende de | Tamaño | Lanzamiento | Estado |
+| --- | --- | --- | --- | --- | --- |
+| B111 | Las notas editoriales, en la ficha de solo lectura y en el «Histórico» | — | S | no | pendiente |
+| B112 | La dirección, fija desde la primera publicación | — | M | sí | pendiente |
+| B113 | Borrar una convocatoria avisa de sus propuestas | — | S | no | pendiente |
+| B114 | Los textos del panel concuerdan en género y número | — | M | no | pendiente |
 
 ## 3. Tickets
 
@@ -2067,6 +2077,101 @@ Los dos handlers de `gunicorn.conf.py` tampoco llevan el filtro, y no lo necesit
 - La migración pasa a «Audio» los registros «Video» con archivo y deja como están los de enlace.
 - La ficha del registro y la del poema reproducen el archivo en un `<audio>`, desde la vista que mira si el registro es público.
 
+### Tanda 9 — Lo que dejó la prueba del panel
+
+#### B111 · Las notas editoriales, en la ficha de solo lectura y en el «Histórico»
+
+**Hallazgos:** fuera de la auditoría: vistos al probar el panel a mano, el 2026-12-10 · **Depende de:** — · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`73d084f`) con las cuentas de desarrollo:
+
+- En una ficha que no puede editar («Vista poema»), la autora ve en «Notas editoriales» un cuadro de «Nota» vacío, sin botón para guardarlo.
+  - Le pasa con cada poema suyo que no está en Borrador ni en Cambios pedidos. Los textos llevan el mismo inline.
+  - Django arma ese formulario antes de quitarlo. `ModelAdmin._create_formsets` recorre `formset.initial_forms` de los inlines que la autora no puede cambiar, y eso construye los formularios con `extra = 1`. Después, `get_inline_formsets` pone `extra` y `max_num` en 0 porque la ficha es de solo lectura, pero los formularios ya están hechos: el formulario de gestión dice `TOTAL_FORMS` 2 y se pinta una tercera fila.
+  - Si se envía a mano, el panel responde 403 y no guarda nada.
+- En el «Histórico» de un poema, la línea de una nota dice «Agregado nota editorial “Nota de editora, Dec. 10, 2026”.».
+  - `construct_change_message` arma el mensaje con `translation_override(None)`, y `EditorialNote.__str__` formatea la fecha con `date_format`, que sin idioma activo la escribe en inglés.
+  - En la ficha, con el idioma activo, la misma nota se llama «Nota de editora, 10 de diciembre de 2026».
+
+**Alcance.**
+
+- En una ficha que quien entra no puede editar, «Notas editoriales» no pinta filas nuevas. En las que sí puede editar, sigue la fila vacía para escribir.
+- El nombre de una nota lleva la fecha en castellano aunque no haya un idioma activo, y el «Histórico» dice lo mismo que la ficha. Las líneas que ya están en el «Histórico» no se reescriben.
+
+**Hecho cuando.** Con su prueba por HTTP y los grupos reales:
+
+- la autora no ve un cuadro de nota vacío en «Vista poema», con un control: en Cambios pedidos sí lo ve, y lo que escribe se guarda;
+- al agregar una nota, el «Histórico» la nombra con la fecha en castellano.
+
+#### B112 · La dirección, fija desde la primera publicación
+
+**Hallazgos:** fuera de la auditoría: visto al probar el panel a mano, el 2026-12-14 · **Depende de:** — · **Tamaño:** M · **Lanzamiento:** sí · **Decisiones:** C37 (reabre C6), C30
+
+**Qué pasa.** Comprobado sobre `main` (`73d084f`) con las cuentas de desarrollo:
+
+- `FrozenSlugAdminMixin.slug_is_frozen` (`config/publishing.py`) deja la dirección de solo lectura mientras la pieza está publicada, y solo entonces.
+  - Al despublicar un poema (Publicado → Borrador), «Dirección:» vuelve a ser editable, para la autora y para la editora.
+  - La editora también puede cambiar la de un poema archivado, que vuelve a ser público al restaurarlo.
+  - Si la pieza vuelve a publicarse con otra dirección, la que se difundió da 404 (regla 8). El GUID del feed no cambia, porque se arma con el `pk` (`stable_guid`).
+- Por el mismo código pasa con las colecciones y las páginas, que se publican por su estado, y con lo que se publica con una casilla (registros, eventos y publicaciones) al desmarcarla.
+- De los textos y los poemas, la bitácora (`EditorialTransition`, inmutable) ya dice si se publicaron alguna vez. De los demás, nada lo guarda: el estado o la casilla se pisan.
+
+**Alcance.**
+
+- La dirección de lo que se publicó alguna vez es de solo lectura en el panel, aunque hoy no sea público (C37). Lo que nunca se publicó la sigue pudiendo editar.
+- Textos y poemas: lo dice la bitácora, sin un dato nuevo (regla 3).
+- Colecciones, páginas, registros, eventos y publicaciones: un campo que guarda la primera publicación. Se fija al publicar y no se borra al despublicar.
+  - Hasta el lanzamiento, el esquema puede cambiar en un paso (C30).
+  - La migración de datos marca lo que hoy está publicado, con su prueba. Lo que se publicó y hoy no lo está no deja rastro, y queda sin marcar.
+- Lo que se congela en cuanto existe (secciones, etiquetas, personas y obras) no cambia.
+
+**Hecho cuando.** Con su prueba por HTTP y los grupos reales:
+
+- un poema publicado y después despublicado no deja cambiar «Dirección:» ni a la autora ni a la editora, y uno archivado tampoco a la editora, con un control: un borrador que nunca se publicó sí deja;
+- lo mismo con un modelo que se publica con una casilla;
+- la migración marca lo publicado y deja sin marcar lo que no lo está.
+
+#### B113 · Borrar una convocatoria avisa de sus propuestas
+
+**Hallazgos:** fuera de la auditoría: visto al probar el panel a mano, el 2026-12-14 · **Depende de:** — · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.**
+
+- `Submission.call` es `on_delete=SET_NULL`. Al borrar una convocatoria, sus propuestas se quedan, pero sin ella («-» en la lista de envíos): se pierde a cuál respondieron.
+- La confirmación de Django solo muestra lo que se borra («Convocatorias: 1»), así que no avisa.
+
+**Alcance.** Decidido por el dueño el 2026-12-14: el borrado se permite, pero avisa antes.
+
+- Las dos confirmaciones dicen cuántas propuestas se quedarán sin convocatoria: la de la ficha («Eliminar») y la de la acción «Eliminar convocatorias seleccionado/s».
+- Sin propuestas, no hay aviso.
+
+**Hecho cuando.** Con su prueba por HTTP, como editora:
+
+- con propuestas, cada confirmación dice cuántas se quedan sin convocatoria, y tras borrar siguen ahí, sin ella;
+- sin propuestas, la confirmación no lleva el aviso.
+
+#### B114 · Los textos del panel concuerdan en género y número
+
+**Hallazgos:** fuera de la auditoría: vistos al probar el panel a mano, del 2026-12-10 al 2026-12-14 · **Depende de:** — · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** C3
+
+**Qué pasa.** Los textos que Django arma con el nombre del modelo usan su traducción genérica, en masculino y sin plural propio. B91 ya lo resolvió en los avisos de campo único y en los selectores dobles. Estos siguen así:
+
+- al guardar: «El convocatoria “Convocatoria de prueba del panel” fue agregado correctamente.» y «El convocatoria “…” se cambió correctamente.»;
+- lo que no existe: «Convocatoria con el ID “999999” no existe. ¿Quizás fue eliminado?»;
+- la confirmación de borrar desde la lista: «¿Está usted seguro que quiere eliminar el poemas seleccionado?», y «… el convocatoria seleccionado?»;
+- la acción de borrar y su mensaje: «Eliminar convocatorias seleccionado/s» y «Eliminado/s 2 poemas satisfactoriamente.»;
+- el «Histórico»: «Agregado nota editorial “…”.».
+
+**Alcance.**
+
+- Cada uno de esos textos concuerda con el género y el número del modelo que nombra, en todos los modelos del panel.
+- El género de cada modelo se declara en un solo lugar, y de ahí lo leen todos esos textos (regla 3).
+
+**Hecho cuando.**
+
+- Una prueba por HTTP recorre esos textos con un modelo femenino y uno masculino, en singular y en plural.
+- Otra prueba falla si un modelo del panel no declara su género.
+
 ## 4. Cobertura de los hallazgos
 
 Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda cerrado cuando todos sus tickets lo están. Si un ticket cubre solo una parte, su ficha dice cuál.
@@ -2086,7 +2191,7 @@ Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda c
 - **Dominio editorial: flujo de estados, visibilidad, permisos y admin (DOM):** DOM-1 → B17 · DOM-2 → B16 · DOM-3 → B18 · DOM-4 → B37 · DOM-5 → B39 · DOM-6 → B48
 - **Herramientas de desarrollo, datos de demostración y salud del repositorio (HER):** HER-1 → B07 · HER-2 → B07, B63 · HER-3 → B64 · HER-4 → B52 · HER-5 → B64 · HER-6 → B62 · HER-7 → B01, B62 · HER-8 → B01, B03, B41, B65
 - **Auditorías complementarias: accesibilidad y permanencia de las URL (COM):** COM-1 → B28 · COM-2 → B55 · COM-3 → B51 · COM-4 → B54 · COM-5 → B28 · COM-6 → B29 · COM-7 → B54 · COM-8 → B28 · COM-9 → B28, B29 · COM-10 → B54 · COM-11 → B56 · COM-12 → B02, B28
-- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110
+- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114
 
 ## 5. Lo diferido
 
