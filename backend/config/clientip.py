@@ -7,24 +7,36 @@ bloqueo antifuerza-bruta cuenten SIEMPRE por la misma IP, la del cliente: tras e
 cubo.
 
 En producción `web` solo es accesible a través de Caddy —el único proxy de
-confianza, en el borde—, que AÑADE la IP real del cliente al final de la cabecera
-`X-Forwarded-For`. Cualquier valor anterior lo suministra el cliente y no es de
-fiar, así que tomamos la entrada más a la derecha (`proxy_order='right-most'`): es
-a prueba de spoofing, un `X-Forwarded-For` inyectado por el cliente queda a la
-izquierda y se ignora. Sin cabecera (desarrollo/local o conexión directa) se cae a
-`REMOTE_ADDR`.
+confianza, en el borde—, que escribe al final de `X-Forwarded-For` la IP de quien se
+conecta. Lo que haya a su izquierda, y cualquier otra cabecera (`Client-IP`, `X-Real-IP`…),
+lo puede escribir el cliente. Por eso la IP es siempre la última entrada, también si es
+privada (otro proxy delante, la red de Docker): saltarla para buscar una pública daría
+con una que inventa el cliente. Sin cabecera (desarrollo/local o conexión directa) cuenta
+`REMOTE_ADDR`, y también si la última entrada no es una dirección: tras Caddy es la misma
+para todos, así que el control se endurece en vez de abrirse.
 
 Asume que Caddy es el borde. Si en el futuro se antepone un CDN o balanceador,
 habrá que revisar cuántos proxies de confianza hay delante.
 """
 
-from ipware import get_client_ip
+import ipaddress
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def client_ip(request):
-    # El algoritmo «legacy» de django-ipware 8 (el de la 7): el «modern», el de por defecto,
-    # salta las direcciones que no considera públicas, y entonces devolvería una entrada más
-    # a la izquierda, la que puede inventar el cliente. Lo prueba
-    # test_client_ip_uses_rightmost_forwarded_for_and_is_spoof_safe.
-    ip, _ = get_client_ip(request, proxy_order="right-most", algorithm="legacy")
-    return ip or request.META.get("REMOTE_ADDR", "")
+    remote = request.META.get("REMOTE_ADDR", "")
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").strip()
+    if not forwarded:
+        return remote
+    try:
+        ip = ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip())
+    except ValueError:
+        logger.warning("X-Forwarded-For no termina en una IP: cuenta la de la conexión")
+        return remote
+    # Una IPv4 escrita como IPv6 (::ffff:a.b.c.d) es la misma IP. Sin esto, el límite de
+    # peticiones la agruparía con el prefijo /64 de IPv6, que es el mismo para todas ellas.
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return str(ip)

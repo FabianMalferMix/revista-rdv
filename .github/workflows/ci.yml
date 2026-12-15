@@ -590,6 +590,26 @@ jobs:
           assert sorted(subidos) == ['lectura-40'], 'Caddy no cortó el cuerpo de 70 MB'"
           echo "OK: el panel guarda 40 MB, explica los 55 MB y Caddy corta los 70 MB"
 
+      # El runner llega a Caddy desde una dirección privada, la de la red de Docker, y Caddy la
+      # escribe al final de X-Forwarded-For. Esa es la IP con la que cuentan el límite de
+      # peticiones y el bloqueo del panel: lo que el cliente invente en X-Forwarded-For,
+      # Client-IP o X-Real-IP no le da otro cupo. La búsqueda admite 60 por minuto: en 125
+      # seguidas alguna da 429 aunque la ventana se renueve a mitad.
+      - name: La IP del cliente, la que escribe Caddy
+        run: |
+          busca() {
+            curl -s -o /dev/null -w '%{http_code}\n' -H "X-Forwarded-For: 6.6.6.$1" \
+              -H "Client-IP: 7.7.7.$1" -H "X-Real-IP: 8.8.8.$1" "http://127.0.0.1:8080/buscar/?q=verso" \
+              || true
+          }
+          CODIGOS=$(for i in $(seq 1 125); do busca "$i"; done)
+          [ "$(head -1 <<< "$CODIGOS")" = 200 ] || { echo "FALLO: la búsqueda no responde 200"; exit 1; }
+          OTROS=$(grep -vxE '200|429' <<< "$CODIGOS" | sort | uniq -c || true)
+          [ -z "$OTROS" ] || { echo "FALLO: la búsqueda respondió otros códigos: $OTROS"; exit 1; }
+          grep -qx 429 <<< "$CODIGOS" \
+            || { echo "FALLO: 125 búsquedas, cada una con su IP inventada, y ninguna dio 429"; exit 1; }
+          echo "OK: inventar la IP no da otro cupo: $(grep -cx 429 <<< "$CODIGOS") de 125 búsquedas dieron 429"
+
       - name: Si el release falla, no arranca nada
         run: |
           # Una tabla que ya existe hace fallar la migración inicial de content.

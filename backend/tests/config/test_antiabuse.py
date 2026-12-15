@@ -5,8 +5,9 @@ fallidos (django-axes).
 Pasado el límite, el alta no se guarda y responde la página de siempre, con su aviso (en la del
 boletín, junto al campo y con el correo escrito), y un 429 que dice en Retry-After cuánto falta
 para que se renueve la ventana. La IP de cada cliente es la última de X-Forwarded-For, la que
-añade el proxy, o la de la conexión si no hay proxy; los dos controles la resuelven igual, y
-cada cliente tiene su propio cupo. Los intentos fallidos bloquean la cuenta solo desde esa IP,
+añade el proxy, también si es privada, o la de la conexión si no hay proxy o si esa última no es
+una dirección: nada de lo que escribe el cliente la decide. Los dos controles la resuelven igual,
+y cada cliente tiene su propio cupo. Los intentos fallidos bloquean la cuenta solo desde esa IP,
 aunque llegue la contraseña correcta, y el acierto de otra cuenta desde esa IP no pone el
 contador a cero.
 """
@@ -105,9 +106,9 @@ def test_past_the_limit_the_usual_page_answers_429(client, frozen_rate_limit_win
 
 
 # Caddy añade a la derecha de X-Forwarded-For la IP de quien se conecta; lo de su izquierda lo
-# escribe el cliente. La de la derecha es de documentación (203.0.113.0/24), que ipware no tiene
-# por pública, y las de la izquierda, públicas: un resolutor que saltara las direcciones que no
-# son públicas contaría la que inventa el cliente.
+# escribe el cliente. La de la derecha es de documentación (203.0.113.0/24), que no es pública,
+# y las de la izquierda, públicas: un resolutor que saltara las direcciones que no son públicas
+# contaría la que inventa el cliente.
 CLIENT = "203.0.113.7"
 
 
@@ -157,6 +158,76 @@ def test_rate_limit_buckets_are_isolated_per_client_ip(client, frozen_rate_limit
     )
     assert NewsletterSubscriber.objects.filter(email="b@example.com").exists()
     assert b"Demasiados intentos" not in resp_b.content
+
+
+# Detrás de otro proxy o de la red de Docker, Caddy ve una dirección privada y la escribe al
+# final. El cliente puede inventar, cada vez distinta, la entrada de su izquierda o una cabecera
+# que algunos proxies escriben y Caddy no: si contara alguna de ellas, cada intento tendría un
+# cupo nuevo.
+@pytest.mark.parametrize(
+    "written_by_the_client",
+    [
+        {"HTTP_X_FORWARDED_FOR": "{spoof}, 10.0.0.5"},
+        {"HTTP_X_FORWARDED_FOR": "10.0.0.5", "HTTP_CLIENT_IP": "{spoof}"},
+        {"HTTP_X_FORWARDED_FOR": "10.0.0.5", "HTTP_X_REAL_IP": "{spoof}"},
+    ],
+    ids=["a-su-izquierda", "client-ip", "x-real-ip"],
+)
+def test_a_private_last_entry_is_the_ip_whatever_the_client_writes(
+    client, frozen_rate_limit_window, written_by_the_client
+):
+    def meta(spoof):
+        return {key: value.format(spoof=spoof) for key, value in written_by_the_client.items()}
+
+    for i in range(5):
+        response = _subscribe_from(client, f"ok{i}@example.com", **meta(f"6.6.6.{i}"))
+        assert response.status_code == 302
+    assert _subscribe_from(client, "extra@example.com", **meta("9.9.9.9")).status_code == 429
+    # Otra dirección privada tiene su propio cupo: no cuentan todas como una.
+    other = _subscribe_from(client, "otra@example.com", HTTP_X_FORWARDED_FOR="10.0.0.6")
+    assert other.status_code == 302
+
+
+def test_a_last_entry_that_is_not_an_address_counts_the_connection(
+    client, frozen_rate_limit_window, caplog
+):
+    """Si la última entrada de X-Forwarded-For no es una dirección, cuenta la de la conexión, ni
+    otra entrada ni otra cabecera. Queda en el registro, sin nada de lo que escribió el
+    cliente."""
+
+    def meta(spoof, connection="198.51.100.4"):
+        forwarded = f"{spoof}, no-es-una-ip"
+        return {
+            "HTTP_X_FORWARDED_FOR": forwarded,
+            "HTTP_CLIENT_IP": spoof,
+            "REMOTE_ADDR": connection,
+        }
+
+    for i in range(5):
+        response = _subscribe_from(client, f"ok{i}@example.com", **meta(f"6.6.6.{i}"))
+        assert response.status_code == 302
+    assert _subscribe_from(client, "extra@example.com", **meta("9.9.9.9")).status_code == 429
+    other = _subscribe_from(client, "otra@example.com", **meta("9.9.9.9", "198.51.100.5"))
+    assert other.status_code == 302
+
+    logged = [r for r in caplog.records if r.name == "config.clientip"]
+    assert logged
+    assert {r.levelname for r in logged} == {"WARNING"}
+    text = "\n".join(r.getMessage() for r in logged)
+    for written in ["no-es-una-ip", "6.6.6.", "9.9.9.9", "198.51.100."]:
+        assert written not in text
+
+
+def test_an_ipv4_written_as_ipv6_counts_as_itself(client, frozen_rate_limit_window):
+    """Una IPv4 escrita como IPv6 (::ffff:a.b.c.d) comparte el cupo de esa IPv4, y no el de
+    las demás escritas igual."""
+    for i in range(5):
+        forwarded = f"::ffff:{CLIENT}" if i % 2 else CLIENT
+        response = _subscribe_from(client, f"ok{i}@example.com", HTTP_X_FORWARDED_FOR=forwarded)
+        assert response.status_code == 302
+    extra = _subscribe_from(client, "extra@example.com", HTTP_X_FORWARDED_FOR=f"::ffff:{CLIENT}")
+    other = _subscribe_from(client, "otra@example.com", HTTP_X_FORWARDED_FOR="::ffff:203.0.113.8")
+    assert (extra.status_code, other.status_code) == (429, 302)
 
 
 # ── Bloqueo por cuenta e IP ────────────────────────────────────
