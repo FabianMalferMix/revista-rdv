@@ -172,9 +172,11 @@ def panel_message(opts, message):
             "name": opts.verbose_name if count == 1 else opts.verbose_name_plural,
         }
         if html:
-            # Se marca como seguro lo que se leyó del aviso de Django: lo armó `format_html`, y
-            # ya viene escapado.
-            read = {key: mark_safe(value) for key, value in found.items()}  # nosec B308, B703
+            read = {}
+            for key, value in found.items():
+                # Se marca como seguro lo que se leyó del aviso de Django: lo armó
+                # `format_html`, y ya viene escapado.
+                read[key] = mark_safe(value)  # nosec B308, B703
             return format_html(text, **words, **read)
         return text.format(**words, **found)
     return message
