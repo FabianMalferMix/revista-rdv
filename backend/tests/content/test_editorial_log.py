@@ -3,7 +3,9 @@
 Borrar una pieza deja sus movimientos con el título de la pieza y el nombre de quien los hizo, y
 borrar la cuenta, también. Ni el modelo ni una consulta directa pueden cambiar o borrar una
 entrada. En el panel, una nota lleva como autora a quien la escribe, y las notas ajenas no se
-editan ni se borran. Y una nota no sale del panel: ninguna página pública la enseña.
+editan ni se borran; en una ficha que quien entra no puede editar, no hay cuadro para escribir
+otra, y el «Histórico» nombra cada nota con su fecha en castellano. Y una nota no sale del panel:
+ninguna página pública la enseña.
 """
 
 import pytest
@@ -26,6 +28,7 @@ from apps.content.models import (
 from apps.content.tasks import publish_due_items
 from tests.factories import (
     admin_form_fields,
+    make_poem,
     make_published_article,
     make_published_poem,
     soup,
@@ -146,6 +149,62 @@ def test_another_persons_note_looks_locked_and_says_who_can_change_it(client, ed
     assert notice.get_text(strip=True) == "Solo la puede cambiar quien la escribió"
     assert not mine.has_attr("disabled") and not mine.has_attr("aria-describedby")
     assert page.get_text().count("Solo la puede cambiar quien la escribió") == 1
+
+
+# El prefijo de las notas en el formulario de una pieza.
+NOTES = "content-editorialnote-content_type-object_id"
+
+
+def test_a_read_only_piece_offers_no_empty_note(client, autor, editor):
+    """En «Vista poema», la autora lee las notas, pero no hay un cuadro vacío para escribir otra:
+    no tendría botón para guardarla. En Cambios pedidos sí lo hay, y lo que escribe se guarda."""
+    poem = make_poem(owner=autor, title="Umbral")
+    workflow.perform_transition(poem, "submit", autor)
+    EditorialNote.objects.create(item=poem, author=editor, body="Revisa la tercera estrofa.")
+    url = reverse("admin:content_poem_change", args=[poem.pk])
+    client.force_login(autor)
+
+    page = soup(client, url)
+    assert "Vista poema" in page.select_one("h1").get_text()
+    notes = page.select_one(f"#{NOTES}-group")
+    assert "Revisa la tercera estrofa." in notes.get_text(), "control: se leen las notas"
+    assert notes.select("textarea") == []
+    assert page.select_one(f"[name={NOTES}-TOTAL_FORMS]")["value"] == "1"
+
+    workflow.perform_transition(poem, "request_changes", editor)
+    # Control: en Cambios pedidos hay un cuadro vacío, además de la plantilla oculta con la que
+    # «Agregar nota editorial adicional» suma otros.
+    boxes = soup(client, url).select(f"#{NOTES}-group textarea:not([name*='__prefix__'])")
+    assert [(box["name"], box.get_text(strip=True)) for box in boxes] == [(f"{NOTES}-1-body", "")]
+    data = admin_form_fields(client.get(url).content, "poem_form")
+    data[f"{NOTES}-1-body"] = "Ya la corregí."
+    assert client.post(url, data).status_code == 302
+    assert list(poem.editorial_notes.order_by("pk").values_list("author", "body")) == [
+        (editor.pk, "Revisa la tercera estrofa."),
+        (autor.pk, "Ya la corregí."),
+    ]
+
+
+MONTHS = (
+    "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"
+).split()
+
+
+def test_the_history_names_a_note_with_its_date_in_spanish(client, editor):
+    """El «Histórico» guarda el nombre de la nota sin idioma activo: dice el mismo que la ficha,
+    con la fecha en castellano."""
+    poem = make_poem(owner=editor)
+    url = reverse("admin:content_poem_change", args=[poem.pk])
+    client.force_login(editor)
+    data = admin_form_fields(client.get(url).content, "poem_form")
+    data[f"{NOTES}-0-body"] = "Revisa la tercera estrofa."
+    assert client.post(url, data).status_code == 302
+
+    day = timezone.localtime(EditorialNote.objects.get().created_at)
+    name = f"Nota de editor_test, {day.day} de {MONTHS[day.month - 1]} de {day.year}"
+    assert name in soup(client, url).select_one(f"#{NOTES}-group").get_text()
+    history = soup(client, reverse("admin:content_poem_history", args=[poem.pk]))
+    assert f"“{name}”" in history.select_one("#change-history").get_text()
 
 
 def test_the_migration_copies_title_and_actor_into_existing_entries(migrate):

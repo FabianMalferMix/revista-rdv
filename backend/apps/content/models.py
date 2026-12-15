@@ -9,7 +9,7 @@ from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.formats import date_format
 
 from config import publishing
@@ -842,4 +842,8 @@ class EditorialNote(models.Model):
         author = self.author.get_username() if self.author else "una cuenta borrada"
         if self.created_at is None:
             return f"Nota de {author}"
-        return f"Nota de {author}, {date_format(timezone.localtime(self.created_at))}"
+        # El «Histórico» guarda este nombre sin idioma activo (`construct_change_message`), y la
+        # fecha saldría en inglés: se escribe en el idioma del sitio.
+        with translation.override(settings.LANGUAGE_CODE):
+            day = date_format(timezone.localtime(self.created_at))
+        return f"Nota de {author}, {day}"
