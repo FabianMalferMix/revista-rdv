@@ -1,0 +1,21 @@
+{% extends "admin/actions.html" %}
+{% load i18n %}
+{% comment %}
+   La barra de acciones de una lista: la de Django, con lo que dice de lo que está marcado como
+   lo dice el panel (`selection_note`, `selection_note_all` y `selection_all`, de
+   `PanelWordingMixin`). El contador lo reescribe admin/js/actions.js con cada fila que se marca.
+   Lo demás, tal cual.
+{% endcomment %}
+
+{% block actions-counter %}
+{% if actions_selection_counter %}
+    <span class="action-counter" data-actions-icnt="{{ cl.result_list|length }}">{{ selection_note }}</span>
+    {% if cl.result_count != cl.result_list|length %}
+    <span class="all hidden">{{ selection_note_all }}</span>
+    <span class="question hidden">
+        <a role="button" href="#" title="{{ selection_all.title }}">{{ selection_all.label }}</a>
+    </span>
+    <span class="clear hidden"><a role="button" href="#">{% translate "Clear selection" %}</a></span>
+    {% endif %}
+{% endif %}
+{% endblock %}

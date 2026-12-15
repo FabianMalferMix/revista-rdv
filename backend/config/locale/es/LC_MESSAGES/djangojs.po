@@ -1,6 +1,11 @@
 # Los textos del panel que el proyecto escribe en lugar de los de Django: los del selector doble
-# de las relaciones de varios a varios (admin/js/SelectFilter2.js). Django lee este catálogo
-# después del suyo, y cada entrada de aquí manda sobre la suya con el mismo msgid.
+# de las relaciones de varios a varios (admin/js/SelectFilter2.js) y el contador de lo que está
+# marcado en una lista (admin/js/actions.js). Django lee este catálogo después del suyo, y cada
+# entrada de aquí manda sobre la suya con el mismo msgid.
+#
+# El contador no sabe de qué modelo es la lista: va sin género, igual con una fila marcada que
+# con varias. Lo que pinta el servidor antes de que corra el guion lo dice
+# config/panel_agreement.py, y una prueba comprueba que dicen lo mismo.
 #
 # El selector pone en %s el rótulo del campo, en minúscula y en plural, de un género o del
 # otro: «etiquetas», «participantes», «autores». Ningún texto empieza por él ni lleva un
@@ -69,3 +74,9 @@ msgstr[2] "%s opciones elegidas no visibles"
 
 msgid "(click to clear)"
 msgstr "(clic para quitar el filtro)"
+
+msgid "%(sel)s of %(cnt)s selected"
+msgid_plural "%(sel)s of %(cnt)s selected"
+msgstr[0] "Selección: %(sel)s de %(cnt)s"
+msgstr[1] "Selección: %(sel)s de %(cnt)s"
+msgstr[2] "Selección: %(sel)s de %(cnt)s"

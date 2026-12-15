@@ -9,6 +9,8 @@ género de cada modelo se declara una vez, en `GENDERS`, y de ahí lo leen todos
 - las dos confirmaciones de borrar, la de la ficha y la de la lista, también cuando no se puede
   (`delete_wording` y `delete_selected_wording`), y la acción de borrar de la lista
   (`delete_selected_action`);
+- lo que dice una lista de lo que está marcado, salvo el contador, que va sin género
+  (`selection_wording`);
 - el «Histórico» de lo que se agrega, se cambia o se borra dentro de una ficha
   (`history_message`).
 
@@ -182,26 +184,29 @@ def panel_message(opts, message):
     return message
 
 
-# Las frases de las dos confirmaciones de borrar que nombran el modelo. Las de la ficha nombran
-# además la fila; las de la lista concuerdan también con cuántas filas se marcaron. En una ficha,
-# que la cuenta no pueda borrar lo que caería en cascada no pasa en el panel (ningún modelo con
-# ficha borra en cascada otro con ficha), y esa frase queda la de Django.
+# Las frases de las dos confirmaciones de borrar: el título, la pregunta y lo que dice cuando no
+# se puede. Las de la ficha nombran además la fila; las de la lista concuerdan también con cuántas
+# filas se marcaron. Ni la pregunta ni los botones dan por hecho quién responde. En una ficha, que
+# la cuenta no pueda borrar lo que caería en cascada no pasa en el panel (ningún modelo con ficha
+# borra en cascada otro con ficha), y esa frase queda la de Django.
+_DELETE_BUTTONS = {"confirm": "Sí, eliminar", "cancel": "No, volver"}
 DELETE_WORDING = {
-    "title": "No se puede eliminar {the} {name}",
-    "question": (
-        "¿Está seguro de que quiere borrar {the} {name} “{obj}”? Se borrarán los siguientes "
-        "objetos relacionados:"
-    ),
+    "title": "Eliminar {the} {name}",
+    "cannot_title": "No se puede eliminar {the} {name}",
+    "question": "¿Eliminar {the} {name} “{obj}”? Se borrarán los siguientes objetos relacionados:",
     "protected": (
         "La eliminación {of_the} {name} “{obj}” requeriría eliminar los siguientes objetos "
         "relacionados protegidos:"
     ),
+    **_DELETE_BUTTONS,
 }
+DELETE_SELECTED_ACTION = "Eliminar {the} {name} seleccionad{ending}"
 DELETE_SELECTED_WORDING = {
-    "title": "No se {can} eliminar {the} {name} seleccionad{ending}",
+    "title": DELETE_SELECTED_ACTION,
+    "cannot_title": "No se {can} eliminar {the} {name} seleccionad{ending}",
     "question": (
-        "¿Está seguro de que quiere eliminar {the} {name} seleccionad{ending}? Todos los "
-        "siguientes objetos y sus elementos relacionados serán borrados:"
+        "¿Eliminar {the} {name} seleccionad{ending}? Todos los siguientes objetos y sus elementos "
+        "relacionados serán borrados:"
     ),
     "forbidden": (
         "La eliminación {of_the} {name} seleccionad{ending} resultaría en el borrado de objetos "
@@ -212,8 +217,8 @@ DELETE_SELECTED_WORDING = {
         "La eliminación {of_the} {name} seleccionad{ending} requeriría el borrado de los "
         "siguientes objetos protegidos relacionados:"
     ),
+    **_DELETE_BUTTONS,
 }
-DELETE_SELECTED_ACTION = "Eliminar {the} {name} seleccionad{ending}"
 
 
 def _words(opts, count=1):
@@ -239,6 +244,35 @@ def delete_selected_wording(opts, count):
 def delete_selected_action(opts):
     """El nombre de la acción de borrar de la lista, que sirve para una fila o para varias."""
     return DELETE_SELECTED_ACTION.format(**_words(opts, count=2))
+
+
+# Lo que dice una lista de lo que está marcado. El contador lo escribe admin/js/actions.js al
+# cargar la página y con cada fila que se marca, con el texto de
+# config/locale/es/LC_MESSAGES/djangojs.po: el guion no sabe de qué modelo es la lista, y el
+# contador va sin género. Lo que pinta el servidor antes de que corra el guion dice lo mismo.
+# Cuando las filas no caben en una página, el enlace que las marca todas y lo que se dice después
+# nombran el modelo, concordado.
+SELECTION = {
+    "counter": "Selección: {sel} de {cnt}",
+    "all": "Selección: {the} {total} {name}",
+    "select_all": "Seleccionar {the} {total} {name}",
+    "select_all_title": "Seleccionar {the} {name} de todas las páginas",
+}
+
+
+def selection_wording(opts, shown, total):
+    """Lo que dice la lista del modelo de `opts` de lo que está marcado, con `shown` filas en la
+    página y `total` en todas: el contador sin nada marcado, lo que dice con todas marcadas y el
+    enlace que las marca."""
+    words = _words(opts, total)
+    return {
+        "selection_note": SELECTION["counter"].format(sel=0, cnt=shown),
+        "selection_note_all": SELECTION["all"].format(total=total, **words),
+        "selection_all": {
+            "label": SELECTION["select_all"].format(total=total, **words),
+            "title": SELECTION["select_all_title"].format(**words),
+        },
+    }
 
 
 HISTORY = {

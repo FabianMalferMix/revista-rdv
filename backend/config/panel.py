@@ -9,8 +9,9 @@ rótulos de cada modelo:
 - «Agregar … adicional» lleva el nombre del modelo en minúscula, como va a media frase;
 - bajo un selector doble (`filter_horizontal`) no sale la ayuda de mantener presionado
   «Control», que es de la lista de selección múltiple;
-- los avisos, las confirmaciones de borrar, la acción de borrar de la lista y el «Histórico»
-  concuerdan con el género y el número del modelo que nombran (config/panel_agreement.py).
+- los avisos, las confirmaciones de borrar, la acción de borrar de la lista, lo que dice una
+  lista al marcar todas sus filas y el «Histórico» concuerdan con el género y el número del
+  modelo que nombran, y el contador de lo marcado va sin género (config/panel_agreement.py).
 
 `account_name` nombra una cuenta de solo lectura sin enlazarla, y `moved_message` dice cuántas
 piezas cambiaron de estado.
@@ -40,6 +41,7 @@ from config.panel_agreement import (
     delete_wording,
     history_message,
     panel_message,
+    selection_wording,
 )
 
 
@@ -161,10 +163,21 @@ class PanelWordingMixin:
 
     def render_delete_form(self, request, context):
         wording = delete_wording(self.opts, context["object"])
-        if context["perms_lacking"] or context["protected"]:
-            context["title"] = wording["title"]
+        cannot = context["perms_lacking"] or context["protected"]
+        context["title"] = wording["cannot_title" if cannot else "title"]
         context["wording"] = wording
         return super().render_delete_form(request, context)
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context)
+        # Solo la lista lleva contador: no la página que abre una acción, como la confirmación
+        # de borrar.
+        if isinstance(response, TemplateResponse) and "selection_note" in response.context_data:
+            changelist = response.context_data["cl"]
+            response.context_data.update(
+                selection_wording(self.opts, len(changelist.result_list), changelist.result_count)
+            )
+        return response
 
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -195,8 +208,8 @@ def _worded(delete_selected):
         if isinstance(response, TemplateResponse):
             context = response.context_data
             wording = delete_selected_wording(model_admin.opts, len(context["queryset"]))
-            if context["perms_lacking"] or context["protected"]:
-                context["title"] = wording["title"]
+            cannot = context["perms_lacking"] or context["protected"]
+            context["title"] = wording["cannot_title" if cannot else "title"]
             context["wording"] = wording
         return response
 

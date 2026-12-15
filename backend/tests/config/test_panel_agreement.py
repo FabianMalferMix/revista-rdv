@@ -2,20 +2,25 @@
 su número.
 
 Son los avisos al guardar, al borrar y al pedir una ficha que no existe, las dos confirmaciones
-de borrar (también cuando no se puede), la acción de borrar de la lista y su aviso, y el
-«Histórico» de lo que se agrega, se cambia o se borra dentro de una ficha. Se recorren con un
-modelo femenino (la convocatoria) y uno masculino (el hito), con una fila y con dos. El género de
-cada nombre se declara una vez, en config/panel_agreement.py, y una prueba falla si a un modelo
-del panel le falta.
+de borrar (también cuando no se puede), la acción de borrar de la lista y su aviso, lo que dice
+una lista al marcar todas sus filas y el «Histórico» de lo que se agrega, se cambia o se borra
+dentro de una ficha. Se recorren con un modelo femenino (la convocatoria) y uno masculino (el
+hito), con una fila y con dos. El género de cada nombre se declara una vez, en
+config/panel_agreement.py, y una prueba falla si a un modelo del panel le falta.
+
+El contador de lo marcado va sin género, y las confirmaciones de borrar no dan por hecho quién
+responde: ni la pregunta ni los botones dicen «seguro».
 """
 
 from datetime import timedelta
 from itertools import count
+from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
 from django.contrib import admin
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.staticfiles import finders
 from django.urls import reverse
 from django.utils import timezone
 
@@ -25,7 +30,14 @@ from apps.reviews.models import Work
 from apps.showcase.models import WhereToBuy
 from apps.submissions.models import Call
 from config.panel_agreement import GENDERS
-from tests.factories import admin_form_fields, make_image, make_poem, make_publication, soup
+from tests.factories import (
+    admin_form_fields,
+    admin_js_catalog,
+    make_image,
+    make_poem,
+    make_publication,
+    soup,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -44,14 +56,20 @@ def _messages(response):
     return [" ".join(item.get_text().split()) for item in items]
 
 
-def _call(title="Poesía y ciudad"):
+def _unsaved_call(title):
     now = timezone.now()
-    return Call.objects.create(
+    return Call(
         slug=f"convocatoria-{next(_n)}",
         title=title,
         opens_at=now - timedelta(days=1),
         closes_at=now + timedelta(days=30),
     )
+
+
+def _call(title="Poesía y ciudad"):
+    call = _unsaved_call(title)
+    call.save()
+    return call
 
 
 def _new_call(title="Traducciones"):
@@ -69,12 +87,16 @@ def _milestone(title="Fundación"):
     return Milestone.objects.create(year=2019, title=title)
 
 
-# El modelo femenino y el masculino: cómo se crea una fila, qué manda el formulario de alta y
-# cómo nombra el panel cada cosa.
+# El modelo femenino y el masculino: cómo se crea una fila y muchas, qué manda el formulario de
+# alta y cómo nombra el panel cada cosa.
 CONVOCATORIA = {
+    "model": Call,
     "url": "submissions_call",
     "form": "call_form",
     "make": _call,
+    "make_many": lambda rows: Call.objects.bulk_create(
+        _unsaved_call(f"Convocatoria {n}") for n in range(rows)
+    ),
     "new": _new_call,
     "new_name": "Traducciones",
     "name": "Poesía y ciudad",
@@ -85,11 +107,16 @@ CONVOCATORIA = {
     "the_selected": ("la convocatoria seleccionada", "las convocatorias seleccionadas"),
     "deleted": ("Eliminada 1 convocatoria", "Eliminadas 2 convocatorias"),
     "action": "Eliminar las convocatorias seleccionadas",
+    "the_rows": ("las", "convocatorias"),
 }
 HITO = {
+    "model": Milestone,
     "url": "agenda_milestone",
     "form": "milestone_form",
     "make": _milestone,
+    "make_many": lambda rows: Milestone.objects.bulk_create(
+        Milestone(year=2019, title=f"Hito {n}") for n in range(rows)
+    ),
     "new": lambda: {"year": "2020", "title": "Primer libro"},
     "new_name": "2020 — Primer libro",
     "name": "2019 — Fundación",
@@ -100,6 +127,7 @@ HITO = {
     "the_selected": ("el hito seleccionado", "los hitos seleccionados"),
     "deleted": ("Eliminado 1 hito", "Eliminados 2 hitos"),
     "action": "Eliminar los hitos seleccionados",
+    "the_rows": ("los", "hitos"),
 }
 MODELS = pytest.mark.parametrize("model", [CONVOCATORIA, HITO], ids=["femenino", "masculino"])
 
@@ -164,16 +192,40 @@ def test_a_missing_row_says_the_model_with_its_gender(client, editor, model):
     ]
 
 
+def _confirmation(page):
+    """Lo que dice una confirmación de borrar, como se lee: su título en la página y en la
+    pestaña, el final de la miga de pan, la pregunta y los dos botones."""
+    form = page.select_one("#content form")
+    return {
+        "title": _text(page.select_one("#content h1")),
+        "tab": page.title.get_text().split(" | ")[0],
+        "breadcrumb": _text(page.select_one(".breadcrumbs")).split(" › ")[-1],
+        "question": _text(page.select_one("#content p")),
+        "buttons": (form.select_one('[type="submit"]')["value"], _text(form.select_one("a"))),
+    }
+
+
+def _assumes_who_answers(page):
+    return "segur" in _text(page.select_one("#content")).lower()
+
+
 @MODELS
 def test_deleting_a_row_says_the_model_with_its_gender(client, editor, model):
     client.force_login(editor)
     url = reverse(f"admin:{model['url']}_delete", args=[model["make"]().pk])
     the = model["the"].lower()
 
-    assert (
-        f"¿Está seguro de que quiere borrar {the} “{model['name']}”? Se borrarán los siguientes "
-        "objetos relacionados:"
-    ) in _text(soup(client, url).select_one("#content"))
+    page = soup(client, url)
+    assert _confirmation(page) == {
+        "title": f"Eliminar {the}",
+        "tab": f"Eliminar {the}",
+        "breadcrumb": "Eliminar",
+        "question": (
+            f"¿Eliminar {the} “{model['name']}”? Se borrarán los siguientes objetos relacionados:"
+        ),
+        "buttons": ("Sí, eliminar", "No, volver"),
+    }
+    assert not _assumes_who_answers(page)
     assert _messages(client.post(url, {"post": "yes"}, follow=True)) == [
         f"{model['the']} “{model['name']}” fue eliminad{model['ending']} correctamente."
     ]
@@ -198,14 +250,77 @@ def test_deleting_from_the_list_says_the_model_with_its_gender_and_number(client
 
     for rows, selected in zip(([one], [two, three]), model["the_selected"], strict=True):
         page = BeautifulSoup(_delete_from_the_list(client, model, rows).content, "html.parser")
-        assert (
-            f"¿Está seguro de que quiere eliminar {selected}? Todos los siguientes objetos y sus "
-            "elementos relacionados serán borrados:"
-        ) in _text(page.select_one("#content"))
+        assert _confirmation(page) == {
+            "title": f"Eliminar {selected}",
+            "tab": f"Eliminar {selected}",
+            "breadcrumb": f"Eliminar {selected}",
+            "question": (
+                f"¿Eliminar {selected}? Todos los siguientes objetos y sus elementos relacionados "
+                "serán borrados:"
+            ),
+            "buttons": ("Sí, eliminar", "No, volver"),
+        }
+        assert not _assumes_who_answers(page)
 
     for rows, deleted in zip(([one], [two, three]), model["deleted"], strict=True):
         response = _delete_from_the_list(client, model, rows, post="yes")
         assert _messages(response) == [f"{deleted} correctamente."]
+
+
+def _selection(page):
+    """Lo que dice la barra de acciones de una lista de lo que está marcado, como la pinta el
+    servidor: el contador y, si las filas no caben en una página, el enlace que las marca todas,
+    con su título, y lo que dice la lista después."""
+    bar = page.select_one("#changelist-form .actions")
+    link = bar.select_one(".question a")
+    every = bar.select_one(".all")
+    return {
+        "counter": _text(bar.select_one(".action-counter")),
+        "mark_every_row": link and (_text(link), link["title"]),
+        "every_row_marked": every and _text(every),
+    }
+
+
+@MODELS
+def test_a_list_counts_what_is_marked_without_gender(client, editor, model):
+    """El contador lo pinta el servidor y lo reescribe admin/js/actions.js con el catálogo que
+    recibe la página, con cada fila que se marca: los dos dicen lo mismo, sin género. Una lista
+    que cabe en una página no ofrece marcar las de las demás."""
+    for title in ("Uno", "Dos", "Tres"):
+        model["make"](title)
+    client.force_login(editor)
+    page = soup(client, reverse(f"admin:{model['url']}_changelist"))
+    assert _selection(page) == {
+        "counter": "Selección: 0 de 3",
+        "mark_every_row": None,
+        "every_row_marked": None,
+    }
+
+    # El guion escribe el texto que el catálogo da a este msgid, con las filas marcadas y las de
+    # la página.
+    script = Path(finders.find("admin/js/actions.js")).read_text(encoding="utf-8")
+    assert "ngettext('%(sel)s of %(cnt)s selected', '%(sel)s of %(cnt)s selected', sel)" in script
+    forms = admin_js_catalog(client, page)["%(sel)s of %(cnt)s selected"]
+    assert set(forms) == {"Selección: %(sel)s de %(cnt)s"}, forms
+    assert forms[0] % {"sel": 0, "cnt": 3} == _selection(page)["counter"]
+
+
+@MODELS
+def test_a_long_list_offers_to_mark_every_row_with_its_gender_and_number(client, editor, model):
+    per_page = admin.site.get_model_admin(model["model"]).list_per_page
+    rows = per_page + 50
+    model["make_many"](rows)
+    the, name = model["the_rows"]
+    client.force_login(editor)
+    page = soup(client, reverse(f"admin:{model['url']}_changelist"))
+    assert _selection(page) == {
+        "counter": f"Selección: 0 de {per_page}",
+        "mark_every_row": (
+            f"Seleccionar {the} {rows} {name}",
+            f"Seleccionar {the} {name} de todas las páginas",
+        ),
+        "every_row_marked": f"Selección: {the} {rows} {name}",
+    }
 
 
 def _list_confirmation(client, admin_url, rows):
