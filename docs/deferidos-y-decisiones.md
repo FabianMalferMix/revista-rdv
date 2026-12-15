@@ -39,12 +39,16 @@ cerraron con **P0+P1+P2 y los accionables de P3 completos, CI verde**. La vigent
 ### Decisiones técnicas transversales
 
 - **D1 — Resolución de IP unificada tras el proxy** (`config/clientip.py`). Un único
-  resolver `client_ip` (django-ipware, `proxy_order='right-most'`) lo comparten
+  resolver `client_ip` (la última entrada de `X-Forwarded-For`) lo comparten
   `django-ratelimit` (`RATELIMIT_IP_META_KEY`) y `django-axes` (`AXES_CLIENT_IP_CALLABLE`)
   para que ambos cuenten por la misma IP. *Porqué:* toma la IP que Caddy añade al final
   de `X-Forwarded-For` (a prueba de spoofing). **Supuesto crítico:** Caddy es el ÚNICO
   proxy de borde. **Si se antepone un CDN/balanceador, hay que revisar cuántos proxies
   de confianza hay** (el right-most dejaría de ser la IP real del cliente).
+  *Nota del 2026-12-15:* desde B116 es una función propia, sin django-ipware. Su algoritmo
+  por defecto se salta las direcciones que no son públicas y se queda con una que escribe el
+  cliente; el que se usaba, «legacy», pasaba a `Client-IP` si la última era privada, y la 9 lo
+  declara obsoleto. La última entrada cuenta aunque sea privada, y ninguna otra cabecera.
 
 - **D3 — Búsqueda insensible a acentos** (`unaccent`). Implementado: la migración
   `content.0016` crea la configuración de búsqueda `spanish_unaccent` (la española, con
