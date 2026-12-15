@@ -2,7 +2,7 @@
 
 > **Fuente:** [`docs/auditoria-codigo.md`](auditoria-codigo.md), commit `38fdf03` (2026-10-27), con 113 hallazgos.
 > **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11; C36, el 2026-11-10, y C37, el 2026-12-14. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
-> **Avance:** 115 de 115 tickets cerrados (de los 115: 60 S, 51 M y 4 L). Antes del lanzamiento son imprescindibles 39: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django.
+> **Avance:** 115 de 117 tickets cerrados (de los 117: 61 S, 52 M y 4 L). Antes del lanzamiento son imprescindibles 40: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346).
 
 ## Cómo se usa
 
@@ -225,6 +225,13 @@
 | B113 | Borrar una convocatoria avisa de sus propuestas | — | S | no | hecho (#351) |
 | B114 | Los textos del panel concuerdan en género y número | — | M | no | hecho (#352) |
 | B115 | La selección de las listas y las confirmaciones de borrar | — | S | no | hecho (#354) |
+
+**Tanda 10 — Dependencias que no se actualizan solas**
+
+| Ticket | Qué | Depende de | Tamaño | Lanzamiento | Estado |
+| --- | --- | --- | --- | --- | --- |
+| B116 | La IP del cliente, solo la que escribe Caddy | — | S | sí | pendiente |
+| B117 | sentry-sdk 3, sin cambiar lo que llega a Sentry | — | M | no | pendiente |
 
 ## 3. Tickets
 
@@ -2199,6 +2206,59 @@ Los dos handlers de `gunicorn.conf.py` tampoco llevan el filtro, y no lo necesit
 - Una prueba por HTTP recorre la selección de una lista de más de 100 filas y las dos confirmaciones de borrar, con un modelo femenino y uno masculino.
 - El contador que escribe el guion también tiene su prueba.
 
+### Tanda 10 — Dependencias que no se actualizan solas
+
+Dos PR de Dependabot, abiertos el 2026-12-14, que no se pueden fusionar tal cual: los dos fallan en el CI y piden cambios en el código. Cada ticket cierra el suyo apuntando a su propio PR.
+
+#### B116 · La IP del cliente, solo la que escribe Caddy
+
+**Hallazgos:** fuera de la auditoría: el PR #345 de Dependabot, revisado el 2026-12-15 · **Depende de:** — · **Tamaño:** S · **Lanzamiento:** sí · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`1906762`):
+
+- `config/clientip.py` resuelve la IP con la que cuentan el límite de tasa y el bloqueo de axes. Usa a propósito el algoritmo «legacy» de django-ipware: el de por defecto se salta las direcciones privadas y se queda con una entrada más a la izquierda de `X-Forwarded-For`, que puede escribir el cliente.
+- django-ipware 9 (PR #345) declara obsoleto ese algoritmo y lo quitará en una versión mayor. Su aviso es un error en las pruebas: con la 9, la suite da 165 fallos y 2 errores.
+- La 9.0.0 corrige el aviso de seguridad GHSA-4wmw-3q4r-jq9c, de gravedad alta, del 2026-11-29. Afecta a la 8 con el algoritmo por defecto y `proxy_count` o `proxy_trusted_ips`, que no usamos. Pero pip-audit marca por versión: cuando el aviso llegue a su base de datos, el CI fallará en todos los PR.
+- Con «legacy», si la última dirección de `X-Forwarded-For` es privada, la IP sale de `Client-IP`, una cabecera que escribe el cliente.
+  - Detrás de Caddy, quien llega desde internet trae una dirección pública, así que hoy no pasa.
+  - Si Caddy llega a ver una dirección privada (otro proxy delante, o la red de Docker), cualquiera elige la IP con la que cuentan el límite de tasa y el bloqueo.
+
+**Alcance.**
+
+- La IP es la última entrada de `X-Forwarded-For`, la que escribe Caddy, también si es privada. Ninguna otra cabecera la decide. Sin `X-Forwarded-For`, la de la conexión (`REMOTE_ADDR`).
+- Sin el algoritmo «legacy». La forma se decide al hacerlo y va para el veto del dueño:
+  - el algoritmo por defecto de la 9, si con `X-Forwarded-For` como única cabecera da esa entrada;
+  - si no, una función propia en `config/clientip.py`, sin django-ipware.
+- El PR #345 se cierra apuntando al propio.
+
+**Hecho cuando.**
+
+- La prueba de suplantación cubre, además de lo que ya cubre, una última entrada privada, una `Client-IP` y una `X-Real-IP` del cliente, y una última entrada que no es una dirección: en ningún caso la IP sale de otra entrada de la lista ni de otra cabecera.
+- La suite pasa sin el aviso de obsolescencia, y el CI, con pip-audit, está en verde.
+
+#### B117 · sentry-sdk 3, sin cambiar lo que llega a Sentry
+
+**Hallazgos:** fuera de la auditoría: el PR #346 de Dependabot, revisado el 2026-12-15 · **Depende de:** — · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** sentry-sdk 3 (PR #346) es un salto mayor:
+
+- La aplicación no arranca. `config/redaction.py` arma su lista de claves sensibles sobre `DEFAULT_DENYLIST`, del módulo `sentry_sdk.scrubber`, que la 3 quitó. El logging importa ese archivo al arrancar, así que fallan los cinco jobs del CI que levantan la aplicación.
+- La guía de migración de la 3 trae otros dos cambios que tocan lo que hoy se garantiza:
+  - La integración de logging ya no se activa sola, y sin ella un `logger.exception` deja de llegar a Sentry. Al activarla, manda además cada registro de nivel INFO o más como «log» de Sentry, salvo que se apague.
+  - La integración de Django anota por defecto las operaciones de caché con su clave. La del contador del límite de tasa es el hash de la IP por el que B97 apagó la integración de Redis. Solo sale con `SENTRY_TRACES_SAMPLE_RATE` mayor que 0.
+- `config/sentry.py` ya dice qué se recoge con `data_collection`, que es la forma de la 3.
+
+**Alcance.**
+
+- sentry-sdk 3 a mano: el techo de `requirements.in` y los dos lockfiles. El PR #346 se cierra apuntando al propio.
+- La lista de claves sensibles es nuestra, con lo que hoy trae `DEFAULT_DENYLIST`.
+- A Sentry llega lo mismo que hoy y nada más: los errores, también los de `logger.exception`, como eventos, sin «logs» de Sentry y sin las claves de la caché.
+
+**Hecho cuando.**
+
+- Las pruebas de `tests/config/test_sentry_redaction.py` pasan con la 3. Ya fallan si un error del alta o del correo no llega a Sentry, o si llega con datos de una persona.
+- Una prueba nueva, con las trazas activadas, falla si sale un «log» de Sentry o la clave de una caché.
+
 ## 4. Cobertura de los hallazgos
 
 Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda cerrado cuando todos sus tickets lo están. Si un ticket cubre solo una parte, su ficha dice cuál.
@@ -2218,7 +2278,7 @@ Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda c
 - **Dominio editorial: flujo de estados, visibilidad, permisos y admin (DOM):** DOM-1 → B17 · DOM-2 → B16 · DOM-3 → B18 · DOM-4 → B37 · DOM-5 → B39 · DOM-6 → B48
 - **Herramientas de desarrollo, datos de demostración y salud del repositorio (HER):** HER-1 → B07 · HER-2 → B07, B63 · HER-3 → B64 · HER-4 → B52 · HER-5 → B64 · HER-6 → B62 · HER-7 → B01, B62 · HER-8 → B01, B03, B41, B65
 - **Auditorías complementarias: accesibilidad y permanencia de las URL (COM):** COM-1 → B28 · COM-2 → B55 · COM-3 → B51 · COM-4 → B54 · COM-5 → B28 · COM-6 → B29 · COM-7 → B54 · COM-8 → B28 · COM-9 → B28, B29 · COM-10 → B54 · COM-11 → B56 · COM-12 → B02, B28
-- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115
+- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117
 
 ## 5. Lo diferido
 
