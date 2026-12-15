@@ -1,10 +1,20 @@
 {% extends "admin/delete_selected_confirmation.html" %}
-{% load i18n l10n %}
+{% load i18n l10n admin_urls %}
 {% comment %}
    La confirmación de borrar las filas marcadas en la lista: la de Django, con las frases que
-   nombran el modelo concordadas con su género y con cuántas filas son (`wording`, de la acción
-   de borrar de `PanelWordingMixin`). Lo demás, tal cual.
+   nombran el modelo concordadas con su género y con cuántas filas son, y los botones, que dicen
+   lo que hacen (`wording`, de la acción de borrar de `PanelWordingMixin`, que también pone el
+   título). La miga de pan termina en lo que se borra, como el título. Lo demás, tal cual.
 {% endcomment %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {{ wording.title }}
+</div>
+{% endblock %}
 
 {% block content %}
 {% if perms_lacking %}
@@ -27,8 +37,8 @@
     {% endfor %}
     <input type="hidden" name="action" value="delete_selected">
     <input type="hidden" name="post" value="yes">
-    <input type="submit" value="{% translate 'Yes, I’m sure' %}">
-    <a href="#" class="button cancel-link">{% translate "No, take me back" %}</a>
+    <input type="submit" value="{{ wording.confirm }}">
+    <a href="#" class="button cancel-link">{{ wording.cancel }}</a>
     </div>
     </form>
 {% endif %}

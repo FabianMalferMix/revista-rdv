@@ -2,7 +2,8 @@
 {% load i18n %}
 {% comment %}
    La confirmación de borrar una fila desde su ficha: la de Django, con las frases que nombran el
-   modelo concordadas con su género (`wording`, de `PanelWordingMixin`). Lo demás, tal cual.
+   modelo concordadas con su género y los botones, que dicen lo que hacen (`wording`, de
+   `PanelWordingMixin`, que también pone el título). Lo demás, tal cual.
    La de una fila que arrastraría otras que la cuenta no puede borrar queda la de Django: no
    pasa en el panel, porque ningún modelo con ficha borra en cascada otro con ficha.
 {% endcomment %}
@@ -22,8 +23,8 @@
     <input type="hidden" name="post" value="yes">
     {% if is_popup %}<input type="hidden" name="{{ is_popup_var }}" value="1">{% endif %}
     {% if to_field %}<input type="hidden" name="{{ to_field_var }}" value="{{ to_field }}">{% endif %}
-    <input type="submit" value="{% translate 'Yes, I’m sure' %}">
-    <a href="#" class="button cancel-link">{% translate "No, take me back" %}</a>
+    <input type="submit" value="{{ wording.confirm }}">
+    <a href="#" class="button cancel-link">{{ wording.cancel }}</a>
     </div>
     </form>
 {% endblock %}

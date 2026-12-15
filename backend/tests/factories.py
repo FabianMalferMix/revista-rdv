@@ -5,6 +5,7 @@ la prueba que las llama lleva su marca `django_db`.
 """
 
 import itertools
+import json
 import secrets
 from contextlib import contextmanager
 from datetime import timedelta
@@ -227,6 +228,13 @@ def soup(client, url, **kwargs):
     response = client.get(url, **kwargs)
     assert response.status_code == 200, f"GET {url}: {response.status_code}"
     return BeautifulSoup(response.content, "html.parser")
+
+
+def admin_js_catalog(client, page):
+    """El catálogo que carga una página del panel para sus guiones, como lo recibe el navegador."""
+    script = client.get(page.select_one('script[src$="/jsi18n/"]')["src"]).content.decode()
+    start = script.index("const newcatalog = ") + len("const newcatalog = ")
+    return json.JSONDecoder().raw_decode(script, start)[0]
 
 
 def streamed(response):

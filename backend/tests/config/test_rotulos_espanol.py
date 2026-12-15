@@ -13,7 +13,6 @@ enseña hoy.
 
 import ast
 import gettext
-import json
 import re
 from datetime import datetime
 
@@ -42,7 +41,7 @@ from apps.content.models import (
 from apps.people.models import Contributor
 from apps.reviews.models import Work
 from apps.submissions.models import Submission
-from tests.factories import admin_form_fields, make_article, make_poem, soup
+from tests.factories import admin_form_fields, admin_js_catalog, make_article, make_poem, soup
 
 pytestmark = pytest.mark.django_db
 
@@ -496,20 +495,13 @@ def test_the_log_names_each_state_like_the_rest_of_the_panel(client, editor, aut
 JS_CATALOG = settings.BASE_DIR / "config" / "locale" / "es" / "LC_MESSAGES" / "djangojs"
 
 
-def _admin_js_catalog(client, page):
-    """El catálogo que carga una página del panel para sus guiones, como lo recibe el navegador."""
-    script = client.get(page.select_one('script[src$="/jsi18n/"]')["src"]).content.decode()
-    start = script.index("const newcatalog = ") + len("const newcatalog = ")
-    return json.JSONDecoder().raw_decode(script, start)[0]
-
-
 def test_the_double_selector_reads_in_spanish(client, editor):
     """El selector doble de las etiquetas, con sus textos tal como los arma
     admin/js/SelectFilter2.js: el rótulo del campo («etiquetas») en lugar de %s."""
     client.force_login(editor)
     page = soup(client, reverse("admin:content_article_add"))
     label = page.select_one("select#id_tags")["data-field-name"]
-    catalog = _admin_js_catalog(client, page)
+    catalog = admin_js_catalog(client, page)
     texts = {
         "Available %s": "Lista de etiquetas disponibles",
         'Choose %s by selecting them and then select the "Choose" arrow button.': (
