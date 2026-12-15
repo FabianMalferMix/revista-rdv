@@ -200,6 +200,15 @@ class EditorialNoteInline(GenericTabularInline):
         formset = super().get_formset(request, obj, **kwargs)
         return type(formset.__name__, (formset,), {"request": request})
 
+    def get_extra(self, request, obj=None, **kwargs):
+        # En una ficha que quien entra no puede editar no hay fila para escribir una nota. Django
+        # le quita la fila nueva a un inline así después de armar sus formularios, y quien no
+        # puede cambiar las notas la vería vacía y sin botón para guardarla.
+        piece_admin = self.admin_site.get_model_admin(self.parent_model)
+        if obj is not None and not piece_admin.has_change_permission(request, obj):
+            return 0
+        return super().get_extra(request, obj, **kwargs)
+
 
 class EditorialTransitionInline(GenericTabularInline):
     model = EditorialTransition
