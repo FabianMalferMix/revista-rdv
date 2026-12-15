@@ -156,17 +156,13 @@ def test_the_account_selectors_keep_their_own_help(client, groups):
     assert "Mantenga presionado" not in user_page.get_text() + group_page.get_text()
 
 
-def test_every_admin_with_inlines_or_double_selectors_says_them_like_the_panel():
-    concerned = {
-        model._meta.label: model_admin
-        for model, model_admin in admin.site._registry.items()
-        if model_admin.inlines or model_admin.filter_horizontal or model_admin.filter_vertical
-    }
-    # Control: llega a las fichas de los textos, de las cuentas y de los grupos.
-    assert {"content.Article", "auth.User", "auth.Group"} <= set(concerned), sorted(concerned)
+def test_every_admin_says_djangos_texts_like_the_panel():
+    admins = {model._meta.label: model_admin for model, model_admin in admin.site._registry.items()}
+    # Control: llega a las fichas del proyecto, a las de las cuentas y a las de axes.
+    assert {"submissions.Call", "auth.User", "axes.AccessLog"} <= set(admins), sorted(admins)
     missing = sorted(
         label
-        for label, model_admin in concerned.items()
+        for label, model_admin in admins.items()
         if not isinstance(model_admin, PanelWordingMixin)
     )
     assert not missing, "fichas con los textos de Django: " + ", ".join(missing)

@@ -4,13 +4,13 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
 
-from config.panel import account_name, moved_message
+from config.panel import PanelWordingMixin, account_name, moved_message
 
 from .models import Call, Submission
 
 
 @admin.register(Call)
-class CallAdmin(admin.ModelAdmin):
+class CallAdmin(PanelWordingMixin, admin.ModelAdmin):
     """Borrar una convocatoria no borra sus envíos: se quedan sin ella. Las dos confirmaciones, la
     de la ficha y la de la acción de la lista, dicen cuántos."""
 
@@ -74,7 +74,7 @@ def _move_to(status):
 
 
 @admin.register(Submission)
-class SubmissionAdmin(admin.ModelAdmin):
+class SubmissionAdmin(PanelWordingMixin, admin.ModelAdmin):
     """Lo que mandó la autora no se reescribe en el panel, y el estado cambia solo con las
     acciones, que fechan la resolución (la purga cuenta desde ella) y dejan constancia."""
 

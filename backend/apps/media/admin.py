@@ -11,7 +11,7 @@ from .models import MediaAsset, Recording
 
 
 @admin.register(MediaAsset)
-class MediaAssetAdmin(AccountColumnsMixin, admin.ModelAdmin):
+class MediaAssetAdmin(PanelWordingMixin, AccountColumnsMixin, admin.ModelAdmin):
     list_display = ["__str__", "used_in", "width", "height", "uploaded_by", "created_at"]
     account_columns = ["uploaded_by"]
     search_fields = ["alt_text", "caption", "credit"]

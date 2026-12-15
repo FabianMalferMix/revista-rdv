@@ -1,0 +1,35 @@
+{% extends "admin/delete_selected_confirmation.html" %}
+{% load i18n l10n %}
+{% comment %}
+   La confirmación de borrar las filas marcadas en la lista: la de Django, con las frases que
+   nombran el modelo concordadas con su género y con cuántas filas son (`wording`, de la acción
+   de borrar de `PanelWordingMixin`). Lo demás, tal cual.
+{% endcomment %}
+
+{% block content %}
+{% if perms_lacking %}
+    <p>{{ wording.forbidden }}</p>
+    <ul>{{ perms_lacking|unordered_list }}</ul>
+{% elif protected %}
+    <p>{{ wording.protected }}</p>
+    <ul>{{ protected|unordered_list }}</ul>
+{% else %}
+    <p>{{ wording.question }}</p>
+    {% include "admin/includes/object_delete_summary.html" %}
+    <h2>{% translate "Objects" %}</h2>
+    {% for deletable_object in deletable_objects %}
+        <ul>{{ deletable_object|unordered_list }}</ul>
+    {% endfor %}
+    <form method="post">{% csrf_token %}
+    <div>
+    {% for obj in queryset %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk|unlocalize }}">
+    {% endfor %}
+    <input type="hidden" name="action" value="delete_selected">
+    <input type="hidden" name="post" value="yes">
+    <input type="submit" value="{% translate 'Yes, I’m sure' %}">
+    <a href="#" class="button cancel-link">{% translate "No, take me back" %}</a>
+    </div>
+    </form>
+{% endif %}
+{% endblock %}
