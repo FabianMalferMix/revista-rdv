@@ -1,14 +1,16 @@
 """El panel de Django, como el resto del panel: lo que dice y lo que deja ver de las cuentas.
 
-Django arma algunos textos del panel con el nombre interno de un campo o con una mayúscula a
-media frase. `PanelWordingMixin`, en cada ModelAdmin con inlines o con selectores dobles, los
-dice con los rótulos de cada modelo:
+Django arma algunos textos del panel con el nombre interno de un campo, con una mayúscula a
+media frase o en masculino. `PanelWordingMixin`, en cada ModelAdmin del panel, los dice con los
+rótulos de cada modelo:
 
 - un dato repetido entre las filas de un inline se nombra por el rótulo de su campo, y no se
   nombra la pieza a la que pertenecen todas las filas;
 - «Agregar … adicional» lleva el nombre del modelo en minúscula, como va a media frase;
 - bajo un selector doble (`filter_horizontal`) no sale la ayuda de mantener presionado
-  «Control», que es de la lista de selección múltiple.
+  «Control», que es de la lista de selección múltiple;
+- los avisos, las confirmaciones de borrar, la acción de borrar de la lista y el «Histórico»
+  concuerdan con el género y el número del modelo que nombran (config/panel_agreement.py).
 
 `account_name` nombra una cuenta de solo lectura sin enlazarla, y `moved_message` dice cuántas
 piezas cambiaron de estado.
@@ -17,7 +19,7 @@ Las cuentas solo las ve quien las administra. Aun así, `PanelSite` deja que qui
 ficha el campo de una cuenta la busque por su nombre de usuario. `AccountColumnsMixin` le quita a
 quien solo lee un modelo las columnas de la lista que nombran una cuenta.
 
-tests/config/test_panel.py lo vigila.
+tests/config/test_panel.py y tests/config/test_panel_agreement.py lo vigilan.
 """
 
 import json
@@ -28,8 +30,17 @@ from django.contrib.admin.exceptions import NotRegistered
 from django.contrib.admin.views.autocomplete import AutocompleteJsonView
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.contrib.auth import get_user_model
+from django.template.response import TemplateResponse
 from django.utils.text import get_text_list
 from django.utils.translation import gettext
+
+from config.panel_agreement import (
+    delete_selected_action,
+    delete_selected_wording,
+    delete_wording,
+    history_message,
+    panel_message,
+)
 
 
 class PanelAutocompleteView(AutocompleteJsonView):
@@ -123,7 +134,8 @@ class InlineAdminFormSet(helpers.InlineAdminFormSet):
 
 
 class PanelWordingMixin:
-    """Los textos del panel que arma Django, con los rótulos de cada modelo."""
+    """Los textos del panel que arma Django, con los rótulos de cada modelo y concordados con su
+    género y su número."""
 
     def get_formsets_with_inlines(self, request, obj=None):
         for formset, inline in super().get_formsets_with_inlines(request, obj):
@@ -143,6 +155,52 @@ class PanelWordingMixin:
         if formfield is not None and isinstance(formfield.widget, FilteredSelectMultiple):
             formfield.help_text = kwargs.get("help_text", db_field.help_text)
         return formfield
+
+    def message_user(self, request, message, *args, **kwargs):
+        super().message_user(request, panel_message(self.opts, message), *args, **kwargs)
+
+    def render_delete_form(self, request, context):
+        wording = delete_wording(self.opts, context["object"])
+        if context["perms_lacking"] or context["protected"]:
+            context["title"] = wording["title"]
+        context["wording"] = wording
+        return super().render_delete_form(request, context)
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if "delete_selected" in actions:
+            delete_selected, name, _description = actions["delete_selected"]
+            actions[name] = (_worded(delete_selected), name, delete_selected_action(self.opts))
+        return actions
+
+    def history_view(self, request, object_id, extra_context=None):
+        response = super().history_view(request, object_id, extra_context)
+        if isinstance(response, TemplateResponse):
+            # La plantilla pinta `get_change_message()` de cada entrada, que devuelve tal cual un
+            # texto que no es una lista en JSON: se le da ya dicho. No se guarda.
+            page = response.context_data["action_list"]
+            page.object_list = list(page.object_list)
+            for entry in page.object_list:
+                entry.change_message = history_message(entry.change_message)
+        return response
+
+
+def _worded(delete_selected):
+    """La acción de borrar de la lista, con las frases de su confirmación concordadas con el
+    modelo y con cuántas filas se marcaron."""
+
+    def delete_selected_worded(model_admin, request, queryset):
+        response = delete_selected(model_admin, request, queryset)
+        # Solo la confirmación es una página: después de borrar, la acción no devuelve nada.
+        if isinstance(response, TemplateResponse):
+            context = response.context_data
+            wording = delete_selected_wording(model_admin.opts, len(context["queryset"]))
+            if context["perms_lacking"] or context["protected"]:
+                context["title"] = wording["title"]
+            context["wording"] = wording
+        return response
+
+    return delete_selected_worded
 
 
 def account_name(model, field_name):

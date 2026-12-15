@@ -456,14 +456,14 @@ class PoemAdmin(EditorialItemAdmin):
 
 
 @admin.register(Section)
-class SectionAdmin(FrozenSlugAdminMixin, admin.ModelAdmin):
+class SectionAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin):
     list_display = ["name", "position"]
     search_fields = ["name"]
     prepopulated_fields = {"slug": ("name",)}
 
 
 @admin.register(Tag)
-class TagAdmin(FrozenSlugAdminMixin, admin.ModelAdmin):
+class TagAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin):
     search_fields = ["name"]
     prepopulated_fields = {"slug": ("name",)}
 
@@ -500,7 +500,7 @@ class CollectionAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin)
 
 
 @admin.register(Page)
-class PageAdmin(CopiesRemoteImagesMixin, FrozenSlugAdminMixin, admin.ModelAdmin):
+class PageAdmin(CopiesRemoteImagesMixin, FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin):
     form = PageAdminForm
     list_display = ["title", "status"]
     list_filter = ["status"]

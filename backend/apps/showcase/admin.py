@@ -54,14 +54,14 @@ class PublicationAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin
 
 
 @admin.register(PressMention)
-class PressMentionAdmin(admin.ModelAdmin):
+class PressMentionAdmin(PanelWordingMixin, admin.ModelAdmin):
     list_display = ["outlet", "title", "kind", "published_on", "published"]
     list_filter = ["published", "kind"]
     search_fields = ["title", "outlet", "author", "quote"]
 
 
 @admin.register(Partner)
-class PartnerAdmin(admin.ModelAdmin):
+class PartnerAdmin(PanelWordingMixin, admin.ModelAdmin):
     list_display = ["name", "kind", "active"]
     list_filter = ["active", "kind"]
     search_fields = ["name", "description"]

@@ -6,7 +6,9 @@ vista con el nombre de uno de sus parámetros opcionales (una `cejilla`) se pint
 pidió. Lo que hoy da un procesador de contexto (`site_profile`, las redes, la sub-fila, el mapa)
 también se le pasa por su nombre. Aquí se lee el bloque de cada parcial y se comprueba
 con el motor de Django cada `{% include %}` del sitio, también los que van dentro de bloques,
-bucles y condiciones. Y cada parcial se pinta con lo que declara y nada más: la suite usa
+bucles y condiciones. Las plantillas del panel incluyen además alguna de Django, como el resumen
+de lo que se borra: no son parciales del sitio, no declaran nada y Django las pinta con el
+contexto de su página. Y cada parcial se pinta con lo que declara y nada más: la suite usa
 `string_if_invalid`, así que una variable que la parcial lee sin declararla hace fallar la prueba.
 Las que pinta una etiqueta de inclusión se pintan con lo que devuelve su etiqueta, que también
 tiene que ser lo que declaran.
@@ -126,9 +128,13 @@ def test_every_include_of_a_partial_passes_its_contract():
     assert FIRST <= set(contracts), f"sin contrato: {FIRST - set(contracts)}"
     card = contracts["partials/_article_card.html"]
     assert card["a"] is True and card["nivel"] is False
-    problems, seen = [], set()
+    site = {name for _, name in _template_names()}
+    problems, seen, foreign = [], set(), set()
     for template, node in _includes():
         partial = node.template.var
+        if partial not in site:
+            foreign.add((template, partial))
+            continue
         if partial not in contracts:
             problems.append(f"{template} incluye {partial}, que no declara qué recibe")
             continue
@@ -150,6 +156,11 @@ def test_every_include_of_a_partial_passes_its_contract():
         ("base.html", "partials/_mapa.html"),
         ("media/partials/_player.html", "media/partials/_caratula.html"),
     } <= seen
+    # Control: lo que no es del sitio es de Django, como el resumen de la confirmación de borrar.
+    assert (
+        "admin/delete_confirmation.html",
+        "admin/includes/object_delete_summary.html",
+    ) in foreign
     assert not problems, "\n".join(problems)
 
 

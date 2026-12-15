@@ -1,12 +1,14 @@
 from django.contrib import admin, messages
 
+from config.panel import PanelWordingMixin
+
 from . import services
 from .models import NewsletterSubscriber
 from .tasks import send_confirmation_email
 
 
 @admin.register(NewsletterSubscriber)
-class NewsletterSubscriberAdmin(admin.ModelAdmin):
+class NewsletterSubscriberAdmin(PanelWordingMixin, admin.ModelAdmin):
     """El consentimiento no se edita a mano: el doble opt-in es su única prueba.
 
     El estado y sus fechas son de solo lectura y los tokens no se muestran. Dar de alta a

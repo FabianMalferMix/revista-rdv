@@ -25,6 +25,6 @@ class EventAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin):
 
 
 @admin.register(Milestone)
-class MilestoneAdmin(admin.ModelAdmin):
+class MilestoneAdmin(PanelWordingMixin, admin.ModelAdmin):
     list_display = ["year", "title"]
     search_fields = ["title"]

@@ -1,3 +1,5 @@
+from axes import admin as axes_admin
+from axes.models import AccessAttempt, AccessFailureLog, AccessLog
 from django.contrib import admin
 from django.contrib.auth import admin as auth_admin
 from django.contrib.auth.models import Group, User
@@ -20,6 +22,26 @@ class UserAdmin(PanelWordingMixin, auth_admin.UserAdmin):
 
 @admin.register(Group)
 class GroupAdmin(PanelWordingMixin, auth_admin.GroupAdmin):
+    pass
+
+
+# Los registros de los intentos de acceso, con el panel de axes tal cual y sus textos dichos como
+# el resto del panel. Importar `axes.admin` (arriba) los registra antes de cambiarlos.
+admin.site.unregister([AccessAttempt, AccessLog, AccessFailureLog])
+
+
+@admin.register(AccessAttempt)
+class AccessAttemptAdmin(PanelWordingMixin, axes_admin.AccessAttemptAdmin):
+    pass
+
+
+@admin.register(AccessLog)
+class AccessLogAdmin(PanelWordingMixin, axes_admin.AccessLogAdmin):
+    pass
+
+
+@admin.register(AccessFailureLog)
+class AccessFailureLogAdmin(PanelWordingMixin, axes_admin.AccessFailureLogAdmin):
     pass
 
 

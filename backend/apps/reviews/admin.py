@@ -7,14 +7,18 @@ from .models import BookAuthor, Publisher, Work
 
 
 @admin.register(Publisher)
-class PublisherAdmin(ViewOnSiteIfVisibleMixin, FrozenSlugAdminMixin, admin.ModelAdmin):
+class PublisherAdmin(
+    ViewOnSiteIfVisibleMixin, FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin
+):
     list_display = ["name", "country"]
     search_fields = ["name"]
     prepopulated_fields = {"slug": ("name",)}
 
 
 @admin.register(BookAuthor)
-class BookAuthorAdmin(ViewOnSiteIfVisibleMixin, FrozenSlugAdminMixin, admin.ModelAdmin):
+class BookAuthorAdmin(
+    ViewOnSiteIfVisibleMixin, FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin
+):
     list_display = ["name"]
     search_fields = ["name"]
     prepopulated_fields = {"slug": ("name",)}
