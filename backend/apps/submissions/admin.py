@@ -1,4 +1,6 @@
 from django.contrib import admin, messages
+from django.contrib.admin import actions as admin_actions
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
 
@@ -9,13 +11,36 @@ from .models import Call, Submission
 
 @admin.register(Call)
 class CallAdmin(admin.ModelAdmin):
+    """Borrar una convocatoria no borra sus envíos: se quedan sin ella. Las dos confirmaciones, la
+    de la ficha y la de la acción de la lista, dicen cuántos."""
+
     list_display = ["title", "opens_at", "closes_at", "open_now"]
     search_fields = ["title"]
     prepopulated_fields = {"slug": ("title",)}
+    actions = ["delete_selected"]
 
     @admin.display(boolean=True, description="Abierta")
     def open_now(self, obj):
         return obj.is_open
+
+    def render_delete_form(self, request, context):
+        context.update(_left_without_call([context["object"]]))
+        return super().render_delete_form(request, context)
+
+    @admin.action(
+        permissions=["delete"], description=admin_actions.delete_selected.short_description
+    )
+    def delete_selected(self, request, queryset):
+        response = admin_actions.delete_selected(self, request, queryset)
+        # Solo la confirmación es una página: después de borrar, la acción no devuelve nada.
+        if isinstance(response, TemplateResponse):
+            response.context_data.update(_left_without_call(queryset))
+        return response
+
+
+def _left_without_call(calls):
+    """Para la confirmación de borrar `calls`: cuántos envíos se quedarían sin convocatoria."""
+    return {"submissions_left_without_call": Submission.objects.filter(call__in=calls).count()}
 
 
 def _move_to(status):
