@@ -1,0 +1,6 @@
+{% extends "admin/delete_confirmation.html" %}
+
+{% block delete_confirm %}
+{% include "admin/submissions/call/_envios_sin_convocatoria.html" with envios=submissions_left_without_call only %}
+{{ block.super }}
+{% endblock %}

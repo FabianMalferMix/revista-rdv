@@ -299,6 +299,7 @@ SAMPLES = {
         "panel": True,
     },
     "site/partials/_tirada.html": lambda x: {"tirada": x["tirada"]},
+    "admin/submissions/call/_envios_sin_convocatoria.html": lambda x: {"envios": 2},
 }
 
 

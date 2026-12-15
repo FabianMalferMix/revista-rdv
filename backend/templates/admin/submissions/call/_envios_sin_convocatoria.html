@@ -1,0 +1,19 @@
+{% comment %}
+   El aviso de las dos confirmaciones de borrar convocatorias: borrarlas no borra sus envíos,
+   los deja sin convocatoria.
+
+   Parámetros (se incluye con `only`):
+     envios         cuántos envíos se quedarán sin convocatoria (obligatorio); con 0 no se
+                    pinta nada
+{% endcomment %}
+{% if envios %}
+<ul class="messagelist">
+  <li class="warning">
+    {% if envios == 1 %}
+    1 envío se quedará sin convocatoria. No se borra: sigue en «Envíos», pero sin decir a cuál respondió.
+    {% else %}
+    {{ envios }} envíos se quedarán sin convocatoria. No se borran: siguen en «Envíos», pero sin decir a cuál respondieron.
+    {% endif %}
+  </li>
+</ul>
+{% endif %}
