@@ -1,8 +1,8 @@
 # Backlog de la auditoría de código
 
 > **Fuente:** [`docs/auditoria-codigo.md`](auditoria-codigo.md), commit `38fdf03` (2026-10-27), con 113 hallazgos.
-> **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11; C36, el 2026-11-10, y C37, el 2026-12-14. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
-> **Avance:** 118 de 118 tickets cerrados (de los 118: 62 S, 52 M y 4 L). Antes del lanzamiento son imprescindibles 41: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346). B118 se añadió al cerrar B116, porque el bloqueo del panel cuenta cada dirección IPv6 por separado.
+> **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11; C36, el 2026-11-10; C37, el 2026-12-14, y C38 a C48, el 2026-12-16. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
+> **Avance:** 118 de 125 tickets cerrados (de los 125: 65 S, 56 M y 4 L). Antes del lanzamiento son imprescindibles 41: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346). B118 se añadió al cerrar B116, porque el bloqueo del panel cuenta cada dirección IPv6 por separado. B119 a B125 se añadieron el 2026-12-16, para llevar al sitio los libros del colectivo (C38 a C48).
 
 ## Cómo se usa
 
@@ -56,6 +56,17 @@
 | C35 | En una vista previa, lo que no tiene página pública se nombra sin enlace | B90 |
 | C36 | TinyMCE pasa a la 8 y se usa bajo la GPL v2 o posterior (`license_key: 'gpl'`) | B84 |
 | C37 | La dirección queda fija desde la primera publicación, aunque la pieza se despublique o se archive. Reabre C6 | B112 |
+| C38 | Un libro se lee en el sitio y es siempre una publicación del catálogo: su página es la de la publicación, con el índice | B119, B123 |
+| C39 | El equipo abre la ficha del catálogo, y la autora arma el libro entre las publicaciones en que participa. Amplía C2 | B120 |
+| C40 | El libro sigue el flujo editorial, y sus acciones arrastran a sus piezas | B120, B122 |
+| C41 | Las piezas de un libro son poemas y textos, con libro, parte y posición, y se cargan por partes desde el panel | B119, B120, B121 |
+| C42 | Una pieza de un libro se ve solo si están publicados ella, su libro y su publicación; el libro se publica entero, por partes o una selección | B119, B122, B123 |
+| C43 | Para llevar una pieza a otro libro, se duplica | B125 |
+| C44 | El libro de una pieza queda fijo desde su primera publicación | B119, B125 |
+| C45 | La dedicatoria, los epígrafes y el colofón son del libro; cada parte tiene título y epígrafe; el prólogo y las notas son textos con su firma | B119, B123 |
+| C46 | Una pieza por página, con anterior y siguiente en el orden del libro; la página de la publicación, con el índice y el aviso de muestra | B123 |
+| C47 | Las piezas de un libro salen siempre donde se busca, y en las listas por fecha solo con la casilla; fuera del libro, con su nombre | B119, B124 |
+| C48 | Un poema sin título lleva su número como título, y la dirección de una pieza de libro empieza por la de la publicación | B120, B123, B124, B125 |
 
 **Decisiones visuales de los tickets.** La de los sellos de «Prensa y gestión» (B55) la tomó el dueño el 2026-11-04: la palabra pequeña de los sellos azules, en el azul hundido. La de la navegación (B73) la aprobó el 2026-11-11: Prensa y Aliados van en «Prensa y gestión», la sub-fila de cada índice es la de su grupo, Agenda va antes que Trayectoria y Registros antes que Publicaciones (D35, en `docs/deferidos-y-decisiones.md` §1).
 
@@ -238,6 +249,18 @@
 | Ticket | Qué | Depende de | Tamaño | Lanzamiento | Estado |
 | --- | --- | --- | --- | --- | --- |
 | B118 | El bloqueo del panel agrupa las IPv6 por /64 | B116 | S | sí | hecho (#362) |
+
+**Tanda 12 — Los libros en el sitio**
+
+| Ticket | Qué | Depende de | Tamaño | Lanzamiento | Estado |
+| --- | --- | --- | --- | --- | --- |
+| B119 | El libro: el modelo y su regla de visibilidad | — | M | no | pendiente |
+| B120 | La autora arma su libro en el panel | B119 | M | no | pendiente |
+| B121 | El índice del libro en el panel | B120 | S | no | pendiente |
+| B122 | La revisión del libro | B120 | M | no | pendiente |
+| B123 | La página del libro y la lectura en orden | B119 | M | no | pendiente |
+| B124 | El nombre del libro, fuera del libro | B123 | S | no | pendiente |
+| B125 | «Duplicar en un libro…» | B121 | S | no | pendiente |
 
 ## 3. Tickets
 
@@ -2294,6 +2317,378 @@ Dos PR de Dependabot, abiertos el 2026-12-14, que no se pueden fusionar tal cual
 - Una prueba por HTTP: los intentos fallidos desde direcciones distintas del mismo /64 bloquean la cuenta en todo ese /64, y desde otro /64 se sigue entrando.
 - Las pruebas del bloqueo con IPv4 siguen pasando.
 
+### Tanda 12 — Los libros en el sitio
+
+Aplica las decisiones C38 a C48, que el dueño tomó el 2026-12-16. B119 va primero, porque crea el libro y su regla. Después pueden ir en paralelo B120 y B123. Tras B120 van B121 y B122; tras B121, B125, y tras B123, B124. No se publica ningún libro real hasta tener B123 y B124: antes, la página de la publicación no tendría índice, y un poema sin título se vería como «IV», sin su libro, en la búsqueda y en las fichas de las personas.
+
+Las «decisiones técnicas propuestas» de cada ticket caben dentro de lo que decidió el dueño y van para su veto: si no las veta, se hacen así.
+
+#### B119 · El libro: el modelo y su regla de visibilidad
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** — · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** C3, C30, C38, C41, C42, C44, C45, C47
+
+**Qué pasa.** Comprobado sobre `main` (`daabb23`):
+
+- Un poema o un texto no puede pertenecer a un libro. Una colección (`Collection`, `apps/content/models.py:538`) ordena piezas, pero cada una sigue suelta en las listas y puede estar en varias colecciones.
+- Que un poema o un texto esté publicado lo decide solo su estado:
+  - `EditorialQuerySet.published()` (`config/publishing.py:36`) filtra `status="published"`, e `is_published()` (`:39` y `:91`) responde lo mismo con la pieza ya cargada.
+  - De ahí lo leen las vistas, la vista previa del equipo (`piece_for`, `:97`), el poema destacado de la portada (`apps/site/portada.py:155`) y la ficha de quien firma (`apps/people/models.py:25-26`).
+- Las listas por fecha enseñan todo lo publicado:
+  - `/textos/` (`apps/content/views.py:29`), las secciones (`:68`), las etiquetas (`:82`) y el RSS (`apps/content/feeds.py:42`);
+  - `/poemas/` (`apps/content/views.py:117`);
+  - en la portada, los tres últimos poemas y los tres últimos textos (`apps/site/portada.py:175-176`).
+- Las vecinas de un texto y de un poema van también por fecha (`apps/content/views.py:52` y `:136`).
+- `EditorialItem` (`apps/content/models.py:129`) da a cada pieza del flujo su estado, su dueño, su fecha, su bitácora y sus notas. También le da las firmas (`bylines_prefetch` y `bylines`, `:181-212`), que suponen una relación `authors`: un modelo del flujo sin firmas fallaría al pedirlas.
+- `editorial_models()` (`:223`) lo recorren:
+  - la publicación programada (`apps/content/tasks.py:29`);
+  - la salud (`config/health.py:93`);
+  - el «Actualizado el…» (`apps/site/services.py:27`);
+  - `tests/content/test_editorial_flow.py`, cuyo `_piece` crea cada modelo con `slug`, `title` y `body`.
+- `FrozenSlugAdminMixin` (`config/publishing.py:146`) congela solo la dirección. La añade a los campos de solo lectura de todo lo que ya se publicó, así que en un modelo sin dirección rompería la ficha.
+- La caché del sitemap y de los feeds se invalida cuando se guarda un modelo de los que listan (`listed_models()`, `apps/site/signals.py:14`). Si se guarda un modelo que solo decide qué se ve, no.
+
+**Alcance.**
+
+- **Los modelos**, en `apps/content`, con una migración (`content.0026`) en un solo paso (C30):
+  - `Edition`, que en el panel se llama «libro», como en «Añadir poema a este libro» (C41). Es una pieza del flujo editorial (`EditorialItem`), con estado, dueña, fecha, bitácora y notas.
+    - `publication`, uno a uno con `showcase.Publication` (`related_name="edition"`).
+    - `dedication` («dedicatoria») y `colophon` («colofón»), opcionales.
+    - `title` es una propiedad que lee el título de la publicación. La usan la bitácora (`item_title`) y el panel. El libro no repite título, cubierta, año ni autoría (C38).
+    - Los permisos `review_edition` y `publish_edition`, como los de poemas y textos.
+  - `EditionEpigraph` («epígrafe»): libro, texto, fuente opcional y posición.
+  - `EditionPart` («parte»): libro, título y un epígrafe opcional, con su fuente.
+  - `Poem` y `Article` suman cuatro campos:
+    - `edition` («libro») y `part` («parte»), opcionales;
+    - `position` («posición en el libro»);
+    - `in_listings` («Sale también en las listas y en la portada»), sin marcar por defecto. Su ayuda dice que solo cuenta en las piezas de un libro.
+  - Una restricción: si una pieza tiene parte, también tiene libro. `clean()` comprueba que la parte sea de ese libro.
+  - Borrar protege: no se borra un libro con piezas, ni una parte con piezas, ni una publicación con libro.
+  - Las firmas (`bylines_prefetch`, `bylines`) pasan de `EditorialItem` a una base de lo que se firma, que comparten `Article` y `Poem`.
+- **El orden de lectura.** `Edition.reading_order()` devuelve juntos los poemas y los textos del libro:
+  - van por `position` y, a igual posición, por fecha de alta, cada uno con su parte;
+  - lo hace en dos consultas, sobre los QuerySets que reciba: en el panel, todas las piezas (B121); en el sitio, solo las publicadas (B123).
+- **La regla, en los QuerySets** (regla 2). No se escribe en ningún otro sitio:
+  - `Edition.objects.published()`: el libro publicado, con su publicación en `Publication.objects.published()`.
+  - `Poem.objects.published()` y `Article.objects.published()`: lo de hoy, y además que la pieza no tenga libro o que su libro esté en `Edition.objects.published()`.
+  - `is_published()` responde lo mismo en los tres modelos con la pieza cargada. Quien lo llama trae en la misma consulta el libro y su publicación. Por ejemplo, la portada pide `featured_poem__edition__publication` (`apps/site/views.py:37`).
+  - `for_listings()` devuelve lo suelto y lo de un libro con `in_listings`. Lo usan las listas por fecha de arriba y las vecinas por fecha de lo suelto.
+  - Donde se busca algo sigue `published()`, sin `for_listings()`: la búsqueda, las fichas de las personas, la página del registro y el poema de cada registro en la portada, el sitemap, las colecciones y las reseñas de una obra o de una publicación. El poema destacado de la portada, también, porque lo elige la editora.
+- **Lo que queda fijo.** El mixin congela, desde la primera publicación, los campos que declara cada ficha:
+  - en poemas y textos, la dirección y el libro (C44);
+  - en el libro, la publicación.
+
+  La parte y la posición se siguen pudiendo editar.
+- **El panel de la editora:**
+  - `EditionAdmin`, con los epígrafes y las partes en línea, las notas y la bitácora. La publicación se elige entre las que no tienen libro. Hasta B122, sus acciones mueven solo el libro.
+  - Las fichas de poemas y textos tienen los cuatro campos nuevos. Cada parte se elige con su libro delante («Nombre del libro — II»).
+  - Para la autora, `edition`, `part` y `position` son de solo lectura hasta B120, e `in_listings`, siempre (C47).
+- **Lo que acompaña a un modelo nuevo:**
+  - Los roles (`apps/people/roles.py`): la editora recibe `EDITORIAL` sobre `content.Edition` y `ALL` sobre las partes y los epígrafes. La autora no recibe nada hasta B120.
+  - Los datos de desarrollo: los tres modelos entran en `MODELOS`. El libro viaja si está publicado, y sus partes y epígrafes, con él (`OWNED_ROWS`). Su `owner` no viaja.
+  - `listed_models()` suma `Edition`: al publicar o despublicar un libro, cambia lo que lista el sitemap.
+  - El género de «libro», «parte» y «epígrafe», en `config/panel_agreement.py`.
+  - En `docs/arquitectura-contenidos.md`, el libro va en §4.2 y su regla en §7.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Cada libro tiene un solo orden: la posición de cada pieza, que comparten poemas y textos. La parte no tiene posición propia: dice bajo qué título va cada tramo. Así, un prólogo antes de la primera parte y unas notas después de la última no necesitan parte.
+- Borrar protege, en vez de dejar sueltas las piezas: si no, un libro borrado volcaría de golpe sus poemas en `/poemas/` y en la portada.
+- La publicación de un libro queda fija desde su primera publicación, como el libro de una pieza: si cambiara, el libro pasaría a otra dirección.
+- En lo suelto, `in_listings` no cambia nada: sale siempre en las listas.
+
+**Hecho cuando.**
+
+- `tests/config/test_published_querysets.py`:
+  - `BUILDERS` suma `Edition`, con sus canarios por estado;
+  - poemas y textos suman dos canarios: uno en un libro sin publicar y otro en un libro cuya publicación no está publicada;
+  - `test_is_published_answers_like_published` pasa en todos.
+- La matriz de visibilidad (`tests/site/test_visibility_matrix.py`) suma estos casos, cada uno con su control:
+  - un poema y un texto publicados, en un libro sin publicar, no salen en ninguna superficie, y su página da 404;
+  - en un libro publicado y sin la casilla, salen en la búsqueda, en las fichas de las personas y del registro, en el sitemap y en las colecciones. No salen en `/poemas/`, `/textos/`, las secciones, las etiquetas, el RSS ni la portada;
+  - con la casilla marcada, salen también ahí.
+- `tests/content/test_editorial_flow.py` recorre también el libro: su `_piece` crea cada modelo con lo que este pide.
+- Un prólogo, dos partes y unas notas salen en su orden, cada pieza con su parte.
+- La caché: al publicar un libro, sus poemas aparecen en el sitemap que ya estaba en caché.
+- Por HTTP, con los grupos reales:
+  - la editora crea un libro con partes y epígrafes y pone en él un poema;
+  - la autora recibe un 403 en la lista de libros, y un POST armado a mano no cambia el libro de su poema.
+- Las pruebas que exigen clasificar cada modelo pasan sin excepciones nuevas: roles, datos de desarrollo, rótulos en castellano y completitud.
+
+#### B120 · La autora arma su libro en el panel
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** B119 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** C2, C39, C40, C41, C48
+
+**Qué pasa.** Comprobado sobre `main` (`daabb23`), con lo que deja B119:
+
+- La autora (`AUTHOR_PERMISSIONS`, `apps/people/roles.py:78`) añade, cambia y ve poemas y textos, y no ve nada del catálogo. Tras B119, tampoco ve los libros: solo la editora los arma.
+- El panel le enseña solo lo suyo (`owner`, `apps/content/admin.py:294`), y la deja editarlo en borrador o con cambios pedidos (`apps/content/permissions.py:8`).
+- La persona de cada cuenta es `Contributor.user` (`related_name="contributor_profile"`, `apps/people/models.py:73`). Quienes participan en una publicación están en `Publication.participants` (`apps/showcase/models.py:266`).
+- La lista de poemas enseña solo el título, el estado y la fecha, y filtra solo por estado (`apps/content/admin.py:445-447`). Los sesenta poemas de un libro se mezclarían con los demás.
+- La dirección se propone a partir del título (`prepopulated_fields`, `apps/content/admin.py:430` y `:448`). Un poema sin título lleva su número (C48), así que daría `iv`, que choca con el IV de cualquier otro libro.
+- El panel nombra un poema por su título. En los autocompletados (el de las colecciones y el del poema destacado) y en los mensajes, un «IV» no dice de qué libro es.
+
+**Alcance.**
+
+- **Los roles** (C39, que amplía C2): la autora recibe `add`, `change` y `view` sobre `content.Edition`, y `ALL` sobre las partes y los epígrafes. Sobre las publicaciones no recibe nada.
+- **Su libro:**
+  - Lo crea eligiendo entre las publicaciones en que participa la persona de su cuenta y que aún no tienen libro. La ayuda del campo dice que, si la suya no está, pida al equipo que abra su ficha en el catálogo.
+  - Ve y edita solo sus libros, con las reglas de estado de poemas y textos. No toca la dueña, la fecha ni el estado.
+- **Sus poemas y textos:** elige el libro entre los suyos que puede editar, y la parte, entre las de sus libros. Un POST armado a mano con un libro o una parte ajenos no valida.
+- **La dueña de una pieza de libro es la del libro.** Cuando una pieza entra en un libro, pasa a ser de su dueña. Si la editora cambia la dueña de un libro, cambia también la de sus piezas.
+- **«Añadir poema a este libro» y «Añadir texto a este libro»**, en la ficha del libro (C41):
+  - abren la ficha nueva con el libro, la parte de la última pieza y la posición siguiente (la última más 10);
+  - proponen como firma a la persona de la cuenta de la dueña del libro, si participa en la publicación.
+- **La dirección** (C48):
+  - Al guardar una pieza de libro que nunca se publicó, el panel hace que su dirección empiece por la de la publicación. Si no empieza así, se la antepone: `iv` pasa a `nombre-del-libro-iv`. Si esa dirección ya existe, le añade `-2`, `-3`…
+  - Si la pieza cambia de libro antes de publicarse, cambia también ese comienzo.
+  - La función va en `apps/content/services.py`, porque B125 también la usa.
+- **El nombre en el panel.** Una pieza de libro se nombra con su libro («IV · Nombre del libro») en las listas, en los autocompletados y en los mensajes, sin una consulta más por fila.
+- **Las listas de poemas y de textos** suman la columna «Libro», el filtro por libro y la búsqueda por el título del libro.
+- `docs/guia-pruebas-manuales.md` suma en §5 el caso «5.5 Un libro», en que la autora arma uno con dos partes y cinco poemas.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- La firma que se propone es la de la persona de la dueña del libro, y solo si participa en la publicación. En una antología, la autora la cambia en cada poema.
+- Lo que la autora escribe en la dirección se respeta como final: el panel solo le antepone la publicación.
+- Las piezas siguen a la dueña del libro: si no, la autora no vería en su panel el prólogo que cargue la editora.
+
+**Hecho cuando.**
+
+- Por HTTP, con los grupos reales:
+  - la autora crea un libro sobre una publicación en que participa, y no puede crearlo sobre una en que no participa ni sobre una que ya tiene libro, tampoco con un POST armado a mano;
+  - añade un poema con «Añadir poema a este libro», y la ficha llega con el libro, la parte, la posición y la firma;
+  - no ve ni puede elegir el libro de otra autora;
+  - cuando la editora cambia la dueña de un libro, la nueva dueña ve sus piezas y la anterior ya no.
+- La dirección:
+  - el poema «IV» de «Nombre del libro» queda en `nombre-del-libro-iv`;
+  - un segundo «IV» en el mismo libro queda en `nombre-del-libro-iv-2`;
+  - la de un poema suelto no cambia.
+- La lista de poemas filtra por libro y busca por su título, y hace las mismas consultas con 3 poemas que con 30.
+
+#### B121 · El índice del libro en el panel
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** B120 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** C41
+
+**Qué pasa.** Con lo que deja B120:
+
+- Cada pieza de un libro se coloca desde su propia ficha, cambiando su parte y su posición una por una. Para ordenar un libro de sesenta poemas hay que abrir sesenta fichas, y ninguna enseña el orden completo.
+- Cada formulario del panel envía como mucho 1000 campos (`DATA_UPLOAD_MAX_NUMBER_FIELDS`, `config/settings.py:199`).
+
+**Alcance.**
+
+- La ficha del libro suma, en línea, «Poemas del libro» y «Textos del libro», con estas columnas:
+  - el título, con un enlace a la ficha de la pieza;
+  - el estado;
+  - la parte;
+  - la posición.
+
+  Ahí no se añaden ni se borran piezas: se añaden con los enlaces de B120.
+- La ficha suma también un «Índice» de solo lectura:
+  - enseña el orden completo, con poemas y textos juntos (`Edition.reading_order()`), y el título de cada parte donde empieza su tramo;
+  - si una parte sale dos veces porque sus piezas no van seguidas, lo avisa.
+- Al guardar, las posiciones se renumeran de 10 en 10 en el orden de lectura, para que quepa una pieza entre dos. La función va en `apps/content/services.py`, porque B125 también la usa.
+- El índice se puede editar mientras se pueda editar el libro: la autora, en borrador o con cambios pedidos; la editora, siempre.
+- El desplegable de la parte ofrece solo las partes de ese libro, y las trae en una sola consulta para todas las filas.
+- Se mide cuántos campos envía un libro de 150 piezas. Si pasa de 1000, hay dos salidas: subir el límite en `config/settings.py`, con su motivo, o que la ficha diga hasta cuántas piezas caben.
+
+**Hecho cuando.**
+
+- Por HTTP:
+  - la autora reordena su libro desde su ficha, y el índice sale en el nuevo orden, renumerado;
+  - con el libro en revisión, la autora no puede reordenarlo, y la editora sí.
+- Un POST armado a mano con una parte de otro libro no valida.
+- La ficha del libro hace las mismas consultas con 3 piezas que con 30.
+- Un libro de 150 piezas se guarda sin error.
+- El caso 5.5 de la guía suma el índice.
+
+#### B122 · La revisión del libro
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** B120 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** C40, C42
+
+**Qué pasa.** Comprobado sobre `main` (`daabb23`), con lo que deja B119:
+
+- `perform_transition` (`apps/content/workflow.py:84`) mueve una pieza, con su fila bloqueada, y deja su línea en la bitácora.
+- Las acciones del panel (`_run`, `apps/content/admin.py:330`) recorren lo seleccionado de a una pieza. La que falla queda como estaba, con un aviso, y las demás se mueven. No hay «todo o nada».
+- Tras B119, las acciones de un libro mueven solo el libro:
+  - para publicar un libro de sesenta poemas, además hay que seleccionar y publicar los sesenta;
+  - para publicar una parte, hay que encontrar sus poemas entre los demás.
+
+**Alcance.**
+
+- `workflow.perform_book_transition(edition, name, user, note="", when=None, parts=None)` mueve, en una transacción, el libro y aquellas de sus piezas que estén en un estado de origen de la transición:
+  - cada pieza deja su línea en la bitácora, con la nota «Con el libro.» o con la que se dé;
+  - si una pieza falla, no se mueve nada, y el aviso dice cuál falló y por qué.
+- Las acciones del libro arrastran a estas piezas:
+
+  | Acción del libro | Sus piezas que se mueven |
+  | --- | --- |
+  | Enviar a revisión | las que están en borrador o con cambios pedidos |
+  | Pedir cambios, aceptar, rechazar | las que están en revisión |
+  | Reabrir | las rechazadas |
+  | Programar… | las aceptadas, con la misma fecha |
+  | Desprogramar | las programadas |
+  | Publicar… | las aceptadas o programadas de las partes elegidas |
+  | Despublicar, archivar, restaurar | ninguna: el libro las oculta o las vuelve a enseñar (C42) |
+
+- «Publicar…» lleva a una página intermedia, como la de «Programar…» (`templates/admin/content/schedule.html`):
+  - tiene una casilla por parte y otra para «Sin parte»;
+  - cada casilla dice cuántas piezas aceptadas tiene, y todas llegan marcadas;
+  - al confirmar, se publican las piezas de lo marcado, y el libro, si no lo estaba.
+- La editora puede seguir moviendo una pieza sola desde la lista de poemas o de textos.
+- Cuando la autora envía su libro a revisión, el libro arrastra a sus piezas.
+- Los mensajes dicen cuántas piezas de cada clase se movieron y cuántas quedaron como estaban, por ejemplo: «Libro publicado con 38 poemas y un texto; 2 poemas siguen en revisión». El género sale de `config/panel_agreement.py`.
+- Los avisos:
+  - al publicar o programar un libro cuya publicación del catálogo no está publicada, que no se verá hasta publicarla;
+  - al publicar una pieza cuyo libro no está publicado, que no se verá hasta publicar el libro.
+- El caso 5.5 de la guía suma la revisión y la publicación por partes.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Rechazar, reabrir, programar y desprogramar el libro también arrastran a sus piezas, aunque C40 solo nombra enviar, pedir cambios, aceptar y publicar. Si no, un libro rechazado dejaría sus poemas en revisión.
+- Despublicar, archivar y restaurar mueven solo el libro. Sus piezas conservan su estado y, cuando el libro vuelve, vuelven como estaban.
+- Todo o nada: un libro publicado a medias sería una muestra que nadie eligió.
+
+**Hecho cuando.**
+
+- Por HTTP, con los grupos reales y mirando la bitácora de cada pieza:
+  - la autora envía su libro a revisión, y con él pasan sus piezas en borrador, pero no las que ya estaban aceptadas;
+  - la editora lo acepta y publica la parte I y no la II: el sitio enseña el libro con las piezas de la parte I y nada de la II. Después publica el resto;
+  - quien tiene `publish_edition` y no `publish_poem` no publica nada: ni el libro ni ninguna pieza;
+  - al despublicar el libro, sus piezas se ocultan en todas las superficies. Al volver a publicarlo, reaparecen sin que se toque su bitácora.
+- Un libro programado se publica a su hora con sus piezas, por `publish_due_items` y con el actor del sistema.
+
+#### B123 · La página del libro y la lectura en orden
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** B119 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** C38, C42, C45, C46, C48, decisión visual del dueño
+
+**Qué pasa.** Comprobado sobre `main` (`daabb23`):
+
+- La página de una publicación (`templates/showcase/publication_detail.html`, con su vista en `apps/showcase/views.py:32`) enseña:
+  - la cubierta, la cejilla, los datos y la sinopsis;
+  - «Participan», «Dónde conseguirlo» y «Reseñas»;
+  - el pie (`publication_pie`).
+
+  No enseña nada del libro.
+- La página de un poema (`templates/content/poem_detail.html`):
+  - lleva la cejilla «Poemas», que lleva a `/poemas/`;
+  - sus vecinas van por fecha (`apps/content/views.py:136`);
+  - la primera puerta de su pie es «Índice · Todos los poemas» (`poem_pie`, `apps/site/templatetags/pie.py:60`).
+- La de un texto funciona igual, con «Todos los textos» (`article_pie`, `:50`).
+- Las vecinas son siempre de una sola clase:
+  - sus puertas dicen «Poema anterior» o «Texto anterior» (`puertas_vecinas`, `:36`);
+  - `vecinos_en_lista` (`apps/site/pie.py:12`) busca en un solo modelo.
+- El `<title>` y el og:title de una pieza son su título (`templates/content/poem_detail.html:4` y `:9`): un poema «IV» se compartiría como «IV».
+- La vista previa de una página la abre quien puede ver la pieza en el panel (`can_preview`, `config/publishing.py:110`). La de una publicación pide el permiso de las publicaciones, que la autora no tiene: no podría ver su libro antes de publicarlo.
+
+**Alcance.**
+
+- **La página de la publicación**, cuando su libro está publicado, suma:
+  - la dedicatoria;
+  - los epígrafes, con su fuente;
+  - el índice por partes: cada parte, con su título y su epígrafe, y cada pieza, con su título y un enlace;
+  - el colofón.
+
+  Además:
+  - el índice tiene su propia dirección (`#indice`);
+  - enseña solo lo publicado, con `Edition.reading_order()` sobre `published()` y con un número fijo de consultas;
+  - si alguna pieza del libro está sin publicar, el índice avisa que es una muestra (C46).
+- **La página de una pieza de libro:**
+  - la cejilla nombra el libro y lleva a su índice;
+  - nombra su parte;
+  - «anterior» y «siguiente» siguen el orden del libro, de una parte a otra y de un poema a un texto, y se saltan lo no publicado. Cada rótulo dice si la vecina es un poema o un texto;
+  - la primera puerta del pie es «Índice · Nombre del libro», y lleva al índice;
+  - si la pieza no tiene un `<title>` y un og:title propios, son «IV · Nombre del libro»;
+  - en los textos, el JSON-LD suma `isPartOf`, con el libro.
+- **La vista previa:**
+  - la de la página de la publicación la abre también quien puede ver el libro en el panel. Así, la autora ve la de su libro aunque la publicación no esté publicada;
+  - va sin caché y sin indexar (`marked_as_preview`);
+  - lo que no tiene página pública se nombra sin enlace (C35).
+- **Un libro de ejemplo** en los datos de desarrollo (`backend/datos_de_desarrollo/datos.json`), de ficción (C4):
+  - tiene dedicatoria, dos epígrafes, un prólogo, dos partes con su epígrafe, poemas sin título numerados y un colofón;
+  - tiene también un poema sin publicar (`DEMO_UNPUBLISHED`), para que se vea la muestra;
+  - su página y uno de sus poemas entran en `tools/ux/pages.txt`.
+- **Decisión visual del dueño**, con alternativas a 951 px y en el teléfono:
+  - dónde va el índice en la página de la publicación;
+  - cómo se ven las partes y sus epígrafes;
+  - cómo se ven la cejilla y la parte en la página de la pieza;
+  - cómo se ve el aviso de la muestra.
+- En `docs/guia-pruebas-manuales.md`, §1 suma la página de una publicación con libro.
+
+**Hecho cuando.**
+
+- Por HTTP:
+  - la página de una publicación con su libro publicado enseña la dedicatoria, los epígrafes, el índice con sus partes y el colofón;
+  - una pieza sin publicar no sale en el índice, y la página avisa de la muestra; con todas las piezas publicadas, no avisa;
+  - con el libro sin publicar, la página no tiene índice. El equipo y la autora del libro lo ven en la vista previa, sin caché y sin indexar; otra autora no;
+  - la página del poema «IV» tiene la cejilla del libro, su parte, el `<title>` «IV · Nombre del libro» y la puerta al índice. Sus vecinas siguen el orden del libro: se saltan una pieza sin publicar, pasan de una parte a otra y de un poema a un texto.
+- `tests/config/test_performance.py`: la página de la publicación y la de una pieza hacen las mismas consultas con 3 piezas que con 30.
+- La prueba de humo en el navegador (`tools/ux/browser-smoke.js`) pasa por las dos páginas nuevas.
+- El dueño aprobó una de las alternativas.
+
+#### B124 · El nombre del libro, fuera del libro
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** B123 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** C47, C48, decisión visual del dueño
+
+**Qué pasa.** Comprobado sobre `main` (`daabb23`):
+
+- Una pieza se nombra solo por su título:
+  - en las filas de poemas y textos (`templates/partials/_poem_card.html` y `_article_card.html`), que salen en las listas, en las fichas de las personas, en las colecciones y en las reseñas;
+  - en los resultados de la búsqueda (`templates/site/partials/_search_results.html`);
+  - en las puertas «Poema registrado» de la página de un registro (`recording_pie`, `apps/site/templatetags/pie.py:69`);
+  - en la portada, en el poema de la tirada (`templates/site/partials/_tirada.html:40`) y en el poema destacado (`templates/site/home.html:99`).
+- En todos esos sitios, un poema «IV» se leería como «IV», sin su libro.
+- Las fichas de las personas enseñan todos sus poemas, sin paginar (`apps/people/views.py:28` y `apps/content/views.py:98`): un libro de sesenta poemas les suma sesenta filas.
+
+**Alcance.**
+
+- Cada pieza de libro lleva el nombre del libro junto a su título, en todos esos sitios.
+- `for_row()` (`apps/content/models.py:228` y `:406`) y las consultas de la búsqueda (`apps/site/views.py:206` y `:213`) traen el libro y su publicación en la misma consulta.
+- **Decisión visual del dueño**, con alternativas a 951 px y en el teléfono:
+  - cómo se nombra el libro en una fila y en un resultado de la búsqueda;
+  - en las fichas de las personas, una de dos formas: una fila por pieza, con su libro, como hoy, o un bloque por libro, con sus piezas en el orden del libro y un enlace a su índice. Las dos enseñan cada pieza, como pide C47.
+
+**Hecho cuando.**
+
+- Por HTTP, en cada uno de estos sitios: las filas de `/poemas/` con la casilla marcada, una colección, la ficha de una persona, la búsqueda, la página del registro, y la tirada y el poema destacado de la portada. En todos, una pieza de libro sale con el nombre del libro y una suelta sale sin él.
+- `tests/config/test_performance.py`: esas páginas hacen las mismas consultas con piezas de libro que sin ellas.
+- El dueño aprobó una de las alternativas.
+
+#### B125 · «Duplicar en un libro…»
+
+**Hallazgos:** fuera de la auditoría: los libros en el sitio, decididos por el dueño el 2026-12-16 · **Depende de:** B121 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** C43, C44, C48
+
+**Qué pasa.** Comprobado sobre `main` (`daabb23`):
+
+- Las acciones de poemas y textos son solo las del flujo (`apps/content/admin.py:265`).
+- Copiar una pieza a mano obliga a escribir otra vez el título, el cuerpo, el epígrafe y las firmas en su orden. En un texto, también la bajada, el tipo, la sección, las etiquetas, las obras reseñadas y la imagen.
+- Tras B119, el libro de una pieza publicada queda fijo (C44). Para llevarla a otro libro, hay que duplicarla (C43).
+
+**Alcance.**
+
+- Las listas de poemas y de textos suman la acción «Duplicar en un libro…». Lleva a una página intermedia donde se elige el libro, entre los que puede editar quien la usa, y, si se quiere, la parte.
+- Cada copia:
+  - nace en borrador, es de la dueña del libro y lleva sin marcar la casilla `in_listings`;
+  - lleva todo lo que se escribe: el título, el cuerpo, el epígrafe, las firmas en su orden, la imagen para redes y los campos para buscadores. En un texto, también la bajada, el extracto, el tipo, la sección, las etiquetas, las obras reseñadas y la imagen de portada;
+  - no lleva la dirección del original: la arma la función de B120. Tampoco lleva la bitácora, las notas, la fecha, las colecciones ni el registro;
+  - va tras la última pieza de la parte elegida, o al final del libro, y el libro se renumera con la función de B121;
+  - en un texto, las imágenes de su cuerpo quedan anotadas para la copia (`sync_body_images`, `apps/content/services.py:120`).
+- El original no cambia.
+- El mensaje enlaza a cada copia.
+- El caso 5.5 de la guía suma el duplicado.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- El registro no se copia, porque graba una versión y la copia es otra.
+- Se puede duplicar una pieza suelta o una de un libro, publicada o no, y varias a la vez.
+
+**Hecho cuando.**
+
+- Por HTTP, con los grupos reales:
+  - la autora duplica su poema publicado en su libro en borrador. La copia tiene todo lo que se escribe, las firmas en su orden, una dirección con la de la publicación delante y su sitio en la parte elegida. No tiene bitácora, notas, fecha, colecciones ni registro;
+  - el original conserva su dirección, su estado y su bitácora;
+  - un POST armado a mano con el libro de otra autora no copia nada.
+- La copia de un texto lleva sus etiquetas, sus obras reseñadas y las imágenes de su cuerpo anotadas.
+
 ## 4. Cobertura de los hallazgos
 
 Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda cerrado cuando todos sus tickets lo están. Si un ticket cubre solo una parte, su ficha dice cuál.
@@ -2313,7 +2708,7 @@ Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda c
 - **Dominio editorial: flujo de estados, visibilidad, permisos y admin (DOM):** DOM-1 → B17 · DOM-2 → B16 · DOM-3 → B18 · DOM-4 → B37 · DOM-5 → B39 · DOM-6 → B48
 - **Herramientas de desarrollo, datos de demostración y salud del repositorio (HER):** HER-1 → B07 · HER-2 → B07, B63 · HER-3 → B64 · HER-4 → B52 · HER-5 → B64 · HER-6 → B62 · HER-7 → B01, B62 · HER-8 → B01, B03, B41, B65
 - **Auditorías complementarias: accesibilidad y permanencia de las URL (COM):** COM-1 → B28 · COM-2 → B55 · COM-3 → B51 · COM-4 → B54 · COM-5 → B28 · COM-6 → B29 · COM-7 → B54 · COM-8 → B28 · COM-9 → B28, B29 · COM-10 → B54 · COM-11 → B56 · COM-12 → B02, B28
-- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117 · las IPv6 que el bloqueo del panel cuenta una por una, vistas en B116 → B118
+- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117 · las IPv6 que el bloqueo del panel cuenta una por una, vistas en B116 → B118 · los libros en el sitio, decididos por el dueño el 2026-12-16 (C38 a C48) → B119 a B125
 
 ## 5. Lo diferido
 
