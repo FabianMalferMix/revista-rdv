@@ -23,16 +23,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name("decision_refs_baseline.json")
 
-# Códigos de decisión (D18, C5) y de ticket (B07), hallazgos y sesiones de auditorías
-# anteriores (S-33, qa-23); pasos, lotes, ondas, tickets y decisiones numeradas de planes
-# («Lote F2-4», «Onda D», «tickets 1.2», «decisión 3»), y números de PR, también sueltos.
-# Un número suelto cuenta si tiene una o dos cifras («#15»), que no pueden ser un color (#333
-# y #151515 tienen tres o más), y no sigue a «&» (la entidad HTML &#15;); con más cifras,
-# solo entre paréntesis («(#147)»). Tras «%» va un byte de una dirección codificada («%C3%A1»
-# es «á»), no un código.
+# Códigos de decisión (D18, C5, hasta con tres cifras) y de ticket (B07, B119), hallazgos y
+# sesiones de auditorías anteriores (S-33, qa-23); pasos, lotes, ondas, tickets y decisiones
+# numeradas de planes («Lote F2-4», «Onda D», «tickets 1.2», «decisión 3»), y números de PR,
+# también sueltos. Un número suelto cuenta si tiene una o dos cifras («#15»), que no pueden ser
+# un color (#333 y #151515 tienen tres o más), y no sigue a «&» (la entidad HTML &#15;); con más
+# cifras, solo entre paréntesis («(#147)»). Tras «%» va un byte de una dirección codificada
+# («%C3%A1» es «á»), no un código.
 PATTERN = re.compile(
-    r"(?<!%)\b[DC]\d{1,2}\b"
-    r"|(?<!%)\bB\d{2}\b"
+    r"(?<!%)\b[DC]\d{1,3}\b"
+    r"|(?<!%)\bB\d{2,3}\b"
     r"|\bS-\d{2}\b"
     r"|\bqa-\d+\b"
     r"|\b(?:[Tt]ickets?|[Pp]asos?|[Ll]otes?)\s+(?:\d|[A-H]\b|[A-Z]{1,3}-?\d)"
@@ -43,6 +43,11 @@ PATTERN = re.compile(
     r"|(?<![&\w#])#\d{1,2}\b"
     r"|\(#\d+\)"
 )
+
+# Las reglas de bandit también son una B con tres cifras: la lista que sigue a `nosec` («# nosec
+# B308, B703») le dice a bandit qué avisos callar, y no nombra tickets. Se quita antes de buscar
+# códigos; lo demás de la línea se busca igual.
+NOSEC_RULES = re.compile(r"\bnosec\b:?(?:[\s,]*\bB\d{3}\b)+")
 
 # La documentación, las migraciones, los datos y lo de terceros pueden citarlos; el código no.
 # pyproject.toml nombra reglas de ruff (C4, C90…), que no son decisiones. Esta guarda y su
@@ -75,7 +80,7 @@ def find_refs(path):
     return [
         (number, match.group(0), line.strip())
         for number, line in enumerate(text.splitlines(), start=1)
-        for match in PATTERN.finditer(line)
+        for match in PATTERN.finditer(NOSEC_RULES.sub("nosec", line))
     ]
 
 

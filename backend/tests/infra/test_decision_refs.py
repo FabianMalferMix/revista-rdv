@@ -74,3 +74,17 @@ def test_documents_migrations_colours_and_entities_do_not_count(guard, capsys):
     files = {**quiet, CODE: "# Visto en #15 y en (#147); lo pide C3, como B10.\n"}
     assert guard(files, {}) == 1
     assert f"{CODE}: 4 (la línea base admite 0)" in capsys.readouterr().out
+
+
+def test_three_digit_codes_count_but_the_rules_a_nosec_silences_do_not(guard, capsys):
+    """Los tickets y las decisiones con tres cifras cuentan como los demás. Las reglas de bandit
+    también son una B con tres cifras: la lista que sigue a `nosec` no cuenta, y lo demás de esa
+    línea, sí."""
+    quiet = {CODE: "x = mark_safe(y)  # nosec B308, B703\nz = mark_safe(w)  # nosec: B703\n"}
+    assert guard(quiet, {}) == 0
+    # Control: un ticket y una decisión con tres cifras cuentan, también tras la lista de un nosec.
+    files = {CODE: "# Lo pide B119, como C100.\nx = mark_safe(y)  # nosec B308, B703 (B126)\n"}
+    assert guard(files, {}) == 1
+    out = capsys.readouterr().out
+    assert f"{CODE}: 3 (la línea base admite 0)" in out
+    assert f"{CODE}:2: «B126»" in out
