@@ -13,9 +13,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.content import workflow
-from apps.content.models import Collection, EditorialStatus, PublishStatus, editorial_models
+from apps.content.models import (
+    Collection,
+    Edition,
+    EditorialStatus,
+    PublishStatus,
+    editorial_models,
+)
 from apps.content.tasks import publish_due_items
-from tests.factories import admin_form_fields, make_article, make_recording
+from tests.factories import admin_form_fields, make_article, make_edition, make_recording
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
@@ -23,6 +29,10 @@ EDITORIAL_MODELS = editorial_models()
 
 
 def _piece(model, **fields):
+    """Una pieza de cada modelo, con lo que este pide: el libro, su publicación del catálogo; los
+    textos y los poemas, su dirección, su título y su cuerpo."""
+    if model is Edition:
+        return make_edition(**fields)
     return model.objects.create(
         slug=f"{model._meta.model_name}-{model.objects.count()}",
         title="Pieza",
@@ -36,7 +46,11 @@ def _log(piece):
 
 
 def test_there_are_pieces_to_check():
-    assert {model._meta.label for model in EDITORIAL_MODELS} >= {"content.Article", "content.Poem"}
+    assert {model._meta.label for model in EDITORIAL_MODELS} >= {
+        "content.Article",
+        "content.Poem",
+        "content.Edition",
+    }
 
 
 @pytest.mark.parametrize("model", EDITORIAL_MODELS, ids=lambda model: model._meta.model_name)

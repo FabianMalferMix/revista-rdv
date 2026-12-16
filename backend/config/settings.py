@@ -271,7 +271,7 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
     "publicar-piezas-programadas": {
         "task": "apps.content.tasks.publish_due_items",
-        "schedule": 60.0,  # cada minuto (artículos y poemas)
+        "schedule": 60.0,  # cada minuto (textos, poemas y libros)
     },
     "purgar-pii-caducada": {
         "task": "apps.submissions.tasks.purge_stale_pii",

@@ -26,7 +26,7 @@ def text_archive(request):
     return render(
         request,
         "content/text_archive.html",
-        {"articles": paginate(request, Article.objects.published().for_row())},
+        {"articles": paginate(request, Article.objects.published().for_listings().for_row())},
     )
 
 
@@ -49,7 +49,7 @@ def article_detail(request, slug):
         "content/article_detail.html",
         {
             "article": article,
-            "neighbors": vecinos(Article.objects.published(), article),
+            "neighbors": vecinos(Article.objects.published().for_listings(), article),
             "preview": preview,
         },
     )
@@ -65,7 +65,8 @@ def section_detail(request, slug):
         {
             "section": section,
             "articles": paginate(
-                request, Article.objects.published().for_row().filter(section=section)
+                request,
+                Article.objects.published().for_listings().for_row().filter(section=section),
             ),
         },
     )
@@ -79,7 +80,9 @@ def tag_detail(request, slug):
         "content/tag_detail.html",
         {
             "tag": tag,
-            "articles": paginate(request, Article.objects.published().for_row().filter(tags=tag)),
+            "articles": paginate(
+                request, Article.objects.published().for_listings().for_row().filter(tags=tag)
+            ),
         },
     )
 
@@ -114,7 +117,7 @@ def poem_index(request):
     return render(
         request,
         "content/poem_index.html",
-        {"poems": paginate(request, Poem.objects.published().for_row())},
+        {"poems": paginate(request, Poem.objects.published().for_listings().for_row())},
     )
 
 
@@ -133,7 +136,7 @@ def poem_detail(request, slug):
         {
             "poem": poem,
             "colecciones": Collection.objects.published().filter(poems=poem).order_by("title"),
-            "neighbors": vecinos(Poem.objects.published(), poem),
+            "neighbors": vecinos(Poem.objects.published().for_listings(), poem),
             "preview": preview,
         },
     )

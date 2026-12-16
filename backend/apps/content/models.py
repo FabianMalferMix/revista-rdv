@@ -11,7 +11,9 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import date_format
+from django.utils.text import Truncator
 
+from apps.showcase.models import Publication
 from config import publishing
 from config.content_policy import AUTHORED_HTML_HELP
 from config.models import TimestampedModel
@@ -129,8 +131,8 @@ class EditorialItemQuerySet(publishing.EditorialQuerySet):
 class EditorialItem(TimestampedModel):
     """Base abstracta del flujo editorial: estado + dueño + fecha de publicación.
 
-    La comparten Artículo y Poema. Las transiciones y notas viven en tablas genéricas
-    (EditorialTransition / EditorialNote) enlazadas por content_type + object_id.
+    La comparten los textos, los poemas y los libros. Las transiciones y notas viven en tablas
+    genéricas (EditorialTransition / EditorialNote) enlazadas por content_type + object_id.
     """
 
     status = models.CharField(
@@ -177,6 +179,99 @@ class EditorialItem(TimestampedModel):
             )
         ]
 
+    def clean(self):
+        super().clean()
+        # La misma regla que la restricción, para que el panel la diga en el formulario: Django
+        # no valida en un ModelForm las restricciones con campos que el formulario no edita, y
+        # `status` nunca se edita a mano. Va sin campo, porque `published_at` no siempre está.
+        if self.status in DATED_STATUSES and self.published_at is None:
+            raise ValidationError(DATED_MESSAGE, code="dated_if_public")
+
+
+def editorial_models():
+    """Las piezas del flujo editorial: cada modelo que hereda de EditorialItem."""
+    return [model for model in apps.get_models() if issubclass(model, EditorialItem)]
+
+
+# Lo que dice una pieza con parte y sin libro (la restricción de SignedItem).
+PART_WITHOUT_BOOK_MESSAGE = "Una pieza con parte va en un libro: elige también el libro."
+
+
+class SignedItemQuerySet(EditorialItemQuerySet):
+    def published(self):
+        """Lo publicado que se puede leer: lo suelto y, de un libro, lo que va en uno que se ve."""
+        return (
+            super()
+            .published()
+            .filter(
+                models.Q(edition__isnull=True) | models.Q(edition__in=Edition.objects.published())
+            )
+        )
+
+    def is_published(self, piece):
+        # Sin otra consulta si la pieza llega con su libro y la publicación de su libro
+        # (`select_related("edition__publication")`).
+        return super().is_published(piece) and (
+            piece.edition_id is None or publishing.is_published(piece.edition)
+        )
+
+    def for_listings(self):
+        """Lo que sale en las listas por fecha (`/poemas/`, `/textos/`, las secciones, las
+        etiquetas, el RSS y la portada) y en las vecinas por fecha: lo suelto y, de un libro, lo
+        que lleva la casilla `in_listings`. Va tras `published()`, que decide qué se ve. Donde se
+        busca una pieza (la búsqueda, las fichas, el sitemap, las colecciones) basta
+        `published()`: una pieza de un libro publicado se encuentra aunque no salga en las
+        listas."""
+        return self.filter(models.Q(edition__isnull=True) | models.Q(in_listings=True))
+
+
+class SignedItem(EditorialItem):
+    """Lo que se firma: los textos y los poemas. Tienen autoría (`authors`, con su puente y su
+    orden) y pueden ir en un libro, en su posición y, si la tiene, bajo una de sus partes."""
+
+    edition = models.ForeignKey(
+        "content.Edition",
+        null=True,
+        blank=True,
+        # Un libro con piezas no se borra: si quedaran sueltas, saldrían de golpe en las listas.
+        on_delete=models.PROTECT,
+        related_name="%(class)ss",
+        verbose_name="libro",
+    )
+    part = models.ForeignKey(
+        "content.EditionPart",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="%(class)ss",
+        verbose_name="parte",
+        help_text="El título bajo el que va en el libro (opcional).",
+    )
+    position = models.PositiveIntegerField(
+        default=0,
+        verbose_name="posición en el libro",
+        help_text="El orden de lectura, que comparten los poemas y los textos del libro: va antes "
+        "el número menor.",
+    )
+    in_listings = models.BooleanField(
+        default=False,
+        verbose_name="sale también en las listas y en la portada",
+        help_text="Solo cuenta en las piezas de un libro: lo que no va en un libro sale siempre.",
+    )
+
+    objects = SignedItemQuerySet.as_manager()
+
+    class Meta(EditorialItem.Meta):
+        abstract = True
+        constraints = [
+            *EditorialItem.Meta.constraints,
+            models.CheckConstraint(
+                condition=models.Q(part__isnull=True) | models.Q(edition__isnull=False),
+                name="%(app_label)s_%(class)s_part_needs_edition",
+                violation_error_message=PART_WITHOUT_BOOK_MESSAGE,
+            ),
+        ]
+
     @classmethod
     def bylines_prefetch(cls, prefix="", with_page=False):
         """La precarga de `bylines`. Con `prefix` va sobre una relación: «article__».
@@ -213,19 +308,14 @@ class EditorialItem(TimestampedModel):
 
     def clean(self):
         super().clean()
-        # La misma regla que la restricción, para que el panel la diga en el formulario: Django
-        # no valida en un ModelForm las restricciones con campos que el formulario no edita, y
-        # `status` nunca se edita a mano. Va sin campo, porque `published_at` no siempre está.
-        if self.status in DATED_STATUSES and self.published_at is None:
-            raise ValidationError(DATED_MESSAGE, code="dated_if_public")
+        # Que la parte sea del libro de la pieza: la restricción solo puede pedir que haya libro.
+        if self.part_id and self.edition_id and self.part.edition_id != self.edition_id:
+            raise ValidationError(
+                {"part": "Esa parte es de otro libro."}, code="part_of_another_book"
+            )
 
 
-def editorial_models():
-    """Las piezas del flujo editorial: cada modelo que hereda de EditorialItem."""
-    return [model for model in apps.get_models() if issubclass(model, EditorialItem)]
-
-
-class ArticleQuerySet(EditorialItemQuerySet):
+class ArticleQuerySet(SignedItemQuerySet):
     def for_row(self):
         """Lo que pinta la fila de cada texto (`partials/_article_card.html`), traído con la
         lista: la sección de la cejilla, la imagen en miniatura y las firmas. Sin ello, cada fila
@@ -235,7 +325,7 @@ class ArticleQuerySet(EditorialItemQuerySet):
         )
 
 
-class Article(EditorialItem):
+class Article(SignedItem):
     slug = models.SlugField(
         max_length=255,
         unique=True,
@@ -315,7 +405,7 @@ class Article(EditorialItem):
 
     objects = ArticleQuerySet.as_manager()
 
-    class Meta(EditorialItem.Meta):
+    class Meta(SignedItem.Meta):
         ordering = ["-published_at", "-created_at"]
         indexes = [
             GinIndex(fields=["search_vector"], name="article_search_gin"),
@@ -403,14 +493,14 @@ class ReviewedWork(models.Model):
         return f"«{self.work}», reseñada en «{self.article}»"
 
 
-class PoemQuerySet(EditorialItemQuerySet):
+class PoemQuerySet(SignedItemQuerySet):
     def for_row(self):
         """Lo que pinta la fila de cada poema (`partials/_poem_card.html`), traído con la lista:
         las firmas y el registro, del que la fila avisa «con registro» (`published_recording`)."""
         return self.select_related("recording").prefetch_related(self.model.bylines_prefetch())
 
 
-class Poem(EditorialItem):
+class Poem(SignedItem):
     """Poema de un integrante (obra propia del colectivo).
 
     A diferencia de Article.body (HTML saneado), el cuerpo se guarda como texto plano y
@@ -473,7 +563,7 @@ class Poem(EditorialItem):
 
     objects = PoemQuerySet.as_manager()
 
-    class Meta(EditorialItem.Meta):
+    class Meta(SignedItem.Meta):
         ordering = ["-published_at", "-created_at"]
         indexes = [
             GinIndex(fields=["search_vector"], name="poem_search_gin"),
@@ -528,6 +618,132 @@ class PoemContributor(models.Model):
 
     def __str__(self):
         return f"{self.contributor} firma «{self.poem}»"
+
+
+class EditionQuerySet(EditorialItemQuerySet):
+    def published(self):
+        """El libro publicado, con su publicación del catálogo también publicada: la página del
+        libro es la de su publicación."""
+        return super().published().filter(publication__in=Publication.objects.published())
+
+    def is_published(self, edition):
+        # Sin otra consulta si el libro llega con su publicación (`select_related`).
+        return super().is_published(edition) and publishing.is_published(edition.publication)
+
+
+class Edition(EditorialItem):
+    """Un libro del colectivo, para leerlo entero en el sitio: una publicación del catálogo con
+    sus poemas y sus textos en orden.
+
+    Es una pieza del flujo editorial, con estado, dueña, fecha, bitácora y notas. No repite lo que
+    dice su publicación (el título, la cubierta, el año, la autoría): lo lee de ella, y su página
+    es la de la publicación. Cada pieza nombra su libro (`edition`), su posición y, si la tiene,
+    su parte; `reading_order()` las pone en orden.
+    """
+
+    publication = models.OneToOneField(
+        Publication,
+        # Una publicación con libro no se borra: el libro se quedaría sin título ni página.
+        on_delete=models.PROTECT,
+        related_name="edition",
+        verbose_name="publicación",
+        help_text="La publicación del catálogo que es este libro: de ella salen su título, su "
+        "cubierta y su página.",
+        error_messages={"unique": "Esa publicación ya tiene su libro."},
+    )
+    dedication = models.TextField(blank=True, verbose_name="dedicatoria")
+    colophon = models.TextField(blank=True, verbose_name="colofón")
+
+    objects = EditionQuerySet.as_manager()
+
+    class Meta(EditorialItem.Meta):
+        ordering = ["publication__title", "pk"]
+        verbose_name = "libro"
+        verbose_name_plural = "libros"
+        # Los dos pasos del flujo que no son de la autora (workflow.TRANSITIONS).
+        permissions = [
+            ("review_edition", "Puede revisar libros"),
+            ("publish_edition", "Puede publicar libros"),
+        ]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def title(self):
+        """El título del libro, que es el de su publicación: lo leen la bitácora y el panel."""
+        return self.publication.title
+
+    def get_absolute_url(self):
+        return self.publication.get_absolute_url()
+
+    def reading_order(self, poems=None, articles=None):
+        """Los poemas y los textos del libro juntos, en el orden en que se leen: por posición y, a
+        igual posición, por fecha de alta. Cada pieza llega con su parte.
+
+        Son dos consultas, una por tipo, sobre los QuerySets que reciba: el panel le pasa todas
+        las piezas, y el sitio, las publicadas. Sin ellos, solo lo publicado."""
+        if poems is None:
+            poems = Poem.objects.published()
+        if articles is None:
+            articles = Article.objects.published()
+        pieces = [
+            *poems.filter(edition=self).select_related("part"),
+            *articles.filter(edition=self).select_related("part"),
+        ]
+        return sorted(pieces, key=lambda piece: (piece.position, piece.created_at))
+
+
+class EditionEpigraph(models.Model):
+    """Un epígrafe del libro: los que van antes de su primera pieza, en su orden."""
+
+    edition = models.ForeignKey(
+        Edition, on_delete=models.CASCADE, related_name="epigraphs", verbose_name="libro"
+    )
+    text = models.TextField(verbose_name="texto")
+    source = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="fuente",
+        help_text="Quién lo escribió o de dónde sale (opcional).",
+    )
+    position = models.PositiveSmallIntegerField(default=0, verbose_name="posición")
+
+    class Meta:
+        ordering = ["position", "pk"]
+        verbose_name = "epígrafe"
+        verbose_name_plural = "epígrafes"
+
+    def __str__(self):
+        return Truncator(self.text).chars(60)
+
+
+class EditionPart(models.Model):
+    """Una parte del libro: el título bajo el que va cada tramo. No tiene posición propia: el orden
+    lo dan sus piezas, así que un prólogo antes de la primera parte o unas notas tras la última
+    van sin parte."""
+
+    edition = models.ForeignKey(
+        Edition, on_delete=models.CASCADE, related_name="parts", verbose_name="libro"
+    )
+    title = models.CharField(
+        max_length=255,
+        verbose_name="título",
+        help_text="Como se lee en el índice del libro: «II», «Los bordes» o «II. Los bordes».",
+    )
+    epigraph = models.TextField(blank=True, verbose_name="epígrafe")
+    epigraph_source = models.CharField(
+        max_length=255, blank=True, verbose_name="fuente del epígrafe"
+    )
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "parte"
+        verbose_name_plural = "partes"
+
+    def __str__(self):
+        """Con su libro delante, como se elige en la ficha de una pieza: «Nombre del libro — II»."""
+        return f"{self.edition} — {self.title}"
 
 
 class PublishStatus(models.TextChoices):
@@ -755,7 +971,7 @@ class EditorialTransitionQuerySet(models.QuerySet):
 
 
 class EditorialTransition(models.Model):
-    """Rastro inmutable de cada movimiento del flujo editorial (artículos y poemas).
+    """Rastro inmutable de cada movimiento del flujo editorial (textos, poemas y libros).
 
     Enlace genérico (content_type + object_id) a cualquier pieza que herede de
     EditorialItem; `item` es el acceso directo al objeto. Guarda una copia del título de la

@@ -71,6 +71,23 @@ Leyenda: **REUSE** (sin cambios) · **EXT** (extender) · **RENAME** · **NEW** 
 - `status` + `owner` + `published_at` (flujo editorial reutilizado, ver §7).
 - `recording` (FK `media.Recording`, audio del autor leyéndolo), `featured`, campos SEO.
 
+**`content.Edition` — el libro (C38 a C48)**
+- Un libro del colectivo, para leerlo entero en el sitio. Es una publicación del catálogo
+  (`publication`, uno a uno con `showcase.Publication`, §4.5), de la que lee su título, su cubierta,
+  su año y su autoría: su página es la de la publicación.
+- Pieza del flujo editorial (`status` + `owner` + `published_at`, ver §7), con `dedication`,
+  `colophon`, sus epígrafes (`EditionEpigraph`, en orden) y sus partes (`EditionPart`: un título y
+  un epígrafe opcional, sin posición propia).
+- Sus piezas son poemas y textos. Cada uno nombra su libro (`edition`), su parte si la tiene
+  (`part`) y su posición (`position`), un solo orden que comparten poemas y textos: así, un prólogo
+  antes de la primera parte o unas notas tras la última van sin parte. `reading_order()` los
+  devuelve juntos, en ese orden. Una pieza va en un solo libro: el mismo poema en dos libros son
+  dos poemas.
+- `in_listings`: una pieza de un libro sale también en las listas por fecha y en la portada solo
+  si lleva la casilla. En lo suelto no cuenta.
+- Borrar protege: no se borra un libro con piezas, ni una parte con piezas, ni una publicación con
+  libro.
+
 **`content.Collection` — RENAME de `content.Dossier`**
 - Renombrar para **liberar la palabra «dossier»** (que pasa a significar *kit de prensa*). «Colección /
   Serie / Antología».
@@ -187,6 +204,18 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
 - **Visibilidad simple (`published` + `published_at`, gestionado en el admin):** `Event`, `Publication`,
   `PressMention`, `Partner`, `Recording`, `Collection`, perfil de integrante (`active`).
 - **Config (solo admin):** `SiteProfile`.
+- **El libro y sus piezas (C38 a C48).** El libro tiene el flujo completo, y se ve si está publicado
+  y su publicación del catálogo también (`Edition.objects.published()`). Un poema o un texto de un
+  libro se ve si está publicado y su libro se ve: `published()` de `Poem` y `Article` lo suma, e
+  `is_published()` responde lo mismo de una pieza ya cargada. Que se vea no dice dónde sale:
+  - las listas por fecha (`/poemas/`, `/textos/`, las secciones, las etiquetas, el RSS y la
+    portada) y las vecinas por fecha piden además `for_listings()`, que deja lo suelto y lo de un
+    libro con `in_listings`;
+  - donde se busca una pieza (la búsqueda, las fichas de las personas, la página del registro y
+    el poema de cada registro en la portada, el sitemap, las colecciones, las reseñas de una obra o
+    de una publicación, y el poema destacado de la portada) basta `published()`.
+- **Lo que queda fijo.** Desde su primera publicación, la dirección y el libro de un poema o de un
+  texto, y la publicación de un libro (`frozen_fields` de `FrozenSlugAdminMixin`).
 
 ## 8. El dossier / kit de prensa (pieza clave)
 

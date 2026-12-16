@@ -11,6 +11,8 @@ from datetime import timedelta
 
 import pytest
 from bs4 import BeautifulSoup
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -22,6 +24,7 @@ from apps.site.services import ultima_publicacion
 from tests import css
 from tests.factories import (
     make_article,
+    make_edition,
     make_event,
     make_image,
     make_poem,
@@ -48,6 +51,27 @@ def _featured_excerpt(client, body):
     sopa = BeautifulSoup(client.get(reverse("site:home")).content, "html.parser")
     assert sopa.select_one(".tirada") is None
     return sopa.select_one(".featured .poem-excerpt")
+
+
+def test_a_featured_poem_from_a_book_costs_what_a_loose_one_costs(client):
+    """Si se ve el poema destacado lo deciden también su libro y la publicación de su libro, que
+    llegan con el perfil, en la misma consulta."""
+    now = timezone.now()
+    loose = make_poem(slug="suelto", title="Poema suelto", status=PUBLICADO, published_at=now)
+    book = make_edition(status=PUBLICADO)
+    in_book = make_poem(
+        slug="del-libro", title="Poema del libro", status=PUBLICADO, published_at=now, edition=book
+    )
+    profile = SiteProfile.load()
+    counts = []
+    for poem in (loose, in_book):
+        profile.featured_poem = poem
+        profile.save()
+        with CaptureQueriesContext(connection) as queries:
+            page = soup(client, reverse("site:home"))
+        assert poem.title in page.select_one(".featured").text
+        counts.append(len(queries))
+    assert counts[1] == counts[0], "consultas de más por el libro del poema destacado"
 
 
 def test_featured_poem_excerpt_keeps_its_verses_and_stanzas(client):

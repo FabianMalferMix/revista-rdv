@@ -1,6 +1,6 @@
 """Máquina de estados editorial: los ocho estados de `EditorialStatus`.
 
-Compartida por todas las piezas que heredan de EditorialItem (artículos y poemas).
+Compartida por todas las piezas que heredan de EditorialItem (textos, poemas y libros).
 Las transiciones se validan aquí en el servidor, nunca en la UI. Cada movimiento
 deja un rastro inmutable en EditorialTransition (enlace genérico a la pieza).
 
