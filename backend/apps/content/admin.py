@@ -5,6 +5,8 @@ from django.contrib.admin.widgets import AdminTextareaWidget
 from django.contrib.contenttypes.admin import GenericTabularInline
 from django.contrib.contenttypes.forms import BaseGenericInlineFormSet
 from django.core.exceptions import PermissionDenied
+from django.db import models
+from django.db.models import Q
 from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -24,6 +26,9 @@ from .models import (
     Collection,
     CollectionArticle,
     CollectionPoem,
+    Edition,
+    EditionEpigraph,
+    EditionPart,
     EditorialItem,
     EditorialNote,
     EditorialTransition,
@@ -244,7 +249,7 @@ class ScheduleForm(forms.Form):
 
 
 class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin):
-    """Base para piezas del flujo editorial (Article, Poem).
+    """Base para piezas del flujo editorial (Article, Poem, Edition).
 
     Concentra los permisos por objeto y estado, el dueño automático y las
     acciones de transición; las subclases solo declaran campos e inlines.
@@ -421,8 +426,47 @@ class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdm
         self._run(request, queryset, "restore")
 
 
+# Lo que dice dónde va una pieza en su libro. Va tras los campos de la pieza, no delante del
+# título: la mayoría de los poemas y de los textos van sueltos.
+BOOK_FIELDS = ["edition", "part", "position", "in_listings"]
+
+
+class SignedItemAdmin(EditorialItemAdmin):
+    """Base de las fichas de lo que se firma (Article, Poem): suman su libro, su parte, su posición
+    y la casilla de las listas."""
+
+    # El libro de una pieza no cambia desde que se publicó: la pieza pasaría a leerse en otro
+    # libro, o suelta.
+    frozen_fields = ("slug", "edition")
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = super().get_readonly_fields(request, obj)
+        if not is_editor(request.user):
+            # Dónde va una pieza en un libro lo decide la editora.
+            ro += [name for name in BOOK_FIELDS if name not in ro]
+        return ro
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        book = [name for name in BOOK_FIELDS if name in fields]
+        fields = [name for name in fields if name not in book]
+        after = fields.index("seo_description") + 1
+        return [*fields[:after], *book, *fields[after:]]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        # Cada libro se nombra por su publicación, y cada parte por su libro: llegan con la lista
+        # de opciones, no en una consulta por opción.
+        if db_field.name == "edition":
+            kwargs["queryset"] = Edition.objects.select_related("publication")
+        elif db_field.name == "part":
+            kwargs["queryset"] = EditionPart.objects.select_related(
+                "edition__publication"
+            ).order_by("edition__publication__title", "edition", "pk")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
 @admin.register(Article)
-class ArticleAdmin(CopiesRemoteImagesMixin, EditorialItemAdmin):
+class ArticleAdmin(CopiesRemoteImagesMixin, SignedItemAdmin):
     form = ArticleAdminForm
     list_display = ["title", "type", "status", "published_at"]
     list_filter = ["status", "type", "section"]
@@ -440,7 +484,7 @@ class ArticleAdmin(CopiesRemoteImagesMixin, EditorialItemAdmin):
 
 
 @admin.register(Poem)
-class PoemAdmin(EditorialItemAdmin):
+class PoemAdmin(SignedItemAdmin):
     form = PoemAdminForm
     list_display = ["title", "status", "published_at"]
     list_filter = ["status"]
@@ -453,6 +497,55 @@ class PoemAdmin(EditorialItemAdmin):
         EditorialNoteInline,
         EditorialTransitionInline,
     ]
+
+
+# Los epígrafes y las partes van apilados, cada fila con sus campos uno bajo otro: en una tabla,
+# el cuadro del texto empujaría la fuente fuera de la ficha, a 951 px y en el teléfono.
+class EditionEpigraphInline(admin.StackedInline):
+    model = EditionEpigraph
+    extra = 1
+    formfield_overrides = {models.TextField: {"widget": AdminTextareaWidget(attrs={"rows": 3})}}
+
+
+class EditionPartInline(admin.StackedInline):
+    model = EditionPart
+    extra = 1
+    formfield_overrides = {models.TextField: {"widget": AdminTextareaWidget(attrs={"rows": 3})}}
+
+
+@admin.register(Edition)
+class EditionAdmin(EditorialItemAdmin):
+    """El libro: su publicación del catálogo, lo que va antes y después de sus piezas, y sus
+    partes. Sus acciones mueven el libro, no sus piezas."""
+
+    list_display = ["book_title", "status", "published_at"]
+    list_filter = ["status"]
+    list_select_related = ["publication"]
+    search_fields = ["publication__title"]
+    readonly_fields = ["created_at", "updated_at"]
+    # La publicación no cambia desde que el libro se publicó: el libro pasaría a otra página.
+    frozen_fields = ("publication",)
+    inlines = [
+        EditionEpigraphInline,
+        EditionPartInline,
+        EditorialNoteInline,
+        EditorialTransitionInline,
+    ]
+
+    @admin.display(description="título", ordering="publication__title")
+    def book_title(self, obj):
+        return obj.title
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        publication = form.base_fields.get("publication")
+        if publication is not None:
+            # Una publicación es a lo más un libro: se ofrecen las que no lo son, y la suya.
+            free = Q(edition__isnull=True)
+            if obj is not None:
+                free |= Q(edition=obj)
+            publication.queryset = publication.queryset.filter(free)
+        return form
 
 
 @admin.register(Section)

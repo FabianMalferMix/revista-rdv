@@ -152,7 +152,13 @@ class FrozenSlugAdminMixin:
     archiva: al volver a publicarse, los enlaces de entonces vuelven a servir. Lo demás
     (secciones, etiquetas, personas, obras), en cuanto existe, porque su ficha puede estar
     enlazada desde cualquier pieza publicada.
+
+    Con la dirección se congelan los demás campos de `frozen_fields`, los que cada ficha declara
+    porque también deciden dónde se lee lo publicado: el libro de un poema o de un texto, y la
+    publicación de un libro.
     """
+
+    frozen_fields = ("slug",)
 
     def slug_is_frozen(self, obj):
         if obj is None or obj.pk is None:
@@ -164,8 +170,8 @@ class FrozenSlugAdminMixin:
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
-        if self.slug_is_frozen(obj) and "slug" not in fields:
-            fields.append("slug")
+        if self.slug_is_frozen(obj):
+            fields += [name for name in self.frozen_fields if name not in fields]
         return fields
 
     def get_prepopulated_fields(self, request, obj=None):
@@ -177,15 +183,16 @@ class FrozenSlugAdminMixin:
 
     def get_fields(self, request, obj=None):
         # Sin `fields` ni `fieldsets`, Django pone los campos de solo lectura al final del
-        # formulario. La dirección congelada conserva el sitio que tiene mientras se edita.
+        # formulario. Un campo congelado conserva el sitio que tiene mientras se edita.
         fields = list(super().get_fields(request, obj))
-        if not self.slug_is_frozen(obj) or "slug" not in fields:
+        if not self.slug_is_frozen(obj):
             return fields
         editable_order = list(super().get_fields(request, None))
-        if "slug" not in editable_order:
-            return fields
-        fields.remove("slug")
-        position = editable_order.index("slug")
-        previous = editable_order[position - 1] if position else None
-        fields.insert(fields.index(previous) + 1 if previous in fields else 0, "slug")
+        for name in self.frozen_fields:
+            if name not in fields or name not in editable_order:
+                continue
+            fields.remove(name)
+            position = editable_order.index(name)
+            previous = editable_order[position - 1] if position else None
+            fields.insert(fields.index(previous) + 1 if previous in fields else 0, name)
         return fields

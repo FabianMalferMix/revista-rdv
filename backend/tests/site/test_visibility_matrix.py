@@ -2,7 +2,8 @@
 
 Una matriz: cada estado no público de Article y Poem, y `published=False` (el borrador o, en los
 aliados, `active=False`) en lo demás, contra cada página, feed y mapa del sitio que lista o
-enlaza esas piezas. Cada caso lleva su control en la misma prueba: una pieza publicada que la
+enlaza esas piezas. Un texto o un poema publicado en un libro que no se ve tampoco aparece; en uno
+que se ve, se encuentra donde se lo busca, y sale en las listas por fecha solo con su casilla. Cada caso lleva su control en la misma prueba: una pieza publicada que la
 superficie sí enseña, porque una prueba de «no aparece» sin él pasaría también mirando una
 página vacía.
 
@@ -40,7 +41,13 @@ from apps.people.models import Contributor
 from apps.reviews.models import BookAuthor, Publisher, Work
 from apps.showcase.models import Partner, PressMention, SiteProfile
 from apps.site.services import ultima_publicacion
-from tests.factories import make_event, make_photo, make_publication, make_recording
+from tests.factories import (
+    make_edition,
+    make_event,
+    make_photo,
+    make_publication,
+    make_recording,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -233,6 +240,135 @@ def test_the_home_features_a_poem_only_if_it_is_published(client, status):
 def test_the_last_publication_date_skips_hidden_pieces(model, status):
     """El «Actualizado el…» de la portada y del dossier."""
     w = _editorial_world(model, status)
+    assert ultima_publicacion() == w.shown.published_at
+
+
+# ── Los libros ───────────────────────────────────────────────────────────────────────────────
+
+# Lo que esconde su libro a una pieza publicada: el libro sin publicar, con una fecha pasada como
+# uno despublicado, o su publicación del catálogo sin publicar.
+BOOK_HIDING = {
+    "libro sin publicar": {"status": S.DRAFT},
+    "publicación sin publicar": {"catalog": False},
+}
+
+SURFACES = {Article: ARTICLE_SURFACES, Poem: POEM_SURFACES}
+EVERY_SURFACE = [
+    pytest.param(model, surface, id=f"{model._meta.model_name}-{surface}")
+    for model, surfaces in SURFACES.items()
+    for surface in surfaces
+]
+
+# Las listas por fecha y las vecinas por fecha, que enseñan lo de un libro solo con su casilla.
+# Las demás superficies buscan una pieza, y la encuentran en su libro publicado.
+LISTS = {
+    Article: ["portada", "archivo de textos", "sección", "etiqueta", "RSS", "ficha vecina"],
+    Poem: ["portada", "índice de poemas", "ficha vecina"],
+}
+EVERY_LIST = [
+    pytest.param(model, surface, id=f"{model._meta.model_name}-{surface}")
+    for model, surfaces in LISTS.items()
+    for surface in surfaces
+]
+
+
+def _put_in_a_book(piece, status=S.PUBLISHED, catalog=True, in_listings=False):
+    """Pone la pieza en un libro, el de una publicación propia y no el de la reseñada."""
+    piece.edition = make_edition(
+        publication=make_publication(slug="el-libro", title="Un libro", published=catalog),
+        status=status,
+        published_at=timezone.now() - timedelta(days=5),
+    )
+    piece.in_listings = in_listings
+    piece.save(update_fields=["edition", "in_listings"])
+
+
+def _found(surface, w):
+    """Lo que enseña de la pieza del libro una superficie que la encuentra: la pieza misma o, en la
+    búsqueda por firma, quien firma solo esa pieza."""
+    return w.hidden_guest if surface == "búsqueda por firma" else w.hidden
+
+
+def _unfeature(recording):
+    """Sin registros destacados, la portada no tiene tirada: el poema de un registro es una
+    búsqueda, y la portada lo enseñaría también desde un libro."""
+    recording.featured = False
+    recording.save(update_fields=["featured"])
+
+
+@pytest.mark.parametrize("hiding", BOOK_HIDING)
+@pytest.mark.parametrize(("model", "surface"), EVERY_SURFACE)
+def test_a_published_piece_of_a_hidden_book_stays_off_every_surface(client, model, surface, hiding):
+    w = _editorial_world(model, S.PUBLISHED)
+    _put_in_a_book(w.hidden, **BOOK_HIDING[hiding])
+    _check(client, SURFACES[model][surface](w), w.hidden_items)
+
+
+@pytest.mark.parametrize("hiding", BOOK_HIDING)
+@pytest.mark.parametrize("model", [Article, Poem], ids=["article", "poem"])
+def test_a_published_piece_of_a_hidden_book_has_no_page(client, model, hiding):
+    w = _editorial_world(model, S.PUBLISHED)
+    _put_in_a_book(w.hidden, **BOOK_HIDING[hiding])
+    assert client.get(w.other.get_absolute_url()).status_code == 200
+    assert client.get(w.hidden.get_absolute_url()).status_code == 404
+
+
+@pytest.mark.parametrize(("model", "surface"), EVERY_SURFACE)
+def test_a_piece_of_a_published_book_is_found_but_not_listed(client, model, surface):
+    """Sin su casilla, la pieza de un libro publicado no sale en las listas por fecha ni es la
+    vecina por fecha de otra, pero se encuentra donde se la busca, y tiene su página."""
+    w = _editorial_world(model, S.PUBLISHED)
+    _put_in_a_book(w.hidden)
+    _unfeature(w.recording)
+    views = SURFACES[model][surface](w)
+    if surface in LISTS[model]:
+        _check(client, views, [w.hidden])
+    else:
+        _check(client, [(url, [*expected, _found(surface, w)]) for url, expected in views], [])
+    assert client.get(w.hidden.get_absolute_url()).status_code == 200
+
+
+@pytest.mark.parametrize(("model", "surface"), EVERY_LIST)
+def test_a_piece_of_a_published_book_with_its_box_is_also_listed(client, model, surface):
+    w = _editorial_world(model, S.PUBLISHED)
+    _put_in_a_book(w.hidden, in_listings=True)
+    _unfeature(w.recording)
+    views = SURFACES[model][surface](w)
+    _check(client, [(url, [*expected, w.hidden]) for url, expected in views], [])
+
+
+def test_the_home_reads_the_poem_of_each_recording_also_in_a_book(client):
+    """La tirada busca el poema que se lee en cada registro: lo encuentra también en un libro
+    publicado, aunque no lleve la casilla de las listas."""
+    w = _editorial_world(Poem, S.PUBLISHED)
+    _put_in_a_book(w.hidden)
+    assert _shows(client.get("/").content.decode(), w.hidden)
+    _unfeature(w.recording)
+    assert not _shows(client.get("/").content.decode(), w.hidden), "control: sin tirada no sale"
+
+
+@pytest.mark.parametrize("hiding", [None, *BOOK_HIDING])
+def test_the_home_features_a_poem_of_a_book_only_if_the_book_is_seen(client, hiding):
+    """El poema destacado lo elige la editora: sale también de un libro, si el libro se ve."""
+    w = _editorial_world(Poem, S.PUBLISHED)
+    _unfeature(w.recording)
+    _put_in_a_book(w.hidden, **BOOK_HIDING.get(hiding, {}))
+    profile = SiteProfile.load()
+    profile.featured_poem = w.hidden
+    profile.save()
+    content = client.get("/").content.decode()
+    assert _shows(content, w.shown), "control: la portada enseña su lista de poemas"
+    featured = 'class="home-block featured"' in content
+    assert featured == (hiding is None)
+    assert _shows(content, w.hidden) == (hiding is None)
+
+
+@pytest.mark.parametrize("hiding", BOOK_HIDING)
+@pytest.mark.parametrize("model", [Article, Poem], ids=["article", "poem"])
+def test_the_last_publication_date_skips_the_pieces_of_a_hidden_book(model, hiding):
+    """El «Actualizado el…» no cuenta lo que esconde su libro, ni el libro que no se ve."""
+    w = _editorial_world(model, S.PUBLISHED)
+    _put_in_a_book(w.hidden, **BOOK_HIDING[hiding])
     assert ultima_publicacion() == w.shown.published_at
 
 

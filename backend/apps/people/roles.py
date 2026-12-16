@@ -21,7 +21,8 @@ AUTHOR = "autor"
 
 ALL = frozenset({"add", "change", "delete", "view"})
 READ = frozenset({"view"})
-# Las piezas del flujo editorial suman revisar y publicar (Meta.permissions de Article y Poem).
+# Las piezas del flujo editorial suman revisar y publicar (Meta.permissions de Article, Poem y
+# Edition).
 EDITORIAL = ALL | {"review", "publish"}
 
 # Lo que solo gestiona el admin (además de las cuentas, que no son de ninguna app del proyecto).
@@ -59,6 +60,9 @@ EDITOR_PERMISSIONS = {
     "content.Collection": ALL,
     "content.CollectionArticle": ALL,
     "content.CollectionPoem": ALL,
+    "content.Edition": EDITORIAL,
+    "content.EditionEpigraph": ALL,
+    "content.EditionPart": ALL,
     "content.Page": ALL,
     # La bitácora no se corrige a mano: cada movimiento la escribe perform_transition.
     "content.EditorialTransition": READ,

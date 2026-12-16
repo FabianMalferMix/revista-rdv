@@ -172,8 +172,8 @@ class Obra:
 
 def build_obra():
     return Obra(
-        poemas=list(Poem.objects.published().for_row()[:3]),
-        articles=Article.objects.published().for_row()[:3],
+        poemas=list(Poem.objects.published().for_listings().for_row()[:3]),
+        articles=Article.objects.published().for_listings().for_row()[:3],
     )
 
 

@@ -1,8 +1,9 @@
 """«Publicado» vive en los QuerySets de config/publishing.py, y en ningún otro sitio.
 
 El canario: cada modelo publicable usa uno de esos QuerySets, y su `published()` deja fuera lo
-oculto, en cada uno de sus estados, y dentro lo publicado, también desde una relación; de una pieza
-ya cargada, `is_published` responde lo mismo. Lo que tiene dirección propia sabe, además, si se
+oculto, en cada uno de sus estados y en lo que lo esconde desde otra pieza (el libro de un poema o
+de un texto, la publicación de un libro), y dentro lo publicado, también desde una relación; de una
+pieza ya cargada, `is_published` responde lo mismo. Lo que tiene dirección propia sabe, además, si se
 publicó alguna vez (`ever_published()`): los textos y los poemas, por su bitácora, y lo demás, por
 la marca que guarda al publicarse. Y los vigilantes: fuera de una clase QuerySet, ningún
 filtro de lo publicado escrito a mano (`published=True`, `active=True` o `status=…PUBLISHED`,
@@ -36,6 +37,7 @@ from config import publishing
 from config.publishing import PUBLISHED, EditorialQuerySet, PublishableQuerySet
 from tests.factories import (
     make_article,
+    make_edition,
     make_event,
     make_poem,
     make_publication,
@@ -57,6 +59,20 @@ def _editorial(model, **fields):
     )
 
 
+def _edition(status, catalog=True):
+    """Un libro en `status`, con su publicación del catálogo: publicada, si `catalog`."""
+    return make_edition(
+        publication=make_publication(slug=_slug(), published=catalog),
+        status=status,
+        published_at=timezone.now(),
+    )
+
+
+def _in_a_book(model, book_status, catalog=True):
+    """Un texto o un poema publicado, en un libro en `book_status`."""
+    return _editorial(model, status=PUBLISHED, edition=_edition(book_status, catalog))
+
+
 # Cómo crear un objeto de cada modelo publicable en un estado dado (`True` es «publicado»).
 BUILDERS = {
     "content.Article": lambda status: _editorial(Article, status=status),
@@ -67,6 +83,7 @@ BUILDERS = {
     "content.Page": lambda status: Page.objects.create(
         slug=_slug(), title="Canario", body="Texto", status=status
     ),
+    "content.Edition": _edition,
     "media.Recording": lambda shown: make_recording(slug=_slug(), published=shown),
     "agenda.Event": lambda shown: make_event(slug=_slug(), published=shown),
     "showcase.Publication": lambda shown: make_publication(slug=_slug(), published=shown),
@@ -74,6 +91,21 @@ BUILDERS = {
         title="Canario", outlet="Gaceta de Prueba", published=shown
     ),
     "showcase.Partner": lambda shown: Partner.objects.create(name="Canario", active=shown),
+}
+
+
+# Lo publicado que esconde otra pieza: el libro cuya publicación no está publicada, y el texto o el
+# poema de un libro sin publicar o de uno cuya publicación no lo está.
+HIDDEN_BY_ANOTHER = {
+    "content.Edition": lambda: [_edition(PUBLISHED, catalog=False)],
+    "content.Article": lambda: [
+        _in_a_book(Article, EditorialStatus.DRAFT),
+        _in_a_book(Article, PUBLISHED, catalog=False),
+    ],
+    "content.Poem": lambda: [
+        _in_a_book(Poem, EditorialStatus.DRAFT),
+        _in_a_book(Poem, PUBLISHED, catalog=False),
+    ],
 }
 
 
@@ -100,7 +132,7 @@ def test_every_publishable_model_has_its_queryset_and_its_canary():
 
 
 def _canaries(label):
-    """Un objeto del modelo publicado y uno en cada estado oculto."""
+    """Un objeto del modelo publicado, uno en cada estado oculto y los que esconde otra pieza."""
     model = apps.get_model(label)
     if "status" in {field.name for field in model._meta.concrete_fields}:
         states = [value for value, _ in model._meta.get_field("status").choices]
@@ -109,6 +141,7 @@ def _canaries(label):
     else:
         shown = BUILDERS[label](True)
         hidden = [BUILDERS[label](False)]
+    hidden += HIDDEN_BY_ANOTHER.get(label, list)()
     assert hidden, "el canario no tiene nada oculto que dejar fuera"
     return shown, hidden
 
@@ -130,6 +163,18 @@ def test_is_published_answers_like_published(label):
     shown, hidden = _canaries(label)
     assert publishing.is_published(shown) is True
     assert [publishing.is_published(item) for item in hidden] == [False] * len(hidden)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("model", [Article, Poem], ids=["article", "poem"])
+def test_a_piece_of_a_published_book_is_published(model, django_assert_num_queries):
+    """Control de los canarios del libro: lo publicado de un libro publicado se ve. De la pieza
+    cargada con su libro y la publicación de su libro, `is_published` lo sabe sin otra consulta."""
+    piece = _in_a_book(model, PUBLISHED)
+    assert list(model.objects.filter(pk=piece.pk).published()) == [piece]
+    loaded = model.objects.select_related("edition__publication").get(pk=piece.pk)
+    with django_assert_num_queries(0):
+        assert publishing.is_published(loaded) is True
 
 
 def test_nothing_is_not_published():

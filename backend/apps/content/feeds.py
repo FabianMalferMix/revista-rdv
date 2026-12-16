@@ -40,6 +40,7 @@ class LatestArticlesFeed(Feed):
         # Solo lo que escribe cada ítem: la fila entera lleva el cuerpo del texto.
         return (
             Article.objects.published()
+            .for_listings()
             .select_related("section")
             .only("slug", "title", "subtitle", "excerpt", "published_at", "section__name")
             .prefetch_related(Article.bylines_prefetch())[:20]

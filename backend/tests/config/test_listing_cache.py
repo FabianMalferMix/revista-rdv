@@ -22,7 +22,14 @@ from apps.showcase.models import SiteProfile
 from apps.site.feeds import FEEDS
 from config import listing_cache
 from config.cache import FALLBACKS
-from tests.factories import make_article, make_event, make_published_article, make_recording
+from tests.factories import (
+    make_article,
+    make_edition,
+    make_event,
+    make_published_article,
+    make_published_poem,
+    make_recording,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -156,6 +163,21 @@ def test_the_cached_sitemap_follows_what_is_published(client, commit):
     assert leaving.get_absolute_url() not in sitemap
     assert arriving.get_absolute_url() in sitemap
     assert staying.get_absolute_url() in sitemap
+
+
+def test_publishing_a_book_adds_its_pieces_to_the_cached_sitemap(client, commit):
+    """Lo que se ve de un poema publicado lo decide también su libro, que el sitemap no lista."""
+    book = make_edition(status=EditorialStatus.APPROVED)
+    poem = make_published_poem(slug="poema-del-libro", edition=book)
+    loose = make_published_poem(slug="poema-suelto")
+    sitemap = client.get("/sitemap.xml").content.decode()
+    assert loose.get_absolute_url() in sitemap
+    assert poem.get_absolute_url() not in sitemap
+
+    with commit():
+        workflow.perform_transition(book, "publish", workflow.SYSTEM)
+
+    assert poem.get_absolute_url() in client.get("/sitemap.xml").content.decode()
 
 
 @pytest.mark.parametrize("how", ["inline", "relation"])

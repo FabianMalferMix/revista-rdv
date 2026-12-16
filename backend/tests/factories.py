@@ -21,7 +21,7 @@ from PIL.TiffImagePlugin import IFDRational
 
 from apps.agenda.models import Event, EventPhoto
 from apps.community.models import NewsletterSubscriber
-from apps.content.models import Article, EditorialStatus, Poem
+from apps.content.models import Article, Edition, EditorialStatus, Poem
 from apps.media.models import MediaAsset, Recording
 from apps.showcase.models import Publication
 from apps.site.views import SEARCH_PANEL
@@ -184,6 +184,17 @@ def make_poem(**kwargs):
     defaults.update(kwargs)
     _dated(defaults)
     return Poem.objects.create(**defaults)
+
+
+def make_edition(**kwargs):
+    """Un libro, en borrador si la prueba no dice otra cosa, con su publicación del catálogo: una
+    nueva y publicada, si la prueba no le da una."""
+    defaults = {"status": EditorialStatus.DRAFT}
+    defaults.update(kwargs)
+    if "publication" not in defaults:
+        defaults["publication"] = make_publication()
+    _dated(defaults)
+    return Edition.objects.create(**defaults)
 
 
 def make_published_article(**kwargs):

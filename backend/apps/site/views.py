@@ -33,8 +33,11 @@ logger = logging.getLogger(__name__)
 @require_safe
 def home(request):
     """La portada: junta sus bloques, cada uno desde su constructor (`portada.py`)."""
-    # Con el poema destacado y la obra de la primera vista en la misma consulta.
-    profile = request_profile(request, "featured_poem", "hero_image", "hero_image_phone")
+    # Con el poema destacado y la obra de la primera vista en la misma consulta. Del poema llegan
+    # también su libro y la publicación de su libro, que deciden si se ve (`is_published`).
+    profile = request_profile(
+        request, "featured_poem__edition__publication", "hero_image", "hero_image_phone"
+    )
     tirada = portada.build_tirada(profile)
     voces = portada.build_voces()
     return render(
