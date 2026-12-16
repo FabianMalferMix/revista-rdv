@@ -231,9 +231,10 @@ class SignedItemQuerySet(EditorialItemQuerySet):
         return self.select_related("edition__publication")
 
     def for_index(self):
-        """Lo que pintan el índice de un libro y las puertas a las vecinas de sus piezas: el
-        título, la dirección y el lugar de cada una, sin su cuerpo. Un libro tiene decenas."""
-        return self.only("title", "slug", "position", "created_at", "part")
+        """Lo que pintan el índice de un libro, en el sitio y en el panel, y las puertas a las
+        vecinas de sus piezas: el título, la dirección, el estado y el lugar de cada una, sin su
+        cuerpo. Un libro tiene decenas."""
+        return self.only("title", "slug", "status", "position", "created_at", "part")
 
 
 class SignedItem(EditorialItem):
@@ -356,6 +357,11 @@ class ArticleQuerySet(SignedItemQuerySet):
 
 
 class Article(SignedItem):
+    # Cómo lo nombran quien lee y un libro, en singular y en plural: el panel lo llama
+    # «artículo», pero el sitio y los libros hablan de textos («Texto anterior», «Textos del
+    # libro»).
+    piece_names = ("texto", "textos")
+
     slug = models.SlugField(
         max_length=255,
         unique=True,
@@ -537,6 +543,10 @@ class Poem(SignedItem):
     Destacado: no tiene casilla propia. La portada enseña `SiteProfile.featured_poem`
     cuando no hay registros destacados.
     """
+
+    # Cómo lo nombran quien lee y un libro, en singular y en plural, como a un texto
+    # (`Article.piece_names`).
+    piece_names = ("poema", "poemas")
 
     slug = models.SlugField(
         max_length=255,

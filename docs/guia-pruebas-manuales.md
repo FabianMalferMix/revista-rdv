@@ -404,12 +404,20 @@ Con `autor1`:
 - [ ] En **Libros**, **Añadir libro**: el desplegable «Publicación» ofrece solo las publicaciones
       en que participa y que aún no son un libro, y su ayuda dice que pida al equipo la suya si no
       está. Elige «Libro de prueba», escribe una dedicatoria y dos partes, «I» y «II», y guarda.
-- [ ] En la ficha del libro, bajo «Poemas y textos del libro», **Añadir poema a este libro** abre
-      un poema nuevo con el libro, la posición 10 y su firma: la persona de `autor1`. Escribe «I»
+- [ ] En la ficha del libro, bajo «Índice del libro», **Añadir poema a este libro** abre un
+      poema nuevo con el libro, la posición 10 y su firma: la persona de `autor1`. Escribe «I»
       como título y un verso, elige la parte «I» y guarda. Su dirección queda en
       `libro-de-prueba-i`: la de la publicación delante.
 - [ ] Desde la ficha del libro, añade otros cuatro poemas. Cada uno llega con la parte del
       anterior y la posición siguiente: 20, 30, 40 y 50. Pasa los dos últimos a la parte «II».
+- [ ] De vuelta en la ficha del libro, el «Índice del libro» enseña la parte «I» con los tres
+      primeros poemas y la «II» con los dos últimos, cada uno con su posición, de 10 a 50, y
+      «poema · borrador».
+- [ ] En la tabla «Poemas del libro», pon el último en la posición 5 y guarda. El índice lo pone
+      primero, en el 10 y bajo «II», y avisa: «La parte «II» sale en más de un tramo: sus piezas
+      no van seguidas.» Los otros cuatro pasan a 20, 30, 40 y 50.
+- [ ] Ponle a ese poema la posición 99 y guarda: vuelve al final, en el 50, los demás vuelven a
+      10, 20, 30 y 40, y el aviso ya no sale.
 - [ ] En la ficha del libro, **Ver en el sitio** abre la página de «Libro de prueba» con el aviso
       de vista previa, aunque la publicación no esté publicada. Bajo la ficha, el índice enseña
       las partes «I» y «II» y los cinco poemas, sin enlaces: ninguno tiene página todavía. Sin

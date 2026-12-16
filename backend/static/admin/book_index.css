@@ -1,0 +1,50 @@
+/* El índice de un libro en su ficha: sin numerar, porque los títulos de un libro ya suelen ser
+   números, con cada parte sobre sus piezas y la posición de cada pieza delante, en una columna
+   que alinea las cifras. Con las variables del panel, que cambian en el modo oscuro. */
+.indice-del-libro > .help,
+.indice-aviso,
+.indice-tramos {
+  margin: 0;
+  padding: 10px;
+}
+
+.indice-aviso {
+  background: var(--message-warning-bg);
+  border-bottom: 1px solid var(--hairline-color);
+}
+
+.indice-tramos ol {
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.indice-tramos li {
+  list-style: none;
+}
+
+.indice-tramos h3 {
+  margin: 8px 0 4px;
+}
+
+.indice-posicion {
+  display: inline-block;
+  min-width: 3em;
+  color: var(--body-quiet-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.indice-clase {
+  color: var(--body-quiet-color);
+  font-size: 0.75rem;
+}
+
+/* En las tablas de las piezas, el título es la primera columna: sin el nombre que Django escribe
+   encima de cada fila, ni el hueco que le deja (las celdas vuelven a los 8px de cualquier celda
+   del panel), cada pieza ocupa una línea y se ven más a la vez. */
+.inline-group .tabular .tabla-del-libro td.original p {
+  display: none;
+}
+
+.inline-group .tabular .tabla-del-libro tr.has_original td {
+  padding-top: 8px;
+}

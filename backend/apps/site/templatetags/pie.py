@@ -9,6 +9,7 @@ son consultas, las busca la vista con `apps/site/pie.py` y llegan como `neighbor
 from django import template
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import capfirst
 
 from apps.agenda.models import url_for_year
 
@@ -46,12 +47,9 @@ def puertas_vecinas(neighbors, nombre, titulo):
     return puertas
 
 
-# Cómo se nombra cada clase de pieza en las puertas a sus vecinas.
-PIECE_NAMES = {"article": "Texto", "poem": "Poema"}
-
-
 def piece_name(piece):
-    return PIECE_NAMES[piece._meta.model_name]
+    """Cómo se nombra la clase de una pieza en las puertas a sus vecinas: «Texto», «Poema»."""
+    return capfirst(piece.piece_names[0])
 
 
 def book_index_door(piece):
