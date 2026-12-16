@@ -4,10 +4,18 @@
 transporte que guarda los eventos en vez de enviarlos (tests/config/test_sentry_redaction.py).
 """
 
+import logging
+
 import sentry_sdk
+from sentry_sdk.integrations.django import DjangoIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.redis import RedisIntegration
 
-from config.redaction import sentry_before_breadcrumb, sentry_before_send
+from config.redaction import (
+    sentry_before_breadcrumb,
+    sentry_before_send,
+    sentry_before_send_span,
+)
 
 BROWSER_HEADERS = [
     "accept",
@@ -42,8 +50,22 @@ def init_sentry(dsn, *, environment, release=None, traces_sample_rate=0.0, trans
             "queues": False,
         },
         max_request_body_size="never",
+        # La pila de llamadas llega con las excepciones; un mensaje sin excepción
+        # (`logger.error`, `capture_message`) llega solo con su texto.
+        attach_stacktrace=False,
         before_send=sentry_before_send,
         before_breadcrumb=sentry_before_breadcrumb,
+        before_send_span=sentry_before_send_span,
+        integrations=[
+            # Un registro de nivel ERROR o más llega como evento, y los de INFO o más, como migas
+            # del evento. Ninguno sale como «log» de Sentry, que no pasa por `before_send`.
+            LoggingIntegration(
+                level=None, breadcrumb_level=logging.INFO, event_level=logging.ERROR
+            ),
+            # Con las trazas activadas, la de Django anotaría las lecturas y escrituras de la
+            # caché con su clave, como la de Redis, más abajo.
+            DjangoIntegration(cache_spans=False),
+        ],
         # La de Redis anota cada orden con su clave, y la de un contador del límite de tasa es
         # un hash de la IP con datos que se conocen: se puede revertir.
         disabled_integrations=[RedisIntegration()],

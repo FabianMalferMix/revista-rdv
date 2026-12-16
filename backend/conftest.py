@@ -1,3 +1,4 @@
+import contextlib
 import logging
 import os
 
@@ -218,6 +219,7 @@ class _KeepSentryEvents:
     """Un transporte de Sentry que guarda los sobres en vez de mandarlos."""
 
     def __new__(cls):
+        import sentry_sdk
         from sentry_sdk.transport import Transport
 
         class KeepEvents(Transport):
@@ -231,7 +233,25 @@ class _KeepSentryEvents:
             def events(self):
                 return [e for env in self.envelopes if (e := env.get_event()) is not None]
 
+            def sent(self):
+                """Todo lo que se habría enviado, también lo que el SDK junta antes de mandarlo
+                (los tramos de las trazas, los «logs»): cada pieza, con su tipo y su texto."""
+                sentry_sdk.flush()
+                return [
+                    (item.type, item.get_bytes().decode()) for env in self.envelopes for item in env
+                ]
+
         return KeepEvents()
+
+
+def _start_sentry(**options):
+    from config.sentry import init_sentry
+
+    transport = _KeepSentryEvents()
+    init_sentry(
+        "https://public@sentry.invalid/1", environment="test", transport=transport, **options
+    )
+    return transport
 
 
 @pytest.fixture
@@ -240,9 +260,24 @@ def sentry_events():
     eventos: devuelve la función que los lista."""
     import sentry_sdk
 
-    from config.sentry import init_sentry
+    yield _start_sentry().events
+    sentry_sdk.get_client().close()
 
-    transport = _KeepSentryEvents()
-    init_sentry("https://public@sentry.invalid/1", environment="test", transport=transport)
-    yield transport.events
+
+@pytest.fixture
+def sentry_traced():
+    """Como `sentry_events`, con las trazas activadas para toda petición: devuelve la función
+    que lista todo lo que se habría enviado.
+
+    Las conexiones a la caché se abren de nuevo después de arrancar Sentry, como en producción,
+    donde Sentry arranca antes que ninguna: la integración de Django solo anota las que se abren
+    después."""
+    import sentry_sdk
+    from django.core.cache import caches
+
+    sent = _start_sentry(traces_sample_rate=1.0).sent
+    for alias in caches.settings:
+        with contextlib.suppress(AttributeError):  # aún no se abrió en este hilo
+            del caches[alias]
+    yield sent
     sentry_sdk.get_client().close()

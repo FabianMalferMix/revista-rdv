@@ -99,8 +99,10 @@ Tres avisos cubren lo que puede fallar sin que nadie lo vea. Las cuentas se crea
 - **Errores: Sentry.** Crea un proyecto de Django en Sentry (el plan gratuito basta) y pon su
   DSN en `SENTRY_DSN`; con `DJANGO_DEBUG=0` el sitio no arranca sin él. Antes de salir, cada
   evento pierde el cuerpo de la petición, las variables de cada marco, las cabeceras que
-  repiten la URL, los tokens del boletín y las direcciones de correo
-  (`backend/config/sentry.py` y `backend/config/redaction.py`, con sus pruebas).
+  repiten la URL, los tokens del boletín y las direcciones de correo. Las trazas, apagadas
+  mientras `SENTRY_TRACES_SAMPLE_RATE` valga 0, salen sin los tokens, los correos ni las
+  claves de la caché (`backend/config/sentry.py` y `backend/config/redaction.py`, con sus
+  pruebas).
 - **Caída del sitio y de las tareas: un monitor que visita `/readyz/`.** Un servicio de
   monitoreo externo (por ejemplo UptimeRobot o Better Stack) que pida
   `https://<dominio>/readyz/` cada pocos minutos y avise si no responde 200. `/readyz/`

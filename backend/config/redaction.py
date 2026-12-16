@@ -8,8 +8,9 @@ en dos salidas de Python:
 - el logging: `RedactTokensFilter`, en el handler de consola, reescribe el mensaje ya
   formateado, y `JsonFormatter` (config/logformat.py) redacta además cada campo, también las
   direcciones de correo;
-- Sentry: `sentry_before_send` y `sentry_before_breadcrumb` redactan los tokens y las
-  direcciones de correo de todo el evento y de cada miga (config/sentry.py).
+- Sentry: `sentry_before_send`, `sentry_before_breadcrumb` y `sentry_before_send_span` redactan
+  los tokens y las direcciones de correo de todo el evento, de cada miga y de cada tramo de las
+  trazas (config/sentry.py).
 
 Las rutas con token no se copian aquí: el patrón se construye con `reverse()` sobre toda
 ruta del URLconf que reciba un `token`, así que renombrar una o añadir otra no deja su
@@ -19,8 +20,6 @@ rutas.
 """
 
 import re
-
-from sentry_sdk.scrubber import DEFAULT_DENYLIST
 
 _REDACTADO = r"\1/<redactado>/"
 # Lo que se escribe en lugar del texto si el patrón no se puede construir con Django ya
@@ -82,23 +81,62 @@ def redact_path(value):
     return pattern.sub(_REDACTADO, value) if pattern else value
 
 
-# Claves cuyo valor no sale hacia Sentry, a cualquier profundidad del evento: las que el SDK
-# considera sensibles (contraseñas, tokens, cookies…) y las que aquí llevan datos de una
-# persona o un secreto: el correo y el nombre de quien se suscribe o envía un texto, el texto
-# mismo y las URL del boletín, que llevan el token.
-SENSITIVE_KEYS = frozenset(key.lower() for key in DEFAULT_DENYLIST) | {
-    "email",
-    "author_email",
-    "author_name",
-    "body",
-    "title",
-    "confirm_url",
-    "unsub_url",
-    "next",
-    "sub",
-    "confirm_token",
-}
+# Claves cuyo valor no sale hacia Sentry, a cualquier profundidad del evento. Se comparan en
+# minúsculas.
+SENSITIVE_KEYS = frozenset(
+    {
+        # Contraseñas, claves, tokens, cookies y sesiones, con los nombres que usan los marcos
+        # web más comunes, y la cadena de IP de X-Forwarded-For.
+        "password",
+        "passwd",
+        "secret",
+        "api_key",
+        "apikey",
+        "auth",
+        "credentials",
+        "mysql_pwd",
+        "privatekey",
+        "private_key",
+        "token",
+        "session",
+        "csrftoken",
+        "sessionid",
+        "x_csrftoken",
+        "x_forwarded_for",
+        "set_cookie",
+        "cookie",
+        "authorization",
+        "proxy-authorization",
+        "x_api_key",
+        "aiohttp_session",
+        "connect.sid",
+        "csrf_token",
+        "csrf",
+        "_csrf",
+        "_csrf_token",
+        "phpsessid",
+        "_session",
+        "symfony",
+        "user_session",
+        "_xsrf",
+        "xsrf-token",
+        # Las que aquí llevan datos de una persona o un secreto: el correo y el nombre de quien
+        # se suscribe o envía un texto, el texto mismo y las URL del boletín, que llevan el token.
+        "email",
+        "author_email",
+        "author_name",
+        "body",
+        "title",
+        "confirm_url",
+        "unsub_url",
+        "next",
+        "sub",
+        "confirm_token",
+    }
+)
 FILTERED = "[Filtered]"
+# El nombre de un tramo de traza que no se pudo limpiar.
+SPAN_MARK = "<redactado>"
 # Una dirección de correo dentro de cualquier texto: el mensaje de un error SMTP la cita.
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 EMAIL_MARK = "<correo>"
@@ -161,6 +199,23 @@ def sentry_before_breadcrumb(crumb, hint):
         return _scrub(crumb)
     except Exception:  # noqa: BLE001
         return None
+
+
+def sentry_before_send_span(span, hint):
+    """Misma limpieza para cada tramo de una traza: su nombre y sus atributos, que llevan la
+    URL de la petición.
+
+    El SDK no deja descartar un tramo, y si esta función falla, lo envía como estaba: un tramo
+    que no se pudo limpiar sale con un nombre que no dice nada y sin atributos.
+    """
+    try:
+        return {
+            **span,
+            "name": redact_text(span["name"]),
+            "attributes": _scrub(span.get("attributes") or {}),
+        }
+    except Exception:  # noqa: BLE001 - lo que no se pudo limpiar sale vacío
+        return {**span, "name": SPAN_MARK, "attributes": {}}
 
 
 def unformattable_message(record):
