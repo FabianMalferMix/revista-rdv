@@ -226,8 +226,14 @@ class SignedItemQuerySet(EditorialItemQuerySet):
 
     def with_book(self):
         """Cada pieza con su libro y la publicación de su libro, en la misma consulta: con ellos se
-        nombra en el panel («IV · Nombre del libro») y se decide si se ve (`is_published`)."""
+        nombra en el panel y en el sitio («IV · Nombre del libro») y se decide si se ve
+        (`is_published`)."""
         return self.select_related("edition__publication")
+
+    def for_index(self):
+        """Lo que pintan el índice de un libro y las puertas a las vecinas de sus piezas: el
+        título, la dirección y el lugar de cada una, sin su cuerpo. Un libro tiene decenas."""
+        return self.only("title", "slug", "position", "created_at", "part")
 
 
 class SignedItem(EditorialItem):
@@ -311,12 +317,24 @@ class SignedItem(EditorialItem):
         through = type(self).authors.through
         return [row.contributor for row in getattr(self, f"{through._meta.model_name}_set").all()]
 
-    def __str__(self):
-        # En el panel, un «IV» solo no dice de qué libro es. Sin otra consulta si la pieza llega
-        # con su libro (`with_book()`).
+    @property
+    def title_with_book(self):
+        """El título con el del libro detrás, «IV · Nombre del libro»: fuera de su libro, un «IV»
+        solo no dice de dónde es. El de una pieza suelta es su título. Sin otra consulta si la
+        pieza llega con su libro (`with_book()`)."""
         if self.edition_id is None:
             return self.title
         return f"{self.title} · {self.edition.title}"
+
+    def __str__(self):
+        # En el panel, como en el sitio, una pieza de libro se nombra con su libro.
+        return self.title_with_book
+
+    @property
+    def public_book(self):
+        """El libro de la pieza, solo si está publicado: el que tiene su índice a la vista. Sin
+        otra consulta si la pieza llega con su libro (`with_book()`)."""
+        return self.edition if publishing.is_published(self.edition) else None
 
     def clean(self):
         super().clean()
@@ -631,6 +649,12 @@ class PoemContributor(models.Model):
 POSITION_STEP = 10
 
 
+def reading_place(piece):
+    """El lugar de una pieza en el orden de lectura de su libro: su posición y, a igual posición,
+    su fecha de alta."""
+    return (piece.position, piece.created_at)
+
+
 class EditionQuerySet(EditorialItemQuerySet):
     def published(self):
         """El libro publicado, con su publicación del catálogo también publicada: la página del
@@ -688,6 +712,13 @@ class Edition(EditorialItem):
     def get_absolute_url(self):
         return self.publication.get_absolute_url()
 
+    # El ancla del índice en la página del libro: la pone su plantilla, y llevan a ella las
+    # piezas del libro (`get_index_url`).
+    INDEX_ANCHOR = "indice"
+
+    def get_index_url(self):
+        return f"{self.get_absolute_url()}#{self.INDEX_ANCHOR}"
+
     def reading_order(self, poems=None, articles=None):
         """Los poemas y los textos del libro juntos, en el orden en que se leen: por posición y, a
         igual posición, por fecha de alta. Cada pieza llega con su parte.
@@ -702,7 +733,14 @@ class Edition(EditorialItem):
             *poems.filter(edition=self).select_related("part"),
             *articles.filter(edition=self).select_related("part"),
         ]
-        return sorted(pieces, key=lambda piece: (piece.position, piece.created_at))
+        return sorted(pieces, key=reading_place)
+
+    def is_sample(self):
+        """Si lo que se lee del libro es una muestra: alguna de sus piezas está sin publicar."""
+        return any(
+            model.objects.filter(edition=self).exclude(pk__in=model.objects.published()).exists()
+            for model in (Poem, Article)
+        )
 
     def next_place(self):
         """Dónde va una pieza que se añade al final del libro: la parte de la última pieza, esté

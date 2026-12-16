@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load authored images joined pie social titles %}
 
-{% block title %}{{ article.seo_title|default:article.title }}{% endblock %}
+{% block title %}{{ article.seo_title|default:article.title_with_book }}{% endblock %}
 {% block description %}{{ article.seo_description|default:article.subtitle|default:article.title }}{% endblock %}
 
 {% block opengraph %}
   <meta property="og:type" content="article">
-  <meta property="og:title" content="{{ article.seo_title|default:article.title }}">
+  <meta property="og:title" content="{{ article.seo_title|default:article.title_with_book }}">
   <meta property="og:description" content="{{ article.seo_description|default:article.subtitle|default:article.title }}">
   {% social_meta article %}
   <meta property="article:published_time" content="{{ article.published_at|date:'c' }}">
@@ -22,7 +22,8 @@
     "datePublished": "{{ article.published_at|date:'c' }}",
     "dateModified": "{{ article.updated_at|date:'c' }}",
     "author": [{% for c in article.bylines %}{"@type": "Person", "name": "{{ c.display_name|escapejs }}"}{% if not forloop.last %}, {% endif %}{% endfor %}],
-    "publisher": {"@type": "Organization", "name": "{{ site_name|escapejs }}"}{% if article.subtitle %},
+    "publisher": {"@type": "Organization", "name": "{{ site_name|escapejs }}"}{% if article.public_book %},
+    "isPartOf": {"@type": "Book", "name": "{{ article.public_book.title|escapejs }}", "url": "{{ site_origin }}{{ article.public_book.get_absolute_url }}"}{% endif %}{% if article.subtitle %},
     "description": "{{ article.subtitle|escapejs }}"{% endif %}{% social_image_url article as imagen %}{% if imagen %},
     "image": "{{ imagen|escapejs }}"{% endif %}
   }
@@ -40,7 +41,11 @@
     {% endcomment %}
     <div class="lectura-sala">
     <header class="lectura-ancla">
-      {% include "partials/_cejilla_de_texto.html" with a=article only %}
+      {% if article.edition %}
+        {% include "content/partials/_cejilla_del_libro.html" with piece=article only %}
+      {% else %}
+        {% include "partials/_cejilla_de_texto.html" with a=article only %}
+      {% endif %}
       <h1{% if article.title|long_for_ficha %} class="titulo-largo"{% endif %}>{{ article.title }}</h1>
       {% if article.subtitle %}<p class="dek">{{ article.subtitle }}</p>{% endif %}
       {% include "content/partials/_firmas_lectura.html" with personas=article.bylines only %}

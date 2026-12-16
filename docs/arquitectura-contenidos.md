@@ -214,8 +214,8 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
   libro se ve si está publicado y su libro se ve: `published()` de `Poem` y `Article` lo suma, e
   `is_published()` responde lo mismo de una pieza ya cargada. Que se vea no dice dónde sale:
   - las listas por fecha (`/poemas/`, `/textos/`, las secciones, las etiquetas, el RSS y la
-    portada) y las vecinas por fecha piden además `for_listings()`, que deja lo suelto y lo de un
-    libro con `in_listings`;
+    portada) y las vecinas por fecha de una pieza suelta piden además `for_listings()`, que deja
+    lo suelto y lo de un libro con `in_listings`;
   - donde se busca una pieza (la búsqueda, las fichas de las personas, la página del registro y
     el poema de cada registro en la portada, el sitemap, las colecciones, las reseñas de una obra o
     de una publicación, y el poema destacado de la portada) basta `published()`.
@@ -224,6 +224,17 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
 - **Quién arma un libro.** La autora arma los suyos con las reglas de estado de poemas y textos:
   los edita en borrador o con cambios pedidos, y pone sus piezas solo en los que puede editar. Una
   pieza de libro es de la dueña del libro, y pasa a quien la editora le dé el libro.
+- **La página del libro y la lectura en orden.** La página del libro es la de su publicación:
+  con el libro publicado, suma la dedicatoria, los epígrafes, el índice por partes y el colofón.
+  El índice enseña lo publicado, en el orden de `reading_order()`, y tiene su propia dirección
+  (`Edition.INDEX_ANCHOR`, `get_index_url()`); si falta alguna pieza, avisa que es una muestra
+  (`is_sample()`). Con el libro sin publicar, la página no tiene índice: lo ven entero, como vista
+  previa y sin enlaces, quienes ven el libro en el panel, también la autora aunque no vea el
+  catálogo (`piece_for(…, preview_through=…)`). En la página de una pieza del libro, la cejilla
+  nombra el libro y su parte, el título para compartir es «IV · Nombre del libro»
+  (`title_with_book`) y las vecinas siguen el orden del libro, de una parte a otra y de un poema
+  a un texto (`book_neighbors()`, en `apps/site/pie.py`). El índice y las vecinas leen sin el
+  cuerpo de las piezas (`for_index()`), con una consulta por clase.
 
 ## 8. El dossier / kit de prensa (pieza clave)
 

@@ -5,7 +5,7 @@ from django.views.generic import RedirectView
 
 from apps.agenda.models import Event, Milestone
 from apps.agenda.services import cronologia, stats
-from apps.content.models import Article
+from apps.content.models import Article, Poem
 from apps.people.models import Contributor
 from apps.site.pie import vecinos_en_lista
 from apps.site.services import participants_prefetch, ultima_publicacion, with_publisher_page
@@ -28,17 +28,44 @@ def publication_index(request):
     )
 
 
+def _book_of(publication):
+    return getattr(publication, "edition", None)
+
+
+def _book_to_read(request, publication):
+    """El libro que se lee en la página de una publicación, con sus piezas en orden: (libro,
+    piezas, es_vista_previa).
+
+    El libro publicado enseña lo publicado. El que no lo está lo ve solo quien lo ve en el panel,
+    entero y como vista previa: ninguna de sus piezas tiene página todavía. Sin libro, o sin
+    poder verlo, (None, [], False)."""
+    book = _book_of(publication)
+    if book is None:
+        return None, [], False
+    if publishing.is_published(book):
+        poems, articles = Poem.objects.published(), Article.objects.published()
+        preview = False
+    elif publishing.can_preview(request, book):
+        poems, articles = Poem.objects.all(), Article.objects.all()
+        preview = True
+    else:
+        return None, [], False
+    return book, book.reading_order(poems.for_index(), articles.for_index()), preview
+
+
 @require_safe
 def publication_detail(request, slug):
     publication, preview = publishing.piece_for(
         request,
         with_publisher_page(
-            Publication.objects.select_related("publisher", "cover").prefetch_related(
+            Publication.objects.select_related("publisher", "cover", "edition").prefetch_related(
                 participants_prefetch(), "where_to_buy"
             )
         ),
         slug=slug,
+        preview_through=_book_of,
     )
+    book, book_pieces, book_preview = _book_to_read(request, publication)
     # Las reseñas de la publicación: los textos publicados que reseñan la obra que la
     # representa (`Work.publicacion`).
     resenas = list(
@@ -53,12 +80,17 @@ def publication_detail(request, slug):
         "showcase/publication_detail.html",
         {
             "publication": publication,
+            "book": book,
+            "book_pieces": book_pieces,
+            # Sin la vista previa, todo lo del índice está publicado y tiene su página.
+            "book_is_public": book is not None and not book_preview,
+            "book_is_sample": book is not None and not book_preview and book.is_sample(),
             "neighbors": vecinos_en_lista(_published(), publication),
             "resenas": resenas,
-            "preview": preview,
+            "preview": preview or book_preview,
         },
     )
-    return publishing.marked_as_preview(response, preview)
+    return publishing.marked_as_preview(response, preview or book_preview)
 
 
 @require_safe

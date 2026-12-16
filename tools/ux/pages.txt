@@ -6,8 +6,10 @@ registros       /registros/
 registro        /registro/recital-nuevas-voces/
 publicaciones   /publicaciones/                                ancho
 publicacion     /publicacion/cuadernos-del-ruido/
+libro           /publicacion/demo-lengua-de-sal/
 poemas          /poemas/                                       ancho
 poema           /poema/umbral/                                 ancho
+poema-de-libro  /poema/demo-lengua-de-sal-iii/
 textos          /textos/                                       ancho
 articulo        /texto/resena-la-casa-vacia/                   ancho
 dossier         /dossier/

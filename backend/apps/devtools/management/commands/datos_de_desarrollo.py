@@ -140,10 +140,11 @@ PUBLIC_ROWS = {
     ),
 }
 
-# Las piezas sin publicar que viajan igual, para enseñar el flujo editorial en el panel.
+# Las piezas sin publicar que viajan igual, para enseñar el flujo editorial en el panel. El
+# poema sin publicar del libro de ejemplo hace del índice de «Lengua de sal» una muestra.
 DEMO_UNPUBLISHED = {
     "content.Article": {"resena-en-revision", "resena-antologia-del-margen"},
-    "content.Poem": {"borrador-de-invierno"},
+    "content.Poem": {"borrador-de-invierno", "demo-lengua-de-sal-iii-2"},
 }
 
 # Las filas que dependen de otras: viajan si viajan las filas a las que apuntan estos campos.

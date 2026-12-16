@@ -21,7 +21,10 @@ from apps.content.models import (
     Article,
     ArticleContributor,
     Collection,
+    EditionEpigraph,
+    EditionPart,
     EditorialNote,
+    EditorialStatus,
     Page,
     PoemContributor,
     PublishStatus,
@@ -37,6 +40,7 @@ from apps.site.sitemaps import SITEMAPS
 from tests.factories import (
     SEARCH_PANEL_HEADERS,
     make_article,
+    make_edition,
     make_event,
     make_image,
     make_poem,
@@ -336,3 +340,58 @@ def test_the_article_page_costs_the_same_with_one_editorial_note_or_five(client,
     # Control: la ficha nombra cada nota con su autor.
     assert [m.username for m in members if f"Nota de {m.username}," not in page] == []
     assert len(five) == len(one), "una consulta más por nota"
+
+
+@pytest.mark.parametrize("page", ["publication", "poem", "article"])
+def test_a_book_costs_the_same_with_3_pieces_or_30(client, page):
+    """El índice de la página del libro y las vecinas de cada pieza salen de una consulta por
+    clase, sin el cuerpo de las piezas: no crecen con el libro."""
+    book = make_edition(status=EditorialStatus.PUBLISHED, dedication="A quien lee.")
+    EditionEpigraph.objects.create(edition=book, text="Un epígrafe", source="Una fuente")
+    parts = [EditionPart.objects.create(edition=book, title=f"Parte {n}") for n in range(3)]
+    prologue = make_published_article(edition=book, position=0, title="Prólogo")
+    poem = make_published_poem(edition=book, part=parts[0], position=10, title="I")
+    make_published_poem(edition=book, part=parts[0], position=20, title="II")
+    url = {
+        "publication": book.get_absolute_url(),
+        "poem": poem.get_absolute_url(),
+        "article": prologue.get_absolute_url(),
+    }[page]
+    SiteProfile.load()
+    client.get(url)  # en caliente
+    with CaptureQueriesContext(connection) as three:
+        assert client.get(url).status_code == 200
+    for n in range(27):
+        kind = make_published_article if n % 9 == 0 else make_published_poem
+        kind(edition=book, part=parts[n % 3], position=30 + n, title=f"Pieza {n}")
+    with CaptureQueriesContext(connection) as thirty:
+        content = client.get(url).content.decode()
+    # Control: la página del libro enseña las treinta; la de una pieza, sus vecinas en el libro.
+    assert ("Pieza 26" in content) == (page == "publication")
+    assert "Índice" in content
+    assert len(thirty) == len(three), "una consulta más por pieza"
+
+
+@pytest.mark.parametrize("page", ["publication", "poem", "article"])
+def test_the_index_and_the_neighbors_of_a_book_do_not_read_the_body_of_its_pieces(client, page):
+    """El índice de la página del libro y las vecinas de cada pieza leen de cada una su título, su
+    dirección y su lugar: un libro tiene decenas de piezas, y sus cuerpos no se enseñan."""
+    book = make_edition(status=EditorialStatus.PUBLISHED)
+    prologue = make_published_article(edition=book, position=0, title="Prólogo")
+    poem = make_published_poem(edition=book, position=10, title="I")
+    make_published_poem(edition=book, position=20, title="II")
+    make_published_article(edition=book, position=30, title="Notas")
+    url = {
+        "publication": book.get_absolute_url(),
+        "poem": poem.get_absolute_url(),
+        "article": prologue.get_absolute_url(),
+    }[page]
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(url).status_code == 200
+    of_the_book = [q["sql"] for q in queries if f'"edition_id" = {book.pk}' in q["sql"]]
+    # Control: el índice o las vecinas consultan las piezas del libro, una vez por clase.
+    tables = ("content_poem", "content_article")
+    assert {table for table in tables for sql in of_the_book if f'FROM "{table}"' in sql} == set(
+        tables
+    )
+    assert [sql for sql in of_the_book if '"body"' in sql] == []

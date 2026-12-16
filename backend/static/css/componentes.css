@@ -1465,6 +1465,36 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .ficha-afiche{display:block; width:100%; height:auto; border:1px solid var(--line);
   box-shadow:8px 8px 0 var(--line)}
 
+/* ── El libro, en la página de su publicación ──
+   Bajo la ficha y en su misma rejilla: la dedicatoria y los epígrafes en la columna de la
+   cubierta, como la portadilla de un libro, y el índice en la del texto. Cada pieza es una
+   fila que se pulsa entera (`.enlace-total`), y cada parte se nombra con su epígrafe donde
+   empieza su tramo. En un teléfono, uno tras otro. */
+.libro{display:grid; row-gap:var(--s4); margin:0 0 var(--s5)}
+@media (min-width:720px){
+  .libro{grid-template-columns:minmax(200px,320px) minmax(0,1fr); column-gap:clamp(24px,5vw,80px)}
+  .libro-cuerpo{grid-column:2}
+}
+.libro-dedicatoria{margin:0 0 var(--s4); font-style:italic; font-size:var(--t2); line-height:var(--lh-lectura)}
+.libro-epigrafe{margin:0 0 var(--s3); font-style:italic; line-height:var(--lh-lectura)}
+.libro-epigrafe p{margin:0}
+.libro-epigrafe footer{margin:6px 0 0; font-style:normal}
+.libro-epigrafe footer::before{content:"— "}
+.libro-cuerpo .subhead{margin-top:0}
+.libro-muestra{margin:0 0 var(--s3); max-width:var(--medida)}
+.libro-muestra .rotulo{margin-right:8px}
+.libro-indice, .libro-indice ol{list-style:none; margin:0; padding:0}
+.libro-indice li:not(.libro-parte){padding-block:12px; border-top:1px solid var(--line)}
+.libro-indice > li:last-child{border-bottom:1px solid var(--line)}
+.libro-indice :is(a, .sin-enlace){font-family:var(--display); font-weight:700; font-size:var(--t3);
+  line-height:1.15; text-decoration:none; color:var(--ink)}
+.libro-indice a:hover{text-decoration:underline; text-decoration-color:var(--accent);
+  text-decoration-thickness:2px; text-underline-offset:4px}
+.libro-parte{padding:var(--s3) 0 0; border-top:2px solid var(--ink)}
+.libro-parte h3{margin:0 0 8px}
+.libro-parte .libro-epigrafe{margin:0 0 var(--s2); font-size:var(--t1); color:var(--muted)}
+.libro-colofon{margin:var(--s4) 0 0; max-width:var(--medida)}
+
 /* ── Pie de entidad: adónde ir después de una ficha ──
    Cada celda se pulsa entera; las celdas se reparten el ancho y caen a una por fila en
    un teléfono. */

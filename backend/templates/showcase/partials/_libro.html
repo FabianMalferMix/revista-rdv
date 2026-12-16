@@ -1,0 +1,57 @@
+{% comment %}
+   El libro que se lee en la página de su publicación: la dedicatoria y los epígrafes, el índice
+   por partes y el colofón. El índice tiene su propia dirección (`Edition.INDEX_ANCHOR`), a la
+   que llevan las piezas del libro. Cada parte se nombra donde empieza su tramo, con su
+   epígrafe; lo que va sin parte (un prólogo, unas notas) va suelto. En la vista previa de un
+   libro sin publicar, ninguna pieza tiene página todavía: se nombran sin enlace.
+
+   Parámetros (se incluye con `only`):
+     book        el libro (obligatorio), con sus epígrafes
+     pieces      sus piezas en el orden de lectura, cada una con su parte (obligatorio)
+     is_public   si el libro está publicado: sus piezas llevan a su página
+     is_sample   si alguna pieza del libro está sin publicar: el índice avisa que es una muestra
+{% endcomment %}<section class="libro" aria-labelledby="{{ book.INDEX_ANCHOR }}">
+  {% with epigraphs=book.epigraphs.all %}
+    {% if book.dedication or epigraphs %}
+      <div class="libro-portadilla">
+        {% if book.dedication %}<p class="libro-dedicatoria">{{ book.dedication|linebreaksbr }}</p>{% endif %}
+        {% for epigraph in epigraphs %}
+          <blockquote class="libro-epigrafe">
+            <p>{{ epigraph.text|linebreaksbr }}</p>
+            {% if epigraph.source %}<footer class="meta">{{ epigraph.source }}</footer>{% endif %}
+          </blockquote>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  <div class="libro-cuerpo">
+    <h2 class="subhead" id="{{ book.INDEX_ANCHOR }}">Índice</h2>
+    {% if is_sample %}<p class="libro-muestra"><span class="rotulo rotulo--acento">Muestra</span> Aquí se lee una parte del libro: el resto todavía no está publicado.</p>{% endif %}
+    {% regroup pieces by part as tramos %}
+    {% if pieces %}
+      <ol class="libro-indice">
+        {% for tramo in tramos %}
+          {% if tramo.grouper %}
+            <li class="libro-parte">
+              <h3 class="rotulo rotulo--acento">{{ tramo.grouper.title }}</h3>
+              {% if tramo.grouper.epigraph %}
+                <blockquote class="libro-epigrafe">
+                  <p>{{ tramo.grouper.epigraph|linebreaksbr }}</p>
+                  {% if tramo.grouper.epigraph_source %}<footer class="meta">{{ tramo.grouper.epigraph_source }}</footer>{% endif %}
+                </blockquote>
+              {% endif %}
+              <ol>
+                {% for piece in tramo.list %}<li>{% if is_public %}<a class="enlace-total" href="{{ piece.get_absolute_url }}">{{ piece.title }}</a>{% else %}<span class="sin-enlace">{{ piece.title }}</span>{% endif %}</li>{% endfor %}
+              </ol>
+            </li>
+          {% else %}
+            {% for piece in tramo.list %}<li>{% if is_public %}<a class="enlace-total" href="{{ piece.get_absolute_url }}">{{ piece.title }}</a>{% else %}<span class="sin-enlace">{{ piece.title }}</span>{% endif %}</li>{% endfor %}
+          {% endif %}
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="empty">Todavía no hay poemas ni textos del libro para leer aquí.</p>
+    {% endif %}
+    {% if book.colophon %}<p class="libro-colofon meta">{{ book.colophon|linebreaksbr }}</p>{% endif %}
+  </div>
+</section>
