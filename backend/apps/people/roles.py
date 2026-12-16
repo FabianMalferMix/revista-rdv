@@ -1,10 +1,10 @@
 """Los roles del panel y qué gestiona cada uno: la matriz de roles, en un solo lugar.
 
 Tres grupos. El admin lo gestiona todo. El editor, todo el contenido, salvo el perfil del sitio y
-las cuentas. La autora, sus textos y sus poemas, con sus autorías, sus obras reseñadas y sus
-notas, y puede añadir obras al catálogo, pero no editar las que ya existen. Que solo vea sus
-piezas, y que solo las edite en borrador o con cambios pedidos, lo deciden el panel y
-`apps/content/permissions.py` sobre estos permisos.
+las cuentas. La autora, sus textos, sus poemas y sus libros, con sus autorías, sus obras
+reseñadas, sus notas y las partes y los epígrafes de sus libros, y puede añadir obras al catálogo,
+pero no editar las que ya existen. Que solo vea sus piezas, y que solo las edite en borrador o con
+cambios pedidos, lo deciden el panel y `apps/content/permissions.py` sobre estos permisos.
 
 Cada modelo del proyecto está aquí de forma explícita, en EDITOR_PERMISSIONS o en ADMIN_ONLY:
 tests/people/test_roles.py falla si aparece uno sin clasificar. `setup_groups` reparte estos
@@ -82,6 +82,11 @@ EDITOR_PERMISSIONS = {
 AUTHOR_PERMISSIONS = {
     "content.Article": frozenset({"add", "change", "view"}),
     "content.Poem": frozenset({"add", "change", "view"}),
+    # Su libro lo arma ella, sobre una publicación del catálogo en que participa: no las ve ni las
+    # cambia, solo elige la suya al crear el libro.
+    "content.Edition": frozenset({"add", "change", "view"}),
+    "content.EditionEpigraph": ALL,
+    "content.EditionPart": ALL,
     "content.ArticleContributor": ALL,
     "content.PoemContributor": ALL,
     "content.ReviewedWork": ALL,

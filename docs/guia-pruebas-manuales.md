@@ -382,6 +382,38 @@ Con `autor1`, crea un artículo. Después, en el listado, selecciona la fila y u
       403 confirmaría que el envío y su archivo existen.
 - [x] **Cierra sesión** y abre esa misma URL → **302** a `/admin/login/`.
 
+### 5.5 Un libro
+
+La autora arma un libro con dos partes y cinco poemas. Antes, con `editora`:
+
+- [ ] En **Colaboradores**, la ficha de la persona de `autor1` lleva a `autor1` en «Cuenta».
+- [ ] En **Publicaciones**, abre la ficha de un libro, por ejemplo «Libro de prueba», con esa
+      persona entre sus participantes. No hace falta publicarla todavía.
+
+Con `autor1`:
+
+- [ ] En **Libros**, **Añadir libro**: el desplegable «Publicación» ofrece solo las publicaciones
+      en que participa y que aún no son un libro, y su ayuda dice que pida al equipo la suya si no
+      está. Elige «Libro de prueba», escribe una dedicatoria y dos partes, «I» y «II», y guarda.
+- [ ] En la ficha del libro, bajo «Poemas y textos del libro», **Añadir poema a este libro** abre
+      un poema nuevo con el libro, la posición 10 y su firma: la persona de `autor1`. Escribe «I» como título y un verso, elige la
+      parte «I» y guarda. Su dirección queda en `libro-de-prueba-i`: la de la publicación delante.
+- [ ] Desde la ficha del libro, añade otros cuatro poemas. Cada uno llega con la parte del
+      anterior y la posición siguiente: 20, 30, 40 y 50. Pasa los dos últimos a la parte «II».
+- [ ] En **Poemas**, la columna «Libro» dice el libro de cada uno; el filtro «Por libro» deja solo
+      los cinco, y buscar «Libro de prueba» también.
+- [ ] En un poema suelto, el desplegable «Libro» ofrece solo sus libros en borrador o con cambios
+      pedidos, y la casilla «Sale también en las listas y en la portada» no se puede marcar: la
+      decide la editora.
+
+Con `editora`:
+
+- [ ] En la ficha de un poema del libro, «Dueño» se lee y no se cambia: es la dueña del libro.
+- [ ] En la ficha del libro, cambia la dueña a `editora` y guarda: `autor1` ya no ve sus cinco
+      poemas en **Poemas**. Devuélveselo, y los vuelve a ver.
+- [ ] En **Colecciones**, el autocompletado de poemas nombra los del libro con su libro: «I · Libro
+      de prueba».
+
 ---
 
 ## 6. Medios

@@ -224,6 +224,11 @@ class SignedItemQuerySet(EditorialItemQuerySet):
         listas."""
         return self.filter(models.Q(edition__isnull=True) | models.Q(in_listings=True))
 
+    def with_book(self):
+        """Cada pieza con su libro y la publicación de su libro, en la misma consulta: con ellos se
+        nombra en el panel («IV · Nombre del libro») y se decide si se ve (`is_published`)."""
+        return self.select_related("edition__publication")
+
 
 class SignedItem(EditorialItem):
     """Lo que se firma: los textos y los poemas. Tienen autoría (`authors`, con su puente y su
@@ -305,6 +310,13 @@ class SignedItem(EditorialItem):
         models.prefetch_related_objects([self], self.bylines_prefetch())
         through = type(self).authors.through
         return [row.contributor for row in getattr(self, f"{through._meta.model_name}_set").all()]
+
+    def __str__(self):
+        # En el panel, un «IV» solo no dice de qué libro es. Sin otra consulta si la pieza llega
+        # con su libro (`with_book()`).
+        if self.edition_id is None:
+            return self.title
+        return f"{self.title} · {self.edition.title}"
 
     def clean(self):
         super().clean()
@@ -418,9 +430,6 @@ class Article(SignedItem):
             ("review_article", "Puede revisar textos"),
             ("publish_article", "Puede publicar textos"),
         ]
-
-    def __str__(self):
-        return self.title
 
     def get_absolute_url(self):
         return reverse("content:article_detail", args=[self.slug])
@@ -577,9 +586,6 @@ class Poem(SignedItem):
             ("publish_poem", "Puede publicar poemas"),
         ]
 
-    def __str__(self):
-        return self.title
-
     def get_absolute_url(self):
         return reverse("content:poem_detail", args=[self.slug])
 
@@ -618,6 +624,11 @@ class PoemContributor(models.Model):
 
     def __str__(self):
         return f"{self.contributor} firma «{self.poem}»"
+
+
+# Las posiciones de un libro van de 10 en 10: entre dos piezas seguidas cabe otra sin mover las
+# demás.
+POSITION_STEP = 10
 
 
 class EditionQuerySet(EditorialItemQuerySet):
@@ -692,6 +703,36 @@ class Edition(EditorialItem):
             *articles.filter(edition=self).select_related("part"),
         ]
         return sorted(pieces, key=lambda piece: (piece.position, piece.created_at))
+
+    def next_place(self):
+        """Dónde va una pieza que se añade al final del libro: la parte de la última pieza, esté
+        como esté, y la posición que sigue a la suya. Una consulta por tipo, sin traer las piezas.
+        """
+        last = max(
+            (
+                row
+                for model in (Poem, Article)
+                if (
+                    row := model.objects.filter(edition=self)
+                    .order_by("-position", "-created_at")
+                    .values_list("position", "created_at", "part")
+                    .first()
+                )
+            ),
+            key=lambda row: row[:2],
+            default=None,
+        )
+        if last is None:
+            return None, POSITION_STEP
+        position, _, part = last
+        return part, position + POSITION_STEP
+
+    def proposed_byline(self):
+        """La persona que firma, de entrada, una pieza nueva del libro: la de la cuenta de su
+        dueña, si participa en la publicación. En una antología, se cambia en cada pieza."""
+        if self.owner_id is None:
+            return None
+        return self.publication.participants.filter(user=self.owner_id).first()
 
 
 class EditionEpigraph(models.Model):

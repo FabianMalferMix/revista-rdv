@@ -87,6 +87,11 @@ Leyenda: **REUSE** (sin cambios) · **EXT** (extender) · **RENAME** · **NEW** 
   si lleva la casilla. En lo suelto no cuenta.
 - Borrar protege: no se borra un libro con piezas, ni una parte con piezas, ni una publicación con
   libro.
+- Lo arma su dueña desde el panel. La autora lo crea sobre una publicación en que participa la
+  persona de su cuenta, y la ficha del libro abre cada pieza nueva en su sitio (`next_place()`: la
+  parte de la última pieza y la posición siguiente, de 10 en 10) y con la firma que propone
+  (`proposed_byline()`). Una pieza de libro es de la dueña del libro, y su dirección empieza por la
+  de la publicación (`apps/content/services.py`).
 
 **`content.Collection` — RENAME de `content.Dossier`**
 - Renombrar para **liberar la palabra «dossier»** (que pasa a significar *kit de prensa*). «Colección /
@@ -216,6 +221,9 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
     de una publicación, y el poema destacado de la portada) basta `published()`.
 - **Lo que queda fijo.** Desde su primera publicación, la dirección y el libro de un poema o de un
   texto, y la publicación de un libro (`frozen_fields` de `FrozenSlugAdminMixin`).
+- **Quién arma un libro.** La autora arma los suyos con las reglas de estado de poemas y textos:
+  los edita en borrador o con cambios pedidos, y pone sus piezas solo en los que puede editar. Una
+  pieza de libro es de la dueña del libro, y pasa a quien la editora le dé el libro.
 
 ## 8. El dossier / kit de prensa (pieza clave)
 

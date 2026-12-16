@@ -254,6 +254,17 @@ def streamed(response):
     return b"".join(response.streaming_content)
 
 
+def admin_form_errors(response):
+    """Los errores del formulario del panel y de sus inlines: el mensaje de una prueba que esperaba
+    guardar y no pudo."""
+    context = response.context
+    inlines = [inline.formset for inline in context["inline_admin_formsets"]]
+    return (
+        f"{context['adminform'].form.errors} "
+        f"{[(f.prefix, f.errors, f.non_form_errors()) for f in inlines]}"
+    )
+
+
 def admin_form_fields(html, form_id):
     """Los campos del formulario con sus valores iniciales, como los enviaría el navegador."""
     form = BeautifulSoup(html, "html.parser").select_one(f"form#{form_id}")

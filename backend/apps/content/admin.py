@@ -8,9 +8,11 @@ from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Q
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
+from django.utils.http import urlencode
 
 from apps.people.roles import is_editor
 from config.content_policy import ALLOWED_ATTRIBUTES, ALLOWED_TAGS
@@ -39,7 +41,7 @@ from .models import (
     Section,
     Tag,
 )
-from .permissions import can_edit_item
+from .permissions import EDITABLE_BY_OWNER, can_edit_item
 
 
 def tinymce_valid_elements():
@@ -103,14 +105,28 @@ class CopiesRemoteImagesMixin:
             )
 
 
-class ArticleAdminForm(forms.ModelForm):
+class SignedItemAdminForm(forms.ModelForm):
+    """La ficha de un texto o de un poema. La dirección de una pieza de libro empieza por la de su
+    publicación (`services.book_address`)."""
+
+    def clean(self):
+        cleaned = super().clean()
+        # Sin la dirección en la ficha, la pieza ya se publicó y su dirección quedó fija.
+        slug = cleaned.get("slug")
+        book = cleaned.get("edition") if "edition" in self.fields else self.instance.edition
+        if slug and book is not None:
+            cleaned["slug"] = services.book_address(self.instance, slug, book)
+        return cleaned
+
+
+class ArticleAdminForm(SignedItemAdminForm):
     class Meta:
         model = Article
         fields = "__all__"
         widgets = {"body": RichTextWidget()}
 
 
-class PoemAdminForm(forms.ModelForm):
+class PoemAdminForm(SignedItemAdminForm):
     """El cuerpo del poema es texto plano (sin editor rico): lo que se escribe, queda."""
 
     class Meta:
@@ -320,15 +336,22 @@ class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdm
         # acciones de transición, que aplican guardas y dejan rastro en la bitácora.
         ro = [*super().get_readonly_fields(request, obj), "status"]
         if not is_editor(request.user):
-            # El autor tampoco toca la fecha de publicación ni el dueño, que lee por su nombre.
-            ro += ["published_at", "owner_name"]
+            # El autor tampoco toca la fecha de publicación.
+            ro.append("published_at")
+        if self.owner_is_fixed(request, obj):
+            # El dueño que no se cambia en la ficha se lee por su nombre.
+            ro.append("owner_name")
         return ro
 
     def get_exclude(self, request, obj=None):
         exclude = list(super().get_exclude(request, obj) or [])
-        if not is_editor(request.user):
+        if self.owner_is_fixed(request, obj):
             exclude.append("owner")
         return exclude
+
+    def owner_is_fixed(self, request, obj):
+        """Si el dueño de la pieza no se cambia en su ficha: el autor no lo cambia nunca."""
+        return not is_editor(request.user)
 
     owner_name = account_name(EditorialItem, "owner")
 
@@ -431,19 +454,65 @@ class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdm
 BOOK_FIELDS = ["edition", "part", "position", "in_listings"]
 
 
+class BookListFilter(admin.RelatedOnlyFieldListFilter):
+    """El filtro por libro de las listas de textos y de poemas: los libros de las piezas que la
+    lista le enseña a quien entra, nombrados por su publicación en la misma consulta, y las piezas
+    sueltas."""
+
+    def __init__(self, field, request, params, model, model_admin, field_path):
+        super().__init__(field, request, params, model, model_admin, field_path)
+        self.empty_value_display = "Sin libro"
+
+    def field_choices(self, field, request, model_admin):
+        books = model_admin.get_queryset(request).values("edition")
+        return [
+            (book.pk, str(book))
+            for book in Edition.objects.filter(pk__in=books).select_related("publication")
+        ]
+
+
 class SignedItemAdmin(EditorialItemAdmin):
     """Base de las fichas de lo que se firma (Article, Poem): suman su libro, su parte, su posición
-    y la casilla de las listas."""
+    y la casilla de las listas, y una pieza de libro se nombra con su libro."""
 
     # El libro de una pieza no cambia desde que se publicó: la pieza pasaría a leerse en otro
     # libro, o suelta.
     frozen_fields = ("slug", "edition")
 
+    @admin.display(description="libro", ordering="edition__publication__title")
+    def book(self, obj):
+        return obj.edition
+
+    def get_queryset(self, request):
+        # La lista, sus acciones y el autocompletado nombran cada pieza con su libro: llega con
+        # ella, no en una consulta por fila.
+        return super().get_queryset(request).with_book()
+
+    def book_choices(self, request):
+        """Los libros en que quien entra pone piezas: la editora, en todos; la autora, en los suyos
+        que puede editar."""
+        books = Edition.objects.select_related("publication")
+        if is_editor(request.user):
+            return books
+        return books.filter(owner=request.user, status__in=EDITABLE_BY_OWNER)
+
+    def owner_is_fixed(self, request, obj):
+        # La dueña de una pieza de libro es la del libro: se cambia en la ficha del libro.
+        return super().owner_is_fixed(request, obj) or (
+            obj is not None and obj.edition_id is not None
+        )
+
     def get_readonly_fields(self, request, obj=None):
         ro = super().get_readonly_fields(request, obj)
         if not is_editor(request.user):
-            # Dónde va una pieza en un libro lo decide la editora.
-            ro += [name for name in BOOK_FIELDS if name not in ro]
+            # Si la pieza sale también en las listas lo decide la editora. Y dónde va en su libro
+            # lo cambia quien puede editar el libro: con el libro en revisión, la autora no lo
+            # reordena desde la ficha de una pieza.
+            fixed = ["in_listings"]
+            if obj is not None and obj.edition_id is not None:
+                if not can_edit_item(request.user, obj.edition):
+                    fixed += ["edition", "part", "position"]
+            ro += [name for name in fixed if name not in ro]
         return ro
 
     def get_fields(self, request, obj=None):
@@ -455,22 +524,52 @@ class SignedItemAdmin(EditorialItemAdmin):
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # Cada libro se nombra por su publicación, y cada parte por su libro: llegan con la lista
-        # de opciones, no en una consulta por opción.
+        # de opciones, no en una consulta por opción. Se ofrecen los libros de `book_choices` y
+        # sus partes.
         if db_field.name == "edition":
-            kwargs["queryset"] = Edition.objects.select_related("publication")
+            kwargs["queryset"] = self.book_choices(request)
         elif db_field.name == "part":
-            kwargs["queryset"] = EditionPart.objects.select_related(
-                "edition__publication"
-            ).order_by("edition__publication__title", "edition", "pk")
+            parts = EditionPart.objects.select_related("edition__publication").order_by(
+                "edition__publication__title", "edition", "pk"
+            )
+            if not is_editor(request.user):
+                parts = parts.filter(edition__in=self.book_choices(request))
+            kwargs["queryset"] = parts
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_formset_kwargs(self, request, obj, inline, prefix):
+        kwargs = super().get_formset_kwargs(request, obj, inline, prefix)
+        # La ficha nueva que abre «Añadir poema a este libro» llega con su firma propuesta. Solo
+        # al pedirla: al guardar, una fila igual a la propuesta contaría como sin cambios, y no
+        # se guardaría.
+        if (
+            request.method == "GET"
+            and obj.pk is None
+            and inline.model is self.model.authors.through
+        ):
+            byline = self.proposed_byline(request)
+            if byline is not None:
+                kwargs["initial"] = [{"contributor": byline.pk}]
+        return kwargs
+
+    def proposed_byline(self, request):
+        """La firma que se propone a la pieza nueva del libro que trae la dirección (`?edition=`),
+        si quien entra pone piezas en ese libro."""
+        pk = request.GET.get("edition", "")
+        book = self.book_choices(request).filter(pk=pk).first() if pk.isdigit() else None
+        return book.proposed_byline() if book is not None else None
+
+    def save_model(self, request, obj, form, change):
+        services.take_book_owner(obj)
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Article)
 class ArticleAdmin(CopiesRemoteImagesMixin, SignedItemAdmin):
     form = ArticleAdminForm
-    list_display = ["title", "type", "status", "published_at"]
-    list_filter = ["status", "type", "section"]
-    search_fields = ["title", "subtitle", "body"]
+    list_display = ["title", "book", "type", "status", "published_at"]
+    list_filter = ["status", "type", "section", ("edition", BookListFilter)]
+    search_fields = ["title", "subtitle", "body", "edition__publication__title"]
     prepopulated_fields = {"slug": ("title",)}
     autocomplete_fields = ["section", "owner", "cover_image", "og_image"]
     filter_horizontal = ["tags"]
@@ -486,9 +585,9 @@ class ArticleAdmin(CopiesRemoteImagesMixin, SignedItemAdmin):
 @admin.register(Poem)
 class PoemAdmin(SignedItemAdmin):
     form = PoemAdminForm
-    list_display = ["title", "status", "published_at"]
-    list_filter = ["status"]
-    search_fields = ["title", "body"]
+    list_display = ["title", "book", "status", "published_at"]
+    list_filter = ["status", ("edition", BookListFilter)]
+    search_fields = ["title", "body", "edition__publication__title"]
     prepopulated_fields = {"slug": ("title",)}
     autocomplete_fields = ["owner", "recording", "og_image"]
     readonly_fields = ["created_at", "updated_at"]
@@ -513,15 +612,24 @@ class EditionPartInline(admin.StackedInline):
     formfield_overrides = {models.TextField: {"widget": AdminTextareaWidget(attrs={"rows": 3})}}
 
 
+# Lo que dice el campo de la publicación a la autora, que no ve el catálogo.
+AUTHOR_PUBLICATION_HELP = (
+    "Las publicaciones del catálogo en que participas y que aún no son un libro. Si la tuya no "
+    "está, pide al equipo que abra su ficha en el catálogo."
+)
+
+
 @admin.register(Edition)
 class EditionAdmin(EditorialItemAdmin):
     """El libro: su publicación del catálogo, lo que va antes y después de sus piezas, y sus
-    partes. Sus acciones mueven el libro, no sus piezas."""
+    partes. Sus acciones mueven el libro, no sus piezas. Lo arma su dueña, que lo crea sobre una
+    publicación en que participa, y desde su ficha le añade poemas y textos."""
 
     list_display = ["book_title", "status", "published_at"]
     list_filter = ["status"]
     list_select_related = ["publication"]
     search_fields = ["publication__title"]
+    autocomplete_fields = ["owner"]
     readonly_fields = ["created_at", "updated_at"]
     # La publicación no cambia desde que el libro se publicó: el libro pasaría a otra página.
     frozen_fields = ("publication",)
@@ -540,12 +648,44 @@ class EditionAdmin(EditorialItemAdmin):
         form = super().get_form(request, obj, change=change, **kwargs)
         publication = form.base_fields.get("publication")
         if publication is not None:
-            # Una publicación es a lo más un libro: se ofrecen las que no lo son, y la suya.
+            # Una publicación es a lo más un libro: se ofrecen las que no lo son, y la suya. A la
+            # autora, las que no lo son entre las que participa la persona de su cuenta.
             free = Q(edition__isnull=True)
+            if not is_editor(request.user):
+                free &= Q(participants__user=request.user)
+                publication.help_text = AUTHOR_PUBLICATION_HELP
             if obj is not None:
                 free |= Q(edition=obj)
-            publication.queryset = publication.queryset.filter(free)
+            publication.queryset = publication.queryset.filter(free).distinct()
         return form
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and "owner" in form.changed_data:
+            services.pieces_follow_book_owner(obj)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if obj is not None and self.has_change_permission(request, obj):
+            context["add_piece_links"] = self.add_piece_links(request, obj)
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def add_piece_links(self, request, book):
+        """«Añadir poema a este libro» y «Añadir texto a este libro», a quien puede añadirlos: la
+        ficha nueva llega con el libro, la parte de la última pieza y la posición siguiente."""
+        part, position = book.next_place()
+        place = {"edition": book.pk, "position": position}
+        if part is not None:
+            place["part"] = part
+        links = []
+        for model, label in (
+            (Poem, "Añadir poema a este libro"),
+            (Article, "Añadir texto a este libro"),
+        ):
+            if self.admin_site.get_model_admin(model).has_add_permission(request):
+                opts = model._meta
+                url = reverse(f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_add")
+                links.append((f"{url}?{urlencode(place)}", label))
+        return links
 
 
 @admin.register(Section)
@@ -571,6 +711,12 @@ class CollectionArticleInline(admin.TabularInline):
         # en una por fila.
         return super().get_queryset(request).select_related("article")
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        # El autocompletado nombra cada texto con su libro, que llega con él.
+        if db_field.name == "article":
+            kwargs["queryset"] = Article.objects.with_book()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 class CollectionPoemInline(admin.TabularInline):
     model = CollectionPoem
@@ -581,6 +727,12 @@ class CollectionPoemInline(admin.TabularInline):
         # Cada fila se nombra con el título de su poema: llega en la misma consulta, no en
         # una por fila.
         return super().get_queryset(request).select_related("poem")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        # El autocompletado nombra cada poema con su libro, que llega con él.
+        if db_field.name == "poem":
+            kwargs["queryset"] = Poem.objects.with_book()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(Collection)
