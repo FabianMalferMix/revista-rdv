@@ -2265,6 +2265,8 @@ Dos PR de Dependabot, abiertos el 2026-12-14, que no se pueden fusionar tal cual
 - Las pruebas de `tests/config/test_sentry_redaction.py` pasan con la 3. Ya fallan si un error del alta o del correo no llega a Sentry, o si llega con datos de una persona.
 - Una prueba nueva, con las trazas activadas, falla si sale un «log» de Sentry o la clave de una caché.
 
+**Al cerrarlo (2026-12-16).** Al prepararlo se vio que, con las trazas activadas, el token de baja del boletín sale en la URL de cada traza, con la 2 y con la 3: las trazas no pasan por la redacción de los eventos. El dueño eligió redactarlas aquí. Cada tramo pasa por la misma limpieza que los eventos, y la prueba nueva también falla si sale el token. De la caché, la 3.1.0 solo anota `get`, `set`, `get_many` y `set_many`. El contador del límite de tasa usa `add` e `incr`, así que su clave no habría salido; sí las de la caché del sitemap y de los feeds, que la prueba también vigila.
+
 ### Tanda 11 — Lo que dejó B116
 
 #### B118 · El bloqueo del panel agrupa las IPv6 por /64

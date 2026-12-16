@@ -428,9 +428,9 @@ if not DEBUG:
 
 # ── Observabilidad: Sentry ────────────────────────────────
 # Obligatorio con DEBUG=0 (guard de producción). sentry-sdk habilita por su cuenta las
-# integraciones de las librerías instaladas, Django y Celery entre ellas (la de Redis no:
-# config/sentry.py): basta con arrancarlo aquí, que importan los dos procesos. Sin DSN
-# (desarrollo, pruebas) no hace nada.
+# integraciones de las librerías instaladas, Celery entre ellas; las de Django y de logging
+# se ajustan, y la de Redis se apaga, en config/sentry.py. Basta con arrancarlo aquí, que
+# importan los dos procesos. Sin DSN (desarrollo, pruebas) no hace nada.
 if SENTRY_DSN:
     from config.sentry import init_sentry
 

@@ -7,20 +7,28 @@ dirección a la que no se pudo escribir. Estas pruebas arrancan Sentry como en p
 errores reales en el alta y en el envío del correo, y buscan en lo que se habría enviado.
 Otras dos pasan un evento hecho a mano por `sentry_before_send`: el token de una ruta del
 boletín sale tapado en la transacción y en la URL, y un evento con una forma inesperada se envía.
+Las últimas activan las trazas, que salen aparte de los eventos, tramo a tramo.
 """
 
 import json
+import logging
 import secrets
 
 import pytest
 import sentry_sdk
+from django.core.cache import cache
+from django.core.handlers.wsgi import WSGIHandler
+from django.core.signals import request_finished, request_started
+from django.db import close_old_connections
+from django.test.client import RequestFactory
 from django.urls import reverse
+from django_ratelimit import core as ratelimit_core
 from kombu.exceptions import OperationalError as BrokerError
 
 from apps.community import views
 from apps.community.models import NewsletterSubscriber
 from apps.community.tasks import send_confirmation_email
-from config import redaction
+from config import listing_cache, redaction
 from config.redaction import sentry_before_send
 from tests.factories import make_pending_subscriber
 
@@ -159,3 +167,107 @@ def test_token_pages_send_no_referrer(client, name):
     assert client.get(reverse(name, args=[token]))["Referrer-Policy"] == "no-referrer"
     # Control positivo: el resto del sitio mantiene su política.
     assert client.get(reverse("site:home"))["Referrer-Policy"] == "same-origin"
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["password", "Authorization", "sessionid", "csrftoken", "x_forwarded_for", "email", "body"],
+)
+def test_what_a_record_attaches_under_a_sensitive_name_does_not_reach_sentry(sentry_events, key):
+    """Lo que un registro adjunta con el nombre de una contraseña, una cookie, una IP o un dato
+    de una persona se tapa a cualquier profundidad, se escriba como se escriba."""
+    logging.getLogger("apps.community.views").error(
+        "Fallo con datos adjuntos",
+        extra={key: "VALOR-SECRETO", "intento": 2, "detalle": {key: "VALOR-SECRETO"}},
+    )
+    (event,) = sentry_events()
+    assert "VALOR-SECRETO" not in json.dumps(event)
+    # Control: lo demás de lo adjunto llega.
+    assert event["extra"]["intento"] == 2
+
+
+def _through_wsgi(path, **query):
+    """La petición por el manejador WSGI, que es donde la integración de Django abre la traza:
+    el cliente de pruebas no pasa por él. Como el cliente, deja abierta la conexión a la base,
+    que es la de la transacción de la prueba."""
+    environ = RequestFactory().get(path, query).environ
+    status = []
+    request_started.disconnect(close_old_connections)
+    request_finished.disconnect(close_old_connections)
+    try:
+        response = WSGIHandler()(environ, lambda line, headers, exc_info=None: status.append(line))
+        try:
+            b"".join(response)
+        finally:
+            response.close()
+    finally:
+        request_started.connect(close_old_connections)
+        request_finished.connect(close_old_connections)
+    return status[0]
+
+
+def _rate_limit_keys(monkeypatch):
+    """Las claves de los contadores del límite de tasa que se usen desde ahora."""
+    keys = []
+    make_key = ratelimit_core._make_cache_key
+
+    def spy(*args, **kwargs):
+        keys.append(make_key(*args, **kwargs))
+        return keys[-1]
+
+    monkeypatch.setattr(ratelimit_core, "_make_cache_key", spy)
+    return keys
+
+
+def test_traces_carry_no_token_nor_cache_key_and_records_are_no_sentry_logs(
+    sentry_traced, monkeypatch
+):
+    """Con las trazas activadas, cada petición sale en tramos con su URL: la de la baja lleva el
+    token, que en una dirección que no existe también da nombre al tramo. Ninguna lleva una clave
+    de la caché: ni la del contador del límite de tasa, que es un hash de la IP, ni las del
+    sitemap. Los registros llegan como migas de un error, y no como «logs» de Sentry, que no
+    pasan por la redacción de los eventos."""
+    keys = _rate_limit_keys(monkeypatch)
+    sub = make_pending_subscriber(email=EMAIL)
+    unsubscribe = reverse("community:unsubscribe", args=[sub.token])
+    assert _through_wsgi(reverse("site:search"), q="verso") == "200 OK"
+    assert _through_wsgi(reverse("sitemap")) == "200 OK"
+    assert _through_wsgi(unsubscribe) == "200 OK"
+    assert _through_wsgi(f"{unsubscribe}sobra/") == "404 Not Found"
+    log = logging.getLogger("apps.community.views")
+    log.info("Registro INFO con las trazas activadas")
+    log.error("Registro ERROR con las trazas activadas")
+
+    sent = sentry_traced()
+    kinds = [kind for kind, _ in sent]
+    text = "".join(body for _, body in sent)
+    # Control: las peticiones salieron en tramos, con su URL; el buscador usó su contador, y el
+    # sitemap, su caché.
+    assert "span" in kinds and keys and cache.get(listing_cache.GENERATION_KEY)
+    assert "/buscar/" in text and "/sitemap.xml" in text
+    assert "/novedades/baja/<redactado>/sobra/" in text
+    for secret in [*keys, listing_cache.GENERATION_KEY, sub.token]:
+        assert secret not in text
+    # Control: el registro INFO llegó, como miga del error.
+    (event,) = [json.loads(body) for kind, body in sent if kind == "event"]
+    crumbs = [crumb.get("message") for crumb in event["breadcrumbs"]["values"]]
+    assert "Registro INFO con las trazas activadas" in crumbs
+    assert "log" not in kinds
+
+
+def test_a_span_that_cannot_be_cleaned_leaves_without_its_data(sentry_traced, monkeypatch):
+    """El SDK no deja descartar un tramo, y lo envía tal cual si la limpieza falla: la limpieza
+    lo vacía."""
+
+    def broken(value):
+        raise RuntimeError("redacción rota")
+
+    sub = make_pending_subscriber(email=EMAIL)
+    monkeypatch.setattr(redaction, "_scrub", broken)
+    assert _through_wsgi(reverse("community:unsubscribe", args=[sub.token])) == "200 OK"
+
+    sent = sentry_traced()
+    spans = [span for kind, body in sent if kind == "span" for span in json.loads(body)["items"]]
+    # Control: la petición salió en tramos, con la limpieza rota.
+    assert any(span["name"] == redaction.SPAN_MARK for span in spans)
+    assert sub.token not in json.dumps(spans)
