@@ -1,0 +1,14 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_field_sets %}
+{% if add_piece_links %}
+<div class="inline-group">
+  <fieldset class="module">
+    <h2>Poemas y textos del libro</h2>
+    {% for url, label in add_piece_links %}
+    <div class="add-row"><a href="{{ url }}" class="addlink">{{ label }}</a></div>
+    {% endfor %}
+  </fieldset>
+</div>
+{% endif %}
+{% endblock %}

@@ -2,8 +2,9 @@
 
 El orden de lectura; lo que no se puede guardar (una parte sin su libro, la parte de otro libro);
 lo que no se borra (un libro con piezas, una parte con piezas, una publicación con libro); lo que
-queda fijo desde la primera publicación, y el panel, por HTTP y con los grupos reales: la editora
-arma un libro y pone en él un poema, y la autora no ve los libros ni cambia el de su poema.
+queda fijo desde la primera publicación, y el panel de la editora, por HTTP y con los grupos
+reales: arma un libro y pone en él un poema. Lo que hace la autora con su libro está en
+test_book_authoring.py.
 """
 
 import pytest
@@ -22,6 +23,7 @@ from apps.content.models import (
     Poem,
 )
 from tests.factories import (
+    admin_form_errors,
     admin_form_fields,
     make_article,
     make_edition,
@@ -33,16 +35,6 @@ from tests.factories import (
 
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
-
-
-def _form_errors(response):
-    """Los errores del formulario y de sus inlines, para el mensaje de una prueba que falla."""
-    context = response.context
-    inlines = [inline.formset for inline in context["inline_admin_formsets"]]
-    return (
-        f"{context['adminform'].form.errors} "
-        f"{[(f.prefix, f.errors, f.non_form_errors()) for f in inlines]}"
-    )
 
 
 # ── El orden de lectura ──────────────────────────────────────────────────────────────────────
@@ -118,7 +110,7 @@ def test_the_panel_puts_a_piece_only_under_a_part_of_its_book(client, editor):
 
     data.update({"edition": mine.pk, "part": own.pk})
     response = client.post(url, data)
-    assert response.status_code == 302, _form_errors(response)
+    assert response.status_code == 302, admin_form_errors(response)
     poem.refresh_from_db()
     assert (poem.edition, poem.part) == (mine, own)
 
@@ -167,7 +159,7 @@ def test_the_book_of_a_piece_stays_once_it_was_published(client, editor):
         assert ("edition" in data) == (poem is never)
         data["edition"] = second.pk
         response = client.post(url, data)
-        assert response.status_code == 302, _form_errors(response)
+        assert response.status_code == 302, admin_form_errors(response)
         poem.refresh_from_db()
         assert poem.edition == expected
 
@@ -184,7 +176,7 @@ def test_the_publication_of_a_book_stays_once_it_was_published(client, editor):
         assert ("publication" in data) == (book is never)
         data["publication"] = make_publication().pk
         response = client.post(url, data)
-        assert response.status_code == 302, _form_errors(response)
+        assert response.status_code == 302, admin_form_errors(response)
         book.refresh_from_db()
         assert (book.publication == before) == (book is published)
 
@@ -223,7 +215,7 @@ def test_the_editor_makes_a_book_and_puts_a_poem_in_it(client, editor):
         }
     )
     response = client.post(url, data)
-    assert response.status_code == 302, _form_errors(response)
+    assert response.status_code == 302, admin_form_errors(response)
     book = Edition.objects.get(publication=publication)
     assert (book.owner, book.status, book.dedication) == (editor, S.DRAFT, "A quien lea")
     assert [(e.text, e.source) for e in book.epigraphs.all()] == [
@@ -239,36 +231,9 @@ def test_the_editor_makes_a_book_and_puts_a_poem_in_it(client, editor):
     data = admin_form_fields(page, "poem_form")
     data.update({"edition": book.pk, "part": part.pk, "position": "10", "in_listings": "on"})
     response = client.post(url, data)
-    assert response.status_code == 302, _form_errors(response)
+    assert response.status_code == 302, admin_form_errors(response)
     poem.refresh_from_db()
     assert (poem.edition, poem.part, poem.position, poem.in_listings) == (book, part, 10, True)
-
-
-def test_the_author_sees_no_books_and_cannot_move_her_poem_into_one(client, autor):
-    book = make_edition()
-    part = EditionPart.objects.create(edition=book, title="I")
-    poem = make_poem(owner=autor)
-    client.force_login(autor)
-    assert client.get(reverse("admin:content_edition_changelist")).status_code == 403
-    assert client.get(reverse("admin:content_edition_change", args=[book.pk])).status_code == 403
-
-    url = reverse("admin:content_poem_change", args=[poem.pk])
-    data = admin_form_fields(client.get(url).content, "poem_form")
-    assert not {"edition", "part", "position", "in_listings"} & set(data)
-    data.update(
-        {
-            "title": "Título cambiado",
-            "edition": book.pk,
-            "part": part.pk,
-            "position": "5",
-            "in_listings": "on",
-        }
-    )
-    response = client.post(url, data)
-    assert response.status_code == 302, _form_errors(response)
-    poem.refresh_from_db()
-    assert poem.title == "Título cambiado", "control: lo demás del formulario se guardó"
-    assert (poem.edition, poem.part, poem.position, poem.in_listings) == (None, None, 0, False)
 
 
 def test_the_book_choices_of_a_piece_cost_the_same_with_one_book_or_five(client, editor):

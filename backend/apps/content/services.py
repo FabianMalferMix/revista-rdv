@@ -1,10 +1,13 @@
-"""Las imágenes del cuerpo de un artículo o de una página.
+"""Las imágenes del cuerpo de un artículo o de una página, y las piezas de un libro.
 
 Al guardar desde el panel, las imágenes de otro sitio se copian a la biblioteca y el cuerpo pasa a
 mostrar la copia (`copy_remote_images`): la CSP no deja que una página pida imágenes a otro origen,
 y pedirlas le contaría a ese sitio cada visita. Y cada guardado anota qué imágenes de la biblioteca
 muestra el cuerpo (`sync_body_images`, desde signals.py), para que Recursos diga dónde se usa cada
 una y no deje borrar la que se ve.
+
+Una pieza de libro es de la dueña del libro (`take_book_owner`, `pieces_follow_book_owner`), y su
+dirección empieza por la de la publicación del libro (`book_address`).
 """
 
 import logging
@@ -18,7 +21,7 @@ from apps.media.models import MediaAsset
 from apps.media.services import ImageNotCopied, copy_remote_image
 from config.content_policy import browser_url, is_own_url
 
-from .models import Article, Page
+from .models import Article, Page, Poem
 from .sanitize import clean_html, images_in, own_images_only
 
 logger = logging.getLogger(__name__)
@@ -134,3 +137,48 @@ def sync_all_body_images():
     for model in (Article, Page):
         for item in model._base_manager.iterator():
             sync_body_images(item)
+
+
+# ── Las piezas de un libro ───────────────────────────────────────────────────────────────────
+
+
+def take_book_owner(piece):
+    """Una pieza de libro es de la dueña del libro: así la autora ve en su panel también lo que
+    cargue la editora en su libro, como un prólogo. No guarda la pieza."""
+    if piece.edition_id is not None:
+        piece.owner_id = piece.edition.owner_id
+
+
+def pieces_follow_book_owner(edition):
+    """Cuando cambia la dueña de un libro, sus piezas pasan a ella."""
+    for model in (Poem, Article):
+        model.objects.filter(edition=edition).update(owner_id=edition.owner_id)
+
+
+def book_address(piece, slug, edition):
+    """La dirección con que se guarda una pieza de `edition` que nunca se publicó: empieza por la
+    de la publicación del libro, para que el «IV» de un libro no choque con el de otro.
+
+    Lo que se escribió se respeta: si no empieza así, se le antepone (`iv` pasa a
+    `nombre-del-libro-iv`). Si la pieza viene de otro libro, antes se le quita el comienzo de ese
+    libro. Si la dirección ya es de otra pieza, se le añade `-2`, `-3`…
+    """
+    if piece.edition_id is not None and piece.edition_id != edition.pk:
+        slug = slug.removeprefix(f"{piece.edition.publication.slug}-") or slug
+    prefix = f"{edition.publication.slug}-"
+    if not slug.startswith(prefix):
+        slug = f"{prefix}{slug}"
+    return free_address(type(piece), slug, piece.pk)
+
+
+def free_address(model, slug, pk=None):
+    """`slug` o, si ya es de otra fila de `model`, `slug-2`, `slug-3`…: la primera libre, dentro
+    del largo del campo."""
+    limit = model._meta.get_field("slug").max_length
+    base = slug[:limit]
+    candidate, n = base, 1
+    while model.objects.filter(slug=candidate).exclude(pk=pk).exists():
+        n += 1
+        suffix = f"-{n}"
+        candidate = f"{base[: limit - len(suffix)]}{suffix}"
+    return candidate
