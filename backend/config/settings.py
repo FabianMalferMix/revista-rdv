@@ -173,9 +173,10 @@ AXES_RESET_ON_SUCCESS = True
 # una pantalla PÚBLICA: la ve cualquiera que llegue a /admin/login/.
 AXES_LOCKOUT_TEMPLATE = "axes_lockout.html"
 # La IP real del cliente la resuelve config.clientip.client_ip (mismo resolver que
-# django-ratelimit): tras Caddy, la entrada derecha de X-Forwarded-For. axes lo usa antes
+# django-ratelimit): tras Caddy, la entrada derecha de X-Forwarded-For. axes la toma de
+# lockout_ip, que cuenta cada IPv6 por su bloque, como el límite de peticiones, y la usa antes
 # que cualquiera de sus otros métodos.
-AXES_CLIENT_IP_CALLABLE = "config.clientip.client_ip"
+AXES_CLIENT_IP_CALLABLE = "config.clientip.lockout_ip"
 # La suite lo apaga en config/settings_test.py (usa force_login).
 AXES_ENABLED = env_bool("AXES_ENABLED", True)
 
@@ -185,6 +186,9 @@ AXES_ENABLED = env_bool("AXES_ENABLED", True)
 # límite por IP un solo cubo para todos.
 RATELIMIT_ENABLE = env_bool("RATELIMIT_ENABLE", True)
 RATELIMIT_IP_META_KEY = "config.clientip.client_ip"
+# Cada IPv6 cuenta por su bloque /64, el que suele tener una sola conexión: lo usan el límite
+# de peticiones y el bloqueo del panel (config.clientip.lockout_ip).
+RATELIMIT_IPV6_MASK = 64
 
 # Límites de las peticiones. El tamaño de cada archivo lo validan sus campos
 # (apps/media/validators.py y el formulario de envíos), y Caddy corta algo por encima del tope

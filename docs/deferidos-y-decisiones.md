@@ -49,6 +49,10 @@ cerraron con **P0+P1+P2 y los accionables de P3 completos, CI verde**. La vigent
   por defecto se salta las direcciones que no son públicas y se queda con una que escribe el
   cliente; el que se usaba, «legacy», pasaba a `Client-IP` si la última era privada, y la 9 lo
   declara obsoleto. La última entrada cuenta aunque sea privada, y ninguna otra cabecera.
+  *Nota del 2026-12-16:* desde B118, axes la toma de `lockout_ip`, que cuenta cada IPv6 por su
+  bloque /64, como el límite de peticiones: los dos leen `RATELIMIT_IPV6_MASK`. Las IPv4 siguen
+  contando una por una. Los registros de acceso del panel guardan, de una IPv6, la dirección de
+  su bloque.
 
 - **D3 — Búsqueda insensible a acentos** (`unaccent`). Implementado: la migración
   `content.0016` crea la configuración de búsqueda `spanish_unaccent` (la española, con
@@ -224,7 +228,7 @@ infra ya se hicieron (se indican).
 |---|---|---|
 | **Correo SMTP / deliverability** | Servidor SMTP real + **SPF/DKIM/DMARC** en DNS. La estructura MIME (`EmailMessage`) y la cabecera `List-Unsubscribe` **ya están** (`community/tasks.py`). | Configurar `EMAIL_HOST/PORT/USER/PASSWORD/USE_TLS` y `DEFAULT_FROM_EMAIL`; publicar SPF/DKIM/DMARC; smoke de entrega contra un buzón real. |
 | **Respaldo off-site (restic)** | Un repo restic (S3/BackBlaze/rclone) + `RESTIC_REPOSITORY`/`RESTIC_PASSWORD`. El **roundtrip `pg_dump`/`pg_restore` ya se verifica en CI** (job `backup-restore`). | Definir el repo y las credenciales; `infra/backup/backup.sh` ya tiene la rama restic. Probar un `restic restore` real en staging (RTO/RPO). |
-| **CD real** | Registry de contenedores + target de despliegue + rollback. | Job de release que taggee la imagen (`docker build --target prod`), la publique y despliegue con estrategia de rollback. El CI ya levanta la imagen prod con el compose de producción y `ci/prod.env` (job `prod-runtime`, B41), con el mismo gunicorn (`backend/gunicorn.conf.py`); lo que falta es que el VPS despliegue esa misma imagen en vez de reconstruir la suya (C29). |
+| **CD real** | Registry de contenedores + target de despliegue + rollback. | Job de release que taggee la imagen (`docker build --target prod`), la publique y despliegue con estrategia de rollback. El CI ya levanta la imagen prod con el compose de producción y `ci/prod.env` (job `prod-runtime`, B41), con el mismo gunicorn (`backend/gunicorn.conf.py`); lo que falta es que el VPS despliegue esa misma imagen en vez de reconstruir la suya (C29). El servidor tiene que conservar la dirección IPv6 de quien conecta, con IPv6 activada en la red de Docker de Caddy, o no publicar IPv6 (sin registro AAAA). Si no, Docker le entrega a Caddy todas las conexiones IPv6 con una sola IPv4 suya, y el límite de peticiones y el bloqueo del panel las cuentan como una: quien falle por IPv6 bloquea la cuenta a todos los que entran por IPv6 (B118). |
 | **Alerta de fallo de respaldo (dead-man's-switch)** | `BACKUP_PING_URL` (healthchecks.io o similar). El script ya hace el ping OK/fail. | Definir la URL y probar que un fallo dispara la alerta. |
 
 ---
