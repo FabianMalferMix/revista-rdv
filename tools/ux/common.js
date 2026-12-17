@@ -106,9 +106,9 @@ async function panelLists(page, base) {
 //   de la caja donde Django la desplaza a lo ancho, `needed`, el que pide la tabla, y `cut`, las
 //   columnas que quedan fuera de la caja;
 // - `split`: si la tabla parte en más de una línea el título de alguna columna o alguna de las
-//   celdas que Django pinta en una (`td.nowrap`: las fechas y lo que la fila enlaza), y
-//   `fitsUnsplit`, si cabría en su caja sin partirlos, medido con una hoja que los pone en una
-//   línea y se quita al terminar;
+//   celdas que Django pinta en una (`.nowrap`: las fechas y lo que la fila enlaza, también en la
+//   primera columna, que es el encabezado de la fila), y `fitsUnsplit`, si cabría en su caja sin
+//   partirlos, medido con una hoja que los pone en una línea y se quita al terminar;
 // - `filter`: dónde está el filtro, «arriba» o «al lado» de la tabla y lo que la acompaña, o
 //   null si la lista no tiene filtro;
 // - `menuOpen`, si el menú del panel está abierto, y `overflow`, lo que la página desborda la
@@ -142,9 +142,9 @@ function measureList() {
     }
     return tops.size;
   };
-  const split = [...box.querySelectorAll('thead th .text, td.nowrap')].some((cell) => lines(cell) > 1);
+  const split = [...box.querySelectorAll('thead th .text, tbody .nowrap')].some((cell) => lines(cell) > 1);
   const unsplit = document.createElement('style');
-  unsplit.textContent = '#changelist thead th, #changelist td.nowrap { white-space: nowrap !important; }';
+  unsplit.textContent = '#changelist thead th, #changelist tbody .nowrap { white-space: nowrap !important; }';
   document.head.append(unsplit);
   const fitsUnsplit = box.scrollWidth <= box.clientWidth;
   unsplit.remove();

@@ -6,11 +6,12 @@
    teléfono, con el menú escondido y el filtro bajo la tabla, y así se queda. */
 
 /* Django pinta en una línea los títulos de las columnas, las fechas y los nombres de lo que la
-   fila enlaza (td.nowrap). Si así la tabla no cabe, admin/lists.js le pone .no-cabe a la lista, y
+   fila enlaza (.nowrap): en su celda, o en el encabezado de la fila si van en la primera columna,
+   la que lleva a la ficha. Si así la tabla no cabe, admin/lists.js le pone .no-cabe a la lista, y
    se parten. Una tabla que cabe queda como la pinta Django. */
 @media (min-width: 768px) {
   #changelist.no-cabe table thead th,
-  #changelist.no-cabe table td.nowrap {
+  #changelist.no-cabe table tbody .nowrap {
     white-space: normal;
   }
 }

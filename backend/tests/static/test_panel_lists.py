@@ -4,14 +4,16 @@ página del panel (templates/admin/base_site.html).
 Lo que se ve lo mira la prueba de humo en el navegador (tools/ux/browser-smoke.js): a 951 px,
 cada lista cabe, con el menú cerrado de inicio y el filtro arriba, y a 1440, con el menú abierto
 y el filtro al lado; y una tabla que cabe sin partir sus títulos y sus fechas no los parte. Aquí,
-lo que eso supone: el orden en que llegan la hoja y el guion, y el corte desde el que rige la
-hoja, que es donde termina el panel del teléfono de Django.
+lo que eso supone: el orden en que llegan la hoja y el guion, el corte desde el que rige la hoja,
+que es donde termina el panel del teléfono de Django, y que la tabla que no cabe puede partir
+todo lo que Django pinta en una línea.
 """
 
 import re
 from pathlib import Path
 
 import pytest
+from axes.models import AccessLog
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.urls import reverse
@@ -83,3 +85,23 @@ def test_each_panel_page_loads_the_sheet_after_django_s_and_the_script_before_dj
     scripts = {script["src"]: script.attrs for script in head.select("script[src]")}
     assert not {"defer", "async", "type"} & set(scripts[static(SCRIPT)])
     assert "defer" in scripts[static("admin/js/nav_sidebar.js")]
+
+
+@pytest.mark.django_db
+def test_a_list_that_does_not_fit_can_split_everything_django_writes_on_one_line(admin_client):
+    """Django pinta en una línea los títulos de las columnas, las fechas y lo que la fila enlaza
+    (`.nowrap`). En la primera columna, la que lleva a la ficha, la celda es el encabezado de la
+    fila (`th`): en el registro de accesos, la fecha de la entrada. La regla que parte las líneas
+    de una lista que no cabe las alcanza a todas."""
+    AccessLog.objects.create(
+        username="humo", ip_address="203.0.113.5", user_agent="Mozilla/5.0", path_info="/admin/"
+    )
+    page = soup(admin_client, reverse("admin:axes_accesslog_changelist"))
+    page.select_one("#changelist")["class"] = "no-cabe"
+    one_line = page.select("#changelist table thead th, #changelist table tbody .nowrap")
+    # Control: la fecha de la entrada es el encabezado de su fila, y la de la salida, una celda.
+    assert {cell.name for cell in page.select("#changelist tbody .nowrap")} == {"th", "td"}
+    (split,) = [rule for rule in _sheet(SHEET).rules if rule.get("white-space") == "normal"]
+    reached = page.select(split.selector)
+    missed = [cell for cell in one_line if not any(cell is hit for hit in reached)]
+    assert one_line and not missed, [cell.get("class") for cell in missed]
