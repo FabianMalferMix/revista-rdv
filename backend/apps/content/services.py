@@ -7,7 +7,8 @@ muestra el cuerpo (`sync_body_images`, desde signals.py), para que Recursos diga
 una y no deje borrar la que se ve.
 
 Una pieza de libro es de la dueña del libro (`take_book_owner`, `pieces_follow_book_owner`), y su
-dirección empieza por la de la publicación del libro (`book_address`).
+dirección empieza por la de la publicación del libro (`book_address`). Al guardar el libro, sus
+piezas se numeran de nuevo en su orden de lectura (`renumber_book`).
 """
 
 import logging
@@ -21,7 +22,7 @@ from apps.media.models import MediaAsset
 from apps.media.services import ImageNotCopied, copy_remote_image
 from config.content_policy import browser_url, is_own_url
 
-from .models import Article, Page, Poem
+from .models import POSITION_STEP, Article, Page, Poem
 from .sanitize import clean_html, images_in, own_images_only
 
 logger = logging.getLogger(__name__)
@@ -153,6 +154,20 @@ def pieces_follow_book_owner(edition):
     """Cuando cambia la dueña de un libro, sus piezas pasan a ella."""
     for model in (Poem, Article):
         model.objects.filter(edition=edition).update(owner_id=edition.owner_id)
+
+
+def renumber_book(edition):
+    """Numera las piezas de `edition` de 10 en 10 en su orden de lectura, para que entre dos
+    seguidas quepa otra sin mover las demás. El orden no cambia. Lee una vez cada clase, sin el
+    cuerpo de las piezas, y guarda solo las que cambian de número."""
+    order = edition.reading_order(Poem.objects.for_index(), Article.objects.for_index())
+    moved = {Poem: [], Article: []}
+    for place, piece in enumerate(order, start=1):
+        if piece.position != place * POSITION_STEP:
+            piece.position = place * POSITION_STEP
+            moved[type(piece)].append(piece)
+    for model, pieces in moved.items():
+        model.objects.bulk_update(pieces, ["position"])
 
 
 def book_address(piece, slug, edition):

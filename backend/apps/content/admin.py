@@ -612,6 +612,74 @@ class EditionPartInline(admin.StackedInline):
     formfield_overrides = {models.TextField: {"widget": AdminTextareaWidget(attrs={"rows": 3})}}
 
 
+class BookPieceInline(admin.TabularInline):
+    """Las piezas del libro en su ficha, para ordenarlo: la parte y la posición de cada una. Aquí no
+    se añaden ni se borran: se añaden con los enlaces de la ficha y se borran desde la suya. Se
+    cambian mientras se pueda cambiar el libro; con el libro en revisión, la autora las lee."""
+
+    fk_name = "edition"
+    fields = ["piece_title", "status", "part", "position"]
+    readonly_fields = ["piece_title", "status", "part_title"]
+    ordering = ["position", "created_at"]
+    extra = 0
+    can_delete = False
+    # La clase con la que admin/book_index.css quita de cada fila el nombre que Django escribe
+    # encima: repetiría su título.
+    classes = ["tabla-del-libro"]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        # Django escribe sobre cada fila el nombre de su pieza, que lleva el de su libro, y quien
+        # solo lee el libro lee también su parte: llegan en la misma consulta, no en otras por
+        # pieza.
+        return super().get_queryset(request).with_book().select_related("part")
+
+    def get_fields(self, request, obj=None):
+        # Quien no puede cambiar el libro lee la parte de cada pieza como la elige quien lo ordena:
+        # por su título, sin el del libro, que es el de la ficha.
+        book_admin = self.admin_site.get_model_admin(self.parent_model)
+        if obj is not None and not book_admin.has_change_permission(request, obj):
+            return ["piece_title", "status", "part_title", "position"]
+        return super().get_fields(request, obj)
+
+    @admin.display(description="título")
+    def piece_title(self, piece):
+        opts = piece._meta
+        url = reverse(
+            f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_change", args=[piece.pk]
+        )
+        return format_html('<a href="{}">{}</a>', url, piece.title)
+
+    @admin.display(description="parte")
+    def part_title(self, piece):
+        return piece.part.title if piece.part else self.get_empty_value_display()
+
+    def get_formset(self, request, obj=None, **kwargs):
+        formset = super().get_formset(request, obj, **kwargs)
+        # Cada fila elige entre las partes de este libro, que se leen una vez para todas: sin las
+        # opciones fijas, cada desplegable haría su consulta. Se nombran sin el libro, que es el
+        # de la ficha. Quien solo lee el libro no tiene desplegable.
+        part = formset.form.base_fields.get("part")
+        if part is not None:
+            part.queryset = EditionPart.objects.filter(edition=obj)
+            part.choices = [("", part.empty_label), *((p.pk, p.title) for p in part.queryset)]
+        return formset
+
+
+class EditionPoemInline(BookPieceInline):
+    model = Poem
+    verbose_name = "poema del libro"
+    verbose_name_plural = "poemas del libro"
+
+
+class EditionArticleInline(BookPieceInline):
+    model = Article
+    verbose_name = "texto del libro"
+    verbose_name_plural = "textos del libro"
+
+
 # Lo que dice el campo de la publicación a la autora, que no ve el catálogo.
 AUTHOR_PUBLICATION_HELP = (
     "Las publicaciones del catálogo en que participas y que aún no son un libro. Si la tuya no "
@@ -623,7 +691,11 @@ AUTHOR_PUBLICATION_HELP = (
 class EditionAdmin(EditorialItemAdmin):
     """El libro: su publicación del catálogo, lo que va antes y después de sus piezas, y sus
     partes. Sus acciones mueven el libro, no sus piezas. Lo arma su dueña, que lo crea sobre una
-    publicación en que participa, y desde su ficha le añade poemas y textos."""
+    publicación en que participa, y desde su ficha le añade poemas y textos y los ordena: la
+    ficha enseña su índice."""
+
+    class Media:
+        css = {"all": ["admin/book_index.css"]}
 
     list_display = ["book_title", "status", "published_at"]
     list_filter = ["status"]
@@ -634,6 +706,8 @@ class EditionAdmin(EditorialItemAdmin):
     # La publicación no cambia desde que el libro se publicó: el libro pasaría a otra página.
     frozen_fields = ("publication",)
     inlines = [
+        EditionPoemInline,
+        EditionArticleInline,
         EditionEpigraphInline,
         EditionPartInline,
         EditorialNoteInline,
@@ -659,12 +733,30 @@ class EditionAdmin(EditorialItemAdmin):
             publication.queryset = publication.queryset.filter(free).distinct()
         return form
 
+    def get_inlines(self, request, obj):
+        inlines = super().get_inlines(request, obj)
+        if obj is None:
+            # Un libro que todavía no se guarda no tiene piezas que ordenar.
+            return [inline for inline in inlines if not issubclass(inline, BookPieceInline)]
+        return inlines
+
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         if change and "owner" in form.changed_data:
             services.pieces_follow_book_owner(obj)
 
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        # Con las piezas ya en su sitio, sus posiciones vuelven a ir de 10 en 10.
+        services.renumber_book(form.instance)
+
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if obj is not None:
+            # El índice de la ficha: todas las piezas, también las que no están publicadas, sin
+            # su cuerpo.
+            context["book_pieces"] = obj.reading_order(
+                Poem.objects.for_index(), Article.objects.for_index()
+            )
         if obj is not None and self.has_change_permission(request, obj):
             context["add_piece_links"] = self.add_piece_links(request, obj)
         return super().render_change_form(request, context, add, change, form_url, obj)

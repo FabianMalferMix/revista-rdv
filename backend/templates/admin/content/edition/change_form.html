@@ -1,10 +1,39 @@
 {% extends "admin/change_form.html" %}
+{% load book_index %}
 
+{% comment %}
+  La ficha del libro suma, tras sus campos, su índice: de solo lectura, con todas las piezas en
+  el orden en que se leen, y con los enlaces que añaden una pieza en su sitio. Cada parte se
+  nombra donde empieza su tramo; si sale en más de un tramo, se avisa. Las tablas que siguen
+  cambian la parte y la posición de cada pieza.
+{% endcomment %}
 {% block after_field_sets %}
-{% if add_piece_links %}
+{% if book_pieces or add_piece_links %}
 <div class="inline-group">
-  <fieldset class="module">
-    <h2>Poemas y textos del libro</h2>
+  <fieldset class="module indice-del-libro">
+    <h2>Índice del libro</h2>
+    {% if book_pieces %}
+      {% with index=book_pieces|book_index %}
+        <p class="help">El orden en que se leen, con lo que todavía no está publicado.{% if has_change_permission %} Se cambia con la parte y la posición de cada pieza, en las tablas de abajo: al guardar, las posiciones vuelven a ir de 10 en 10.{% endif %}</p>
+        {% for part in index.split_parts %}
+          <p class="indice-aviso">La parte «{{ part.title }}» sale en más de un tramo: sus piezas no van seguidas.</p>
+        {% endfor %}
+        <ol class="indice-tramos">
+          {% for stretch in index.stretches %}
+            <li>
+              {% if stretch.part %}<h3>{{ stretch.part.title }}</h3>{% endif %}
+              <ol>
+                {% for entry in stretch.pieces %}
+                  <li><span class="indice-posicion">{{ entry.piece.position }}</span> {{ entry.piece.title }} <span class="indice-clase">{{ entry.kind }} · {{ entry.piece.get_status_display|lower }}</span></li>
+                {% endfor %}
+              </ol>
+            </li>
+          {% endfor %}
+        </ol>
+      {% endwith %}
+    {% else %}
+      <p class="help">El libro todavía no tiene poemas ni textos.</p>
+    {% endif %}
     {% for url, label in add_piece_links %}
     <div class="add-row"><a href="{{ url }}" class="addlink">{{ label }}</a></div>
     {% endfor %}

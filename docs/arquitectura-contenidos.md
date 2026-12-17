@@ -224,6 +224,14 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
 - **Quién arma un libro.** La autora arma los suyos con las reglas de estado de poemas y textos:
   los edita en borrador o con cambios pedidos, y pone sus piezas solo en los que puede editar. Una
   pieza de libro es de la dueña del libro, y pasa a quien la editora le dé el libro.
+- **El orden de un libro.** La ficha del libro enseña su índice, de solo lectura, con todas sus
+  piezas en el orden en que se leen, y lo ordena en dos tablas, «Poemas del libro» y «Textos del
+  libro», con la parte y la posición de cada pieza. Ahí no se añaden ni se borran piezas: se añaden
+  con los enlaces del índice y se borran desde su ficha. Al guardar, `renumber_book`
+  (`apps/content/services.py`) las numera de 10 en 10 en su orden de lectura, para que entre dos
+  quepa otra. Cada pieza suma cuatro campos al formulario: un libro de 150 piezas envía 653, y
+  hacia las 235 se pasa de los 1000 que acepta el sitio (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), y
+  guardar responde 400. Un libro así pide subir ese límite.
 - **La página del libro y la lectura en orden.** La página del libro es la de su publicación:
   con el libro publicado, suma la dedicatoria, los epígrafes, el índice por partes y el colofón.
   El índice enseña lo publicado, en el orden de `reading_order()`, y tiene su propia dirección
