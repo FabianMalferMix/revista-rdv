@@ -6,7 +6,8 @@ deja un rastro inmutable en EditorialTransition (enlace genérico a la pieza).
 
 Es la única forma de cambiar el estado de una pieza: el panel, la publicación programada
 (`publish_due_items`, con el actor SYSTEM) y cualquier otro camino pasan por
-`perform_transition`, con su bloqueo de fila, sus reglas de fecha y su bitácora.
+`perform_transition`, con su bloqueo de fila, sus reglas de fecha y su bitácora. Un libro se mueve
+con sus piezas por `perform_book_transition`, que pasa por `perform_transition` con cada una.
 """
 
 from typing import NamedTuple
@@ -14,8 +15,9 @@ from typing import NamedTuple
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import capfirst
 
-from .models import EditorialStatus, EditorialTransition
+from .models import Article, EditorialStatus, EditorialTransition, Poem
 from .permissions import is_owner
 
 S = EditorialStatus
@@ -133,3 +135,112 @@ def perform_transition(item, name, user, note="", when=None):
     # Refleja el nuevo estado en la instancia recibida (varios callers la reutilizan).
     item.refresh_from_db(fields=["status", "published_at", "updated_at"])
     return item
+
+
+# Lo que un libro hace sin sus piezas: despublicarlo o archivarlo lo oculta entero, y restaurarlo
+# lo vuelve a enseñar. Sus piezas conservan su estado, y con el libro se ocultan y vuelven.
+BOOK_ONLY = frozenset({"unpublish", "archive", "restore"})
+
+# La nota de la bitácora de cada pieza que se mueve con su libro, si el movimiento no trae otra.
+WITH_THE_BOOK = "Con el libro."
+
+
+class BookMove(NamedTuple):
+    """Lo que movió `perform_book_transition`, con las piezas en el orden del libro."""
+
+    # Si el libro cambió de estado: publicar un libro ya publicado publica solo sus piezas.
+    book_moved: bool
+    moved: list
+    # Las piezas a su alcance que quedaron como estaban: no estaban en un estado de origen ni
+    # ya en el de destino.
+    kept: list
+
+
+def _pieces_only(edition, name):
+    """Si `name` mueve solo las piezas del libro: publicar un libro que ya está publicado publica
+    las suyas."""
+    return name == "publish" and edition.status == TRANSITIONS[name].target
+
+
+def book_wrong_state(edition, name):
+    """Por qué el libro no se puede mover por `name` desde su estado, o None si se puede: el
+    aviso que daría `perform_book_transition`."""
+    transition = TRANSITIONS[name]
+    if edition.status in transition.sources or _pieces_only(edition, name):
+        return None
+    return _wrong_state(transition, edition.status)
+
+
+def perform_book_transition(edition, name, user, note="", when=None, parts=None, due_by=None):
+    """Mueve el libro por la transición `name` y, con él, sus piezas que estén en uno de los
+    estados de origen. Todo en una transacción: si el libro o una pieza no se puede mover, no se
+    mueve nada, y el error dice cuál y por qué. Cada pieza deja su línea en su bitácora, con
+    `note` o, sin ella, con «Con el libro.»; al programar, lleva la fecha del libro.
+
+    Despublicar, archivar y restaurar mueven solo el libro (`BOOK_ONLY`). Publicar un libro ya
+    publicado publica solo sus piezas.
+
+    `parts` deja solo las piezas de esas partes (sus pk, y None para las que van sin parte), y
+    `due_by`, solo las programadas para esa fecha o antes: las de un libro que se publica a su
+    hora. Devuelve un `BookMove`."""
+    if name not in TRANSITIONS:
+        raise ValueError(f"Transición desconocida: {name!r}")
+
+    transition = TRANSITIONS[name]
+    book_moves = not _pieces_only(edition, name)
+    moved, kept = [], []
+    try:
+        with transaction.atomic():
+            if book_moves:
+                perform_transition(edition, name, user, note=note, when=when)
+                if name == "schedule":
+                    when = edition.published_at
+            else:
+                _hold_published_book(edition, user, transition)
+            if name not in BOOK_ONLY:
+                for piece in _book_pieces(edition, parts, due_by):
+                    if piece.status in transition.sources:
+                        _move_piece(piece, name, user, note or WITH_THE_BOOK, when)
+                        moved.append(piece)
+                    elif piece.status != transition.target:
+                        kept.append(piece)
+    except (PermissionDenied, ValueError):
+        # No se movió nada: la instancia recibida vuelve a decir lo que dice la base.
+        edition.refresh_from_db(fields=["status", "published_at", "updated_at"])
+        raise
+    return BookMove(book_moves, moved, kept)
+
+
+def _hold_published_book(edition, user, transition):
+    """Publicar las piezas de un libro publicado: con el permiso de publicarlo y con el libro
+    bloqueado, para que no se despublique mientras tanto."""
+    if not _allowed(user, edition, transition.who):
+        raise PermissionDenied(f"Sin permiso para {transition.label}.")
+    locked = type(edition).objects.select_for_update().get(pk=edition.pk)
+    if locked.status != transition.target:
+        raise ValueError(_wrong_state(transition, locked.status))
+
+
+def _book_pieces(edition, parts, due_by):
+    """Las piezas del libro a las que alcanza el movimiento, en el orden del libro y sin su
+    cuerpo."""
+    poems, articles = Poem.objects.for_index(), Article.objects.for_index()
+    if due_by is not None:
+        poems = poems.filter(status=S.SCHEDULED, published_at__lte=due_by)
+        articles = articles.filter(status=S.SCHEDULED, published_at__lte=due_by)
+    pieces = edition.reading_order(poems, articles)
+    if parts is not None:
+        parts = set(parts)
+        pieces = [piece for piece in pieces if piece.part_id in parts]
+    return pieces
+
+
+def _move_piece(piece, name, user, note, when):
+    try:
+        perform_transition(piece, name, user, note=note, when=when)
+    except (PermissionDenied, ValueError) as exc:
+        reason = str(exc)
+        kind = capfirst(piece.piece_names[0])
+        raise type(exc)(
+            f"No se movió nada. {kind} «{piece.title}»: {reason[:1].lower()}{reason[1:]}"
+        ) from exc

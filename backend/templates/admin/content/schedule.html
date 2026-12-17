@@ -18,7 +18,7 @@
       <li>{{ item }} <span class="quiet">({{ item.get_status_display }})</span></li>
     {% endfor %}
   </ul>
-  <p class="help">Solo se programan las aprobadas; las demás se quedan como están.</p>
+  <p class="help">{{ schedule_help }}</p>
   {{ form.as_p }}
   {% for item in queryset %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ item.pk }}">{% endfor %}
   <input type="hidden" name="action" value="do_schedule">

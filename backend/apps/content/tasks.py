@@ -21,18 +21,33 @@ def publish_due_items():
     vuelve a leer cada pieza bajo bloqueo y no hace nada si ya dejó de estar programada, así
     que un doble beat, un reintento, una reentrega tras caer el worker o una acción manual
     concurrente no duplican la publicación ni la bitácora.
-    """
-    from .models import EditorialStatus, editorial_models
-    from .workflow import SYSTEM, perform_transition
 
+    Los libros van primero, cada uno con sus piezas programadas que ya vencieron
+    (`perform_book_transition`, todo o nada); después, sueltas, las piezas que quedan. Devuelve
+    cuántas filas publicó, libros y piezas.
+    """
+    from .models import Edition, EditorialStatus, editorial_models
+    from .workflow import SYSTEM, perform_book_transition, perform_transition
+
+    note = "Publicación programada."
+    now = timezone.now()
     published = 0
+    for book in Edition.objects.filter(status=EditorialStatus.SCHEDULED, published_at__lte=now):
+        try:
+            move = perform_book_transition(book, "publish", SYSTEM, note=note, due_by=now)
+        except ValueError:
+            continue  # ya lo movió otra corrida o una acción manual
+        published += 1 + len(move.moved)
     for model in editorial_models():
-        due = model.objects.filter(
-            status=EditorialStatus.SCHEDULED, published_at__lte=timezone.now()
-        )
+        if model is Edition:
+            continue
+        due = model.objects.filter(status=EditorialStatus.SCHEDULED, published_at__lte=now)
+        # Las piezas de un libro que también venció salen con él: si el libro no pudo salir, lo
+        # esperan.
+        due = due.exclude(edition__status=EditorialStatus.SCHEDULED, edition__published_at__lte=now)
         for item in due:
             try:
-                perform_transition(item, "publish", SYSTEM, note="Publicación programada.")
+                perform_transition(item, "publish", SYSTEM, note=note)
             except ValueError:
                 continue  # ya la movió otra corrida o una acción manual
             published += 1

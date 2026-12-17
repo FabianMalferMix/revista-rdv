@@ -436,6 +436,28 @@ Con `editora`:
 - [ ] En **Colecciones**, el autocompletado de poemas nombra los del libro con su libro: «I · Libro
       de prueba».
 
+Ahora la revisión. Con `autor1`:
+
+- [ ] En **Libros**, marca «Libro de prueba» y elige **Enviar a revisión**: el aviso dice
+      «“Libro de prueba” pasó a «En revisión» con 5 poemas.». En **Poemas**, los cinco están «En
+      revisión», y la bitácora de cada uno dice «Con el libro.».
+
+Con `editora`:
+
+- [ ] En **Libros**, **Aceptar** el libro: pasan a «Aprobado» el libro y sus cinco poemas.
+- [ ] **Publicar…** abre una página con una casilla por parte, «I» y «II», todas marcadas, y
+      cuántas de sus piezas están aprobadas o programadas: «3 de 3» y «2 de 2». Desmarca «II» y
+      pulsa **Publicar**: «“Libro de prueba” pasó a «Publicado» con 3 poemas.», y otro aviso dice
+      que no se verá hasta que su publicación del catálogo esté publicada.
+- [ ] En **Publicaciones**, publica «Libro de prueba». Sin sesión, su página enseña el índice con
+      la parte «I» y sus tres poemas, con enlace, y nada de la «II».
+- [ ] De vuelta en **Libros**, **Publicar…** otra vez, solo con «II»: «“Libro de prueba” ya estaba
+      publicado: se publicaron 2 poemas.». Sin sesión, el índice enseña los cinco.
+- [ ] **Despublicar** el libro: «pasó a «Borrador». Sus piezas conservan su estado.». Sin sesión,
+      ni la página del libro tiene índice ni sus poemas tienen página, y en **Poemas** los cinco
+      siguen «Publicado». Para dejarlo como estaba, envíalo a revisión, acéptalo y publícalo: sus
+      poemas vuelven a verse, sin una línea más en su bitácora.
+
 ---
 
 ## 6. Medios

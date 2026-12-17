@@ -48,3 +48,38 @@
 .inline-group .tabular .tabla-del-libro tr.has_original td {
   padding-top: 8px;
 }
+
+/* La página de «Publicar…» de los libros: cada libro en su caja, con sus partes como casillas sin
+   viñetas y, en el gris de lo secundario, cuántas piezas de cada parte se publican. La página no
+   carga las hojas de los formularios del panel: el rótulo de cada casilla va en la letra del
+   párrafo de la caja, y cuando no cabe en una línea sigue alineado con su principio, no bajo la
+   casilla. El estado del libro va en el título de la caja, con su color. */
+.libro-por-publicar > p,
+.partes-por-publicar {
+  margin: 0;
+  padding: 10px;
+}
+
+.partes-por-publicar li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  list-style: none;
+  padding: 4px 0;
+}
+
+.partes-por-publicar label {
+  font-size: 0.875rem;
+}
+
+.libro-estado {
+  font-weight: normal;
+}
+
+.parte-cuenta {
+  color: var(--body-quiet-color);
+}
+
+.libro-aviso {
+  background: var(--message-warning-bg);
+}
