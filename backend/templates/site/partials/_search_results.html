@@ -1,7 +1,8 @@
-{% load joined %}{% comment %}
+{% load joined piece_title %}{% comment %}
    Los resultados por tipo: cada grupo bajo su cejilla, con su tope, y al lado de cada
    resultado el dato que lo distingue: de una persona, su rol o si es integrante o colaborador;
-   de lo demás, su clase y lo que tenga de fecha, año y lugar.
+   de lo demás, su clase y lo que tenga de fecha, año y lugar. Un texto o un poema de un libro
+   lleva el libro al lado del título y su parte entre los datos.
 
    En el panel de la lupa, además, lo que oye el lector de pantalla: el recuento (o el aviso),
    que htmx lleva a `search-status` (base.html), la región que se anuncia, y que aquí no se pinta.
@@ -27,7 +28,7 @@
         <h2 class="rotulo">{{ grupo.titulo }}</h2>
         <ul class="search-list">
           {% for r in grupo.resultados %}
-            <li><a href="{{ r.url }}">{{ r.title }}</a>{% if r.person %} <span class="meta">{% if r.member %}{% firstof r.role "Integrante" %}{% else %}Colaborador{% endif %}</span>{% elif r.kind %} <span class="meta">{% joined %}{{ r.kind }}{% part %}{% if r.date %}{{ r.date|date:"j M Y" }}{% endif %}{% part %}{% if r.year %}{{ r.year }}{% endif %}{% part %}{% if r.place %}{{ r.place }}{% endif %}{% endjoined %}</span>{% endif %}</li>
+            <li><a href="{{ r.url }}">{% if r.piece %}{% piece_title r.piece %}{% else %}{{ r.title }}{% endif %}</a>{% if r.person %} <span class="meta">{% if r.member %}{% firstof r.role "Integrante" %}{% else %}Colaborador{% endif %}</span>{% elif r.kind or r.part %} <span class="meta">{% joined %}{% if r.kind %}{{ r.kind }}{% endif %}{% part %}{% if r.part %}{{ r.part }}{% endif %}{% part %}{% if r.date %}{{ r.date|date:"j M Y" }}{% endif %}{% part %}{% if r.year %}{{ r.year }}{% endif %}{% part %}{% if r.place %}{{ r.place }}{% endif %}{% endjoined %}</span>{% endif %}</li>
           {% endfor %}
         </ul>
       </section>

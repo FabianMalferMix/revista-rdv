@@ -10,7 +10,7 @@ a:hover{text-decoration-thickness:2px}
 .brand,
 .index-head h1, .article h1, .poem h1, .dossier-head h1, .dossier-doc h3, .ficha-texto h1, .lectura-firmas a, .pie-entidad a,
 .lectura-firmas .sin-enlace, .pie-entidad .sin-enlace,
-.fila-titulo, .featured h2, .next-event h2,
+.fila-titulo, .featured h2, .next-event h2, .libro-de-persona-titulo,
 .recording-card h2, .collection-list h2, .event-card h2,
 .member-name, .pub-title, .album-title, .year-mark, .rec-caratula-titulo, .subhead, .nav a, .subnav a{
   font-family:var(--display); letter-spacing:var(--tr-titulo);
@@ -290,6 +290,10 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    según dónde va la lista (el nivel lo recibe la parcial), y se ve igual en los dos. */
 .fila-titulo{margin:0; font-size:var(--t3); font-weight:700; line-height:1.15; overflow-wrap:break-word}
 .fila-titulo a{text-decoration:none; color:var(--ink)}
+/* El libro de una pieza, al lado de su título, fuera del libro (`{% piece_title %}`): en las
+   filas, en los resultados de la búsqueda y en el poema destacado de la portada. Más ligero que
+   el título, que es lo que se busca: el libro dice de dónde es. */
+.titulo-libro{font-weight:400; color:var(--muted)}
 /* La capa del título llega a los lados hasta donde llega la hoja clara del estado. */
 .fila .enlace-total::after{inset:0 calc(-1 * var(--s2))}
 .fila .kicker{display:block; margin:0 0 4px}
@@ -331,9 +335,18 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 }
 .kicker a{color:var(--accent); text-decoration:none}
 .kicker a:hover{text-decoration:underline}
+/* Los libros en la ficha de una persona: cada uno en su bloque, con su título, que lleva a su
+   índice, su clase y su año, y lo que la persona firma en él, en filas y bajo su parte. Las
+   filas no llevan fecha ni nombran el libro: lo dice el bloque. */
+.libro-de-persona + .libro-de-persona{margin-top:var(--s4)}
+.libro-de-persona-titulo{margin:0; font-size:var(--t4); font-weight:700; line-height:var(--lh-titulo)}
+.libro-de-persona-titulo a{color:var(--ink); text-decoration:none}
+.libro-de-persona > .meta{margin:4px 0 var(--s2)}
+.libro-de-persona-parte{margin:var(--s3) 0 8px}
 /* Títulos que son enlaces. En reposo no se subrayan: ya se leen como título. Al pasar
    el puntero, el mismo subrayado magenta que el resto de los enlaces. */
 .fila-titulo a:hover, .pie-entidad a:hover, .collection-list h2 a:hover, .event-card h2 a:hover,
+.libro-de-persona-titulo a:hover,
 .next-event h2 a:hover, .recording-card h2 a:hover, .featured h2 a:hover,
 .member-card a:hover .member-name, .pub-card a:hover .pub-title, .album-card a:hover .album-title,
 .dossier-doc h3 a:hover, .cronologia-titulo a:hover{

@@ -277,8 +277,7 @@ def _seen(client, book, piece):
     return {
         "página": client.get(url).status_code == 200,
         "índice": piece.title in _site_index(client, book),
-        "búsqueda": piece.title
-        in [link.get_text(strip=True) for link in results.select(".search-list a")],
+        "búsqueda": url in [link["href"] for link in results.select(".search-list a")],
         "mapa del sitio": url in client.get(reverse("sitemap")).content.decode(),
     }
 

@@ -51,6 +51,13 @@
       </section>
     {% endif %}
 
+    {% if books %}
+      <section>
+        <h2 class="subhead">Libros</h2>
+        {% include "partials/_libros_de_persona.html" with piezas=books nivel=3 sin_firma_de=member only %}
+      </section>
+    {% endif %}
+
     {% if poems %}
       <section>
         <h2 class="subhead">Poemas</h2>

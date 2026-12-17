@@ -196,6 +196,9 @@ def editorial_models():
 # Lo que dice una pieza con parte y sin libro (la restricción de SignedItem).
 PART_WITHOUT_BOOK_MESSAGE = "Una pieza con parte va en un libro: elige también el libro."
 
+# Entre el título de una pieza y el de su libro, fuera del libro: «IV · Nombre del libro».
+BOOK_SEPARATOR = " · "
+
 
 class SignedItemQuerySet(EditorialItemQuerySet):
     def published(self):
@@ -229,6 +232,15 @@ class SignedItemQuerySet(EditorialItemQuerySet):
         nombra en el panel y en el sitio («IV · Nombre del libro») y se decide si se ve
         (`is_published`)."""
         return self.select_related("edition__publication")
+
+    def loose(self):
+        """Lo que no va en ningún libro."""
+        return self.filter(edition__isnull=True)
+
+    def in_books(self):
+        """Lo que va en un libro, con su parte: la ficha de una persona enseña cada libro aparte,
+        con sus piezas en su orden y bajo su parte (`by_book`)."""
+        return self.filter(edition__isnull=False).select_related("part")
 
     def for_index(self):
         """Lo que pintan el índice de un libro, en el sitio y en el panel, y las puertas a las
@@ -322,10 +334,10 @@ class SignedItem(EditorialItem):
     def title_with_book(self):
         """El título con el del libro detrás, «IV · Nombre del libro»: fuera de su libro, un «IV»
         solo no dice de dónde es. El de una pieza suelta es su título. Sin otra consulta si la
-        pieza llega con su libro (`with_book()`)."""
+        pieza llega con su libro (`with_book()`). Con marcado, lo pinta `{% piece_title %}`."""
         if self.edition_id is None:
             return self.title
-        return f"{self.title} · {self.edition.title}"
+        return f"{self.title}{BOOK_SEPARATOR}{self.edition.title}"
 
     def __str__(self):
         # En el panel, como en el sitio, una pieza de libro se nombra con su libro.
@@ -349,10 +361,12 @@ class SignedItem(EditorialItem):
 class ArticleQuerySet(SignedItemQuerySet):
     def for_row(self):
         """Lo que pinta la fila de cada texto (`partials/_article_card.html`), traído con la
-        lista: la sección de la cejilla, la imagen en miniatura y las firmas. Sin ello, cada fila
-        haría sus propias consultas."""
-        return self.select_related("section", "cover_image").prefetch_related(
-            self.model.bylines_prefetch()
+        lista: la sección de la cejilla, la imagen en miniatura, el libro que nombra al lado del
+        título y las firmas. Sin ello, cada fila haría sus propias consultas."""
+        return (
+            self.with_book()
+            .select_related("section", "cover_image")
+            .prefetch_related(self.model.bylines_prefetch())
         )
 
 
@@ -529,8 +543,13 @@ class ReviewedWork(models.Model):
 class PoemQuerySet(SignedItemQuerySet):
     def for_row(self):
         """Lo que pinta la fila de cada poema (`partials/_poem_card.html`), traído con la lista:
-        las firmas y el registro, del que la fila avisa «con registro» (`published_recording`)."""
-        return self.select_related("recording").prefetch_related(self.model.bylines_prefetch())
+        las firmas, el libro que nombra al lado del título y el registro, del que la fila avisa
+        «con registro» (`published_recording`)."""
+        return (
+            self.with_book()
+            .select_related("recording")
+            .prefetch_related(self.model.bylines_prefetch())
+        )
 
 
 class Poem(SignedItem):
@@ -663,6 +682,23 @@ def reading_place(piece):
     """El lugar de una pieza en el orden de lectura de su libro: su posición y, a igual posición,
     su fecha de alta."""
     return (piece.position, piece.created_at)
+
+
+def by_book(poems, articles):
+    """Los poemas y los textos de varios libros juntos, como los pinta la ficha de una persona
+    (`partials/_libros_de_persona.html`): por libro, del año más reciente al más antiguo y, en un
+    mismo año, por título, y en cada libro, en su orden de lectura. Cada pieza va con su clase,
+    «poem» o «article», que la plantilla no lee del objeto.
+
+    Las piezas llegan con su libro, su publicación y su parte (`with_book()` e `in_books()`)."""
+
+    def place(item):
+        book = item["object"].edition
+        return (-(book.publication.year or 0), book.title, book.pk, *reading_place(item["object"]))
+
+    items = [{"kind": "poem", "object": poem} for poem in poems]
+    items += [{"kind": "article", "object": article} for article in articles]
+    return sorted(items, key=place)
 
 
 class EditionQuerySet(EditorialItemQuerySet):
@@ -923,7 +959,8 @@ class CollectionArticle(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.position}. {self.article.title}"
+        # En el panel, como en el sitio, una pieza de libro se nombra con su libro.
+        return f"{self.position}. {self.article.title_with_book}"
 
 
 class CollectionPoem(models.Model):
@@ -942,7 +979,8 @@ class CollectionPoem(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.position}. {self.poem.title}"
+        # En el panel, como en el sitio, una pieza de libro se nombra con su libro.
+        return f"{self.position}. {self.poem.title_with_book}"
 
 
 # Las páginas de sistema: el pie de todas las páginas y el consentimiento del boletín y de

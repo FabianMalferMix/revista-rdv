@@ -1,0 +1,30 @@
+{% load joined %}{% comment %}
+   Los libros de la ficha de una persona: cada libro en su bloque, que lleva a su índice, con lo
+   que la persona firma en él, en el orden del libro y bajo la parte en que va. Las filas no
+   repiten el libro ni la fecha: los dice el bloque.
+
+   Parámetros (se incluye con `only`):
+     piezas         sus piezas de libro, por libro y cada una con su clase (obligatorio), de
+                    `by_book` (apps/content/models.py)
+     nivel          el nivel del título de cada libro (obligatorio): el de sus piezas es el siguiente
+     sin_firma_de   la persona de la ficha (obligatorio): su firma no se repite en cada fila
+{% endcomment %}{% regroup piezas by object.edition as libros %}
+{% for libro in libros %}
+  <section class="libro-de-persona" aria-labelledby="libro-{{ libro.grouper.pk }}">
+    <h{{ nivel }} class="libro-de-persona-titulo" id="libro-{{ libro.grouper.pk }}"><a href="{{ libro.grouper.get_index_url }}">{{ libro.grouper.title }}</a></h{{ nivel }}>
+    <p class="meta">{% joined %}{{ libro.grouper.publication.get_kind_display }}{% part %}{% if libro.grouper.publication.year %}{{ libro.grouper.publication.year }}{% endif %}{% endjoined %}</p>
+    {% regroup libro.list by object.part as tramos %}
+    {% for tramo in tramos %}
+      {% if tramo.grouper %}<p class="rotulo rotulo--acento libro-de-persona-parte">{{ tramo.grouper.title }}</p>{% endif %}
+      <ul class="filas">
+        {% for item in tramo.list %}
+          {% if item.kind == "poem" %}
+            {% include "partials/_poem_card.html" with p=item.object nivel=nivel|add:1 sin_cejilla=True sin_firma_de=sin_firma_de en_su_libro=True only %}
+          {% else %}
+            {% include "partials/_article_card.html" with a=item.object nivel=nivel|add:1 sin_firma_de=sin_firma_de en_su_libro=True only %}
+          {% endif %}
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  </section>
+{% endfor %}

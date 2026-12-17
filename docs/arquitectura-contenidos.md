@@ -263,6 +263,17 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
   (`title_with_book`) y las vecinas siguen el orden del libro, de una parte a otra y de un poema
   a un texto (`book_neighbors()`, en `apps/site/pie.py`). El índice y las vecinas leen sin el
   cuerpo de las piezas (`for_index()`), con una consulta por clase.
+- **El nombre del libro fuera del libro.** Fuera de la página del libro, una pieza de libro lleva
+  el nombre del libro al lado de su título, «IV · Nombre del libro»: en las filas de las listas, de
+  las colecciones y de las reseñas, en la búsqueda, que suma su parte entre los datos, en el poema
+  de cada registro, en la tirada y el poema destacado de la portada, en las vecinas por fecha de
+  una pieza suelta y en el RSS. Con marcado lo pinta `{% piece_title %}`
+  (`apps/content/templatetags/piece_title.py`), con el libro en letra fina y más clara; en texto
+  plano, `title_with_book`. Esas consultas traen el libro en la misma consulta (`with_book()`, que
+  `for_row()` incluye). La ficha de una persona enseña cada libro aparte, bajo «Libros»: un bloque
+  por libro, del año más reciente al más antiguo, que enlaza a su índice y enseña lo que la persona
+  firma en él en el orden del libro y bajo su parte (`by_book()`), sin fecha ni libro en cada fila.
+  Sus listas de «Poemas» y «Textos» quedan para lo suelto (`loose()`; lo de un libro, `in_books()`).
 
 ## 8. El dossier / kit de prensa (pieza clave)
 
