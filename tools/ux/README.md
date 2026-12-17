@@ -80,7 +80,7 @@ guiones ejecutándose de verdad. Comprueba que:
 - los controles de la cabecera miden 44 px o más;
 - «Menú» abre y cierra, también al salir el foco, sin moverlo ni dejar lo enfocado tapado;
 - la lupa busca en vivo, no busca con una letra y anuncia una sola vez el recuento, sin leer los
-  resultados;
+  resultados; a media portada, abrirla, buscar y cerrarla con Escape no desplaza la página;
 - un correo que el sitio no acepta vuelve a su campo, con lo escrito, el error al lado, el borde del
   error (más grueso que sin error y del color del mensaje; sin error, el de los campos) y el foco, y
   los campos trampa de los formularios no se ven;
@@ -93,12 +93,22 @@ guiones ejecutándose de verdad. Comprueba que:
 - el estante y la tirada responden al teclado (la tirada, también al dedo, y solo anuncia lo que
   no mueve el foco). El gesto cuenta solo con el dedo o el lápiz, si es largo y horizontal, y el
   clic que le sigue no abre lo que quedó debajo;
+- en el estante, el libro elegido gira desde el lomo en 900 ms y los demás se deslizan en 800, con
+  la curva de la tirada (`--ease-tirada`); elegir otro antes de que termine corta el cambio a
+  medias, y la página no se mueve;
 - montar otra vez la portada no duplica las escuchas (un gesto o una tecla, un solo efecto), y lo
   que llega con htmx se monta;
 - con «reducir movimiento», ningún guion anima nada ni pide transiciones de vista, y la tirada, el
   estante, «Las voces» y la cabecera cambian igual;
 - el reproductor externo solo se carga al pulsar, y entonces pide sonar y le envía al proveedor
   solo el origen del sitio;
+- el aviso del reproductor lleva a la sección de la política de cookies que nombra, sin cargar el
+  reproductor ni contactar al proveedor; cabe en la placa y su enlace se ve subrayado (3:1 sobre
+  el azul), con los guiones y sin ellos (sin ellos, enlaza además al proveedor). El botón de la
+  misma placa sí carga el reproductor;
+- en los registros sin póster, el título de la carátula se ve entero, o cortado al final de un
+  renglón con los puntos suspensivos, sin que lo tapen el mando de la placa ni la marca de la
+  miniatura, y su letra no baja de 12 px: a 951, a 390 y a 320 px, con los guiones y sin ellos;
 - en las tarjetas, pulsar la fecha, la miniatura o la marca ▶ lleva a la pieza, y los enlaces
   secundarios (la sección, la firma, el evento de un registro) llevan a lo suyo;
 - el dossier imprime;
