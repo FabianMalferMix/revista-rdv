@@ -48,7 +48,7 @@ cortan.
 
 | Bloque | Estado |
 |---|---|
-| §1 Sitio público | completo; los seis casos visuales, comprobados por el dueño, con B129 y B130 por hacer |
+| §1 Sitio público | completo; los seis casos visuales, comprobados por el dueño, con lo que dejaron (B129 y B130) en el backlog |
 | §2 Buscador | completo |
 | §3 a §11 | completos |
 

@@ -133,10 +133,27 @@ def test_cada_pliego_lleva_a_su_ficha_sin_reproducir_nada(client):
     assert [a["href"] for a in pliego.select("a")] == [registro.get_absolute_url()]
     assert pliego.select_one("h3.pliego-titulo").get_text() == "Recital «Nuevas voces»"
     assert pliego.select_one(".pliego-tipo").get_text(strip=True) == "Video"
-    assert pliego.select_one(".pliego-folio").get_text() == "Nº 01"
     assert "Escuchar en su ficha" in tirada.select(".pliego")[1].get_text()
     assert not tirada.select("iframe, video, audio, .player-frame, .embed-play, [data-embed-src]")
     assert sopa.select_one('script[src*="js/registros.js"]').has_attr("defer")
+
+
+def test_los_pliegos_no_llevan_numero(client):
+    _registro("recital", title="Recital «Nuevas voces»")
+    _registro("umbral", title="«Umbral»", kind=Recording.Kind.AUDIO, position=1)
+    _, tirada = _tirada(client)
+    pliegos = tirada.select(".pliego")
+    # Control: cada pliego enseña su título y su sello de tipo.
+    assert [p.select_one("h3.pliego-titulo").get_text() for p in pliegos] == [
+        "Recital «Nuevas voces»",
+        "«Umbral»",
+    ]
+    assert [p.select_one(".pliego-tipo").get_text(strip=True) for p in pliegos] == [
+        "Video",
+        "Audio",
+    ]
+    # El orden lo pone la «Posición» del panel, y el pliego no lo escribe.
+    assert not [p for p in pliegos if re.search(r"N[º°]\s*\d", p.get_text())]
 
 
 def test_la_imagen_es_el_poster_o_la_primera_foto_del_evento(client):
