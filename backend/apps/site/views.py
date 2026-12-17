@@ -124,6 +124,22 @@ def _resultado_por_nombre(fila):
     return {"title": fila["titulo"], **describe(fila)}
 
 
+# Lo que un texto o un poema necesita de su libro para nombrarlo en un resultado: el título del
+# libro, que es el de su publicación, y el de su parte.
+BOOK_FIELDS = ("edition__publication__title", "part__title")
+
+
+def _piece_result(piece):
+    """Un texto o un poema, como resultado: con su libro al lado del título (`piece`, que pinta
+    `{% piece_title %}`) y su parte entre los datos."""
+    return {
+        "url": piece.get_absolute_url(),
+        "title": piece.title,
+        "piece": piece,
+        "part": piece.part.title if piece.part_id else "",
+    }
+
+
 def _trim_search_query(text):
     """La consulta que se busca: sin espacios en los bordes y con SEARCH_MAX_QUERY caracteres
     como mucho. Si el tope parte una palabra, esa palabra queda fuera entera: la búsqueda exige
@@ -196,7 +212,9 @@ def search(request):
 
     Los resultados van por grupos, cada uno con su tope. Son tres consultas, sea cual sea
     el tamaño del archivo: textos, poemas y una que une los otros cuatro tipos. Los textos
-    y los poemas no precargan sus autores, que los resultados no enseñan.
+    y los poemas no precargan sus autores, que los resultados no enseñan; traen en la misma
+    consulta su libro, que va al lado del título, y su parte, que los distingue de otra pieza
+    del libro con el mismo título («I», en otra parte).
     """
     q = _search_query(request)
     tope = SEARCH_RESULTS_PANEL if _wants_panel(request) else SEARCH_RESULTS
@@ -207,16 +225,20 @@ def search(request):
         # traer el texto completo de cada pieza para nada.
         articles = (
             Article.objects.published()
+            .with_book()
+            .select_related("part")
             .filter(search_vector=query)
             .annotate(rank=SearchRank(F("search_vector"), query))
-            .only("slug", "title", "type")
+            .only("slug", "title", "type", *BOOK_FIELDS)
             .order_by("-rank")[:tope]
         )
         poems = (
             Poem.objects.published()
+            .with_book()
+            .select_related("part")
             .filter(search_vector=query)
             .annotate(rank=SearchRank(F("search_vector"), query))
-            .only("slug", "title")
+            .only("slug", "title", *BOOK_FIELDS)
             .order_by("-rank")[:tope]
         )
         por_tipo = {tipo: [] for tipo, _ in SEARCH_TYPES}
@@ -226,10 +248,9 @@ def search(request):
             # la hay (ATOMIC_REQUESTS), para que la página pueda seguir consultando la base.
             with transaction.atomic():
                 por_tipo[TEXT] = [
-                    {"url": a.get_absolute_url(), "title": a.title, "kind": a.get_type_display()}
-                    for a in articles
+                    {**_piece_result(a), "kind": a.get_type_display()} for a in articles
                 ]
-                por_tipo[POEM] = [{"url": p.get_absolute_url(), "title": p.title} for p in poems]
+                por_tipo[POEM] = [_piece_result(p) for p in poems]
                 # Una letra sola casa con casi todos los nombres: no dice nada.
                 if len(q) >= 2:
                     for fila in coincidencias_por_nombre(q, tope):

@@ -37,17 +37,28 @@ class LatestArticlesFeed(Feed):
         return perfil.tagline or self.DESCRIPCION_POR_DEFECTO
 
     def items(self):
-        # Solo lo que escribe cada ítem: la fila entera lleva el cuerpo del texto.
+        # Solo lo que escribe cada ítem: la fila entera lleva el cuerpo del texto. Del libro de un
+        # texto, su título, que va en el del ítem.
         return (
             Article.objects.published()
             .for_listings()
+            .with_book()
             .select_related("section")
-            .only("slug", "title", "subtitle", "excerpt", "published_at", "section__name")
+            .only(
+                "slug",
+                "title",
+                "subtitle",
+                "excerpt",
+                "published_at",
+                "section__name",
+                "edition__publication__title",
+            )
             .prefetch_related(Article.bylines_prefetch())[:20]
         )
 
     def item_title(self, item):
-        return item.title
+        # Fuera de su libro, con el libro al lado, como en el resto del sitio.
+        return item.title_with_book
 
     def item_description(self, item):
         return item.subtitle or item.excerpt

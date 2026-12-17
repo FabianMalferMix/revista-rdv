@@ -17,6 +17,11 @@
     {% endwith %}
   </header>
   {# La ficha existe porque firma algo publicado: cada sección sale solo si tiene qué enseñar. #}
+  {% if books %}
+    <h2 class="subhead">Libros</h2>
+    {% include "partials/_libros_de_persona.html" with piezas=books nivel=3 sin_firma_de=contributor only %}
+  {% endif %}
+
   {% if poems %}
     <h2 class="subhead">Poemas</h2>
     <ul class="filas">

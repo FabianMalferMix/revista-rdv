@@ -37,7 +37,7 @@
           <div class="pliego-pie">
             {% if r.poem.body|primer_verso %}
               <p class="pliego-verso">«{{ r.poem.body|primer_verso }}»</p>
-              <p class="meta pliego-firma">{% for c in r.poem.bylines %}{{ c.display_name }}, {% endfor %}«{{ r.poem.title }}»</p>
+              <p class="meta pliego-firma">{% for c in r.poem.bylines %}{{ c.display_name }}, {% endfor %}«{{ r.poem.title_with_book }}»</p>
             {% endif %}
             {% if r.voces or r.event.venue_name or r.event.city %}
               <p class="meta pliego-datos">{% if r.voces %}{% if r.voces|length == 1 %}Lee{% else %}Leen{% endif %} {{ r.voces|join:", " }}{% endif %}{% if r.event.venue_name or r.event.city %}<span>{{ r.event.venue_name }}{% if r.event.venue_name and r.event.city %}, {% endif %}{{ r.event.city }}</span>{% endif %}</p>

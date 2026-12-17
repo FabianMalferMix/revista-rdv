@@ -826,7 +826,9 @@ def _showcase(members):
         make_publication(slug="sin-tapa", title="Sin tapa", year=None, kind="fanzine"),
     ]
     publications[0].participants.add(*members[:2])
-    _book(publications[1])
+    # Dos libros que firma la misma integrante: su ficha enseña uno tras otro.
+    _book(publications[1], members[0])
+    _book(publications[0], members[0])
     WhereToBuy.objects.create(
         publication=publications[0], label="Librería", url="https://example.org/"
     )
@@ -857,10 +859,11 @@ def _showcase(members):
     return publications
 
 
-def _book(publication):
+def _book(publication, signer):
     """El libro de una publicación, publicado: la dedicatoria, un epígrafe con su fuente, un
     prólogo sin parte, una parte con su epígrafe y el colofón. Uno de sus poemas está sin
-    publicar, así que el índice avisa que es una muestra."""
+    publicar, así que el índice avisa que es una muestra. Lo publicado lo firma `signer`, en cuya
+    ficha sale el libro, y el poema sale también en las listas, con el libro al lado."""
     book = make_edition(
         publication=publication,
         status=EditorialStatus.PUBLISHED,
@@ -875,9 +878,15 @@ def _book(publication):
         epigraph_source="Su fuente",
     )
     slug = publication.slug
-    make_published_article(slug=f"{slug}-prologo", title="Prólogo", edition=book, position=10)
-    make_published_poem(slug=f"{slug}-i", title="I", edition=book, part=part, position=20)
+    prologue = make_published_article(
+        slug=f"{slug}-prologo", title="Prólogo", edition=book, position=10
+    )
+    poem = make_published_poem(
+        slug=f"{slug}-i", title="I", edition=book, part=part, position=20, in_listings=True
+    )
     make_poem(slug=f"{slug}-ii", title="II", edition=book, part=part, position=30)
+    prologue.authors.add(signer)
+    poem.authors.add(signer)
 
 
 def _with_search_results(page, panel):

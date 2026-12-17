@@ -21,11 +21,14 @@ from apps.content.models import (
     Article,
     ArticleContributor,
     Collection,
+    CollectionArticle,
+    CollectionPoem,
     EditionEpigraph,
     EditionPart,
     EditorialNote,
     EditorialStatus,
     Page,
+    Poem,
     PoemContributor,
     PublishStatus,
     ReviewedWork,
@@ -37,6 +40,7 @@ from apps.reviews.models import BookAuthor, Publisher, Work
 from apps.showcase.models import SiteProfile
 from apps.site.feeds import FEEDS
 from apps.site.sitemaps import SITEMAPS
+from config.listing_cache import bump_generation
 from tests.factories import (
     SEARCH_PANEL_HEADERS,
     make_article,
@@ -395,3 +399,114 @@ def test_the_index_and_the_neighbors_of_a_book_do_not_read_the_body_of_its_piece
         tables
     )
     assert [sql for sql in of_the_book if '"body"' in sql] == []
+
+
+PAGES_THAT_NAME_THE_BOOK = [
+    "poems",
+    "texts",
+    "collection",
+    "search",
+    "recording",
+    "home",
+    "featured",
+    "neighbors",
+    "feed",
+]
+
+
+@pytest.mark.parametrize("page", PAGES_THAT_NAME_THE_BOOK)
+def test_naming_the_book_of_a_piece_costs_no_query(client, page):
+    """Las páginas que nombran el libro de una pieza al lado de su título hacen las mismas
+    consultas con las piezas en un libro que sueltas: el libro y su publicación llegan con la
+    consulta de su lista. Entre ellas, la de un poema que sigue suelto, cuya vecina por fecha
+    pasa al libro."""
+    SiteProfile.load()
+    voice = Contributor.objects.create(slug="voz", display_name="Voz")
+    recording = make_recording(slug="lectura", featured=page != "featured")
+    poems = [
+        make_published_poem(slug=f"poema-{n}", body="salitre", recording=recording)
+        for n in range(3)
+    ]
+    articles = [make_published_article(slug=f"texto-{n}", body="<p>salitre</p>") for n in range(3)]
+    # El más reciente: su vecino anterior es el último de los otros.
+    loose_poem = make_published_poem(slug="suelto")
+    collection = Collection.objects.create(slug="mar", title="Mar", status=PublishStatus.PUBLISHED)
+    for n, piece in enumerate((*poems, *articles)):
+        piece.authors.add(voice)
+        link = CollectionPoem if piece in poems else CollectionArticle
+        link.objects.create(collection=collection, position=n, **{piece._meta.model_name: piece})
+    if page == "featured":
+        profile = SiteProfile.load()
+        profile.featured_poem = poems[0]
+        profile.save()
+    url = {
+        "poems": reverse("content:poem_index"),
+        "texts": reverse("content:text_archive"),
+        "collection": collection.get_absolute_url(),
+        "search": reverse("site:search") + "?q=salitre",
+        "recording": recording.get_absolute_url(),
+        "home": reverse("site:home"),
+        "featured": reverse("site:home"),
+        "neighbors": loose_poem.get_absolute_url(),
+        "feed": reverse("feed"),
+    }[page]
+    client.get(url)  # en caliente
+    # Lo que se mide se arma de nuevo: el feed sale de su caché hasta que cambia lo que lista, que
+    # es lo que avisa `bump_generation` al guardar una pieza.
+    bump_generation()
+    with CaptureQueriesContext(connection) as loose:
+        assert client.get(url).status_code == 200
+    book = make_edition(
+        status=EditorialStatus.PUBLISHED, publication=make_publication(title="Libro del mar")
+    )
+    part = EditionPart.objects.create(edition=book, title="I. La orilla")
+    moved = {"edition": book, "part": part, "in_listings": True}
+    Poem.objects.exclude(pk=loose_poem.pk).update(**moved)
+    Article.objects.update(**moved)
+    bump_generation()
+    with CaptureQueriesContext(connection) as in_book:
+        content = client.get(url).content.decode()
+    # Control: la página nombra el libro.
+    assert "Libro del mar" in content
+    assert len(in_book) == len(loose), "una consulta más por pieza de libro"
+
+
+@pytest.mark.parametrize("member", [True, False])
+def test_the_books_of_a_person_cost_the_same_with_two_pieces_or_twenty(client, member):
+    """La ficha de una persona enseña cada libro con lo que firma en él: las piezas llegan con su
+    libro, su publicación y su parte en una consulta por clase, y no crecen con los libros."""
+    voice = Contributor.objects.create(slug="voz", display_name="Voz", is_member=member)
+    name = "people:member_detail" if member else "content:contributor_detail"
+    url = reverse(name, args=["voz"])
+    books = [
+        make_edition(
+            status=EditorialStatus.PUBLISHED, publication=make_publication(title=f"Libro {n}")
+        )
+        for n in range(2)
+    ]
+    parts = [
+        EditionPart.objects.create(edition=book, title=f"Parte {n}") for n, book in enumerate(books)
+    ]
+
+    def seed(n):
+        # Un poema y un texto en el primer libro; después, de uno y otro, en los dos.
+        kind = make_published_article if n % 2 else make_published_poem
+        book = 0 if n < 2 else n // 2 % 2
+        piece = kind(
+            slug=f"pieza-{n}", title=f"Pieza {n}", edition=books[book], part=parts[book], position=n
+        )
+        piece.authors.add(voice)
+
+    for n in range(2):
+        seed(n)
+    SiteProfile.load()
+    client.get(url)  # en caliente
+    with CaptureQueriesContext(connection) as two:
+        assert client.get(url).status_code == 200
+    for n in range(2, 20):
+        seed(n)
+    with CaptureQueriesContext(connection) as twenty:
+        content = client.get(url).content.decode()
+    # Control: la ficha enseña los dos libros y la última pieza.
+    assert "Libro 1" in content and "Pieza 19" in content
+    assert len(twenty) == len(two), "una consulta más por pieza o por libro"

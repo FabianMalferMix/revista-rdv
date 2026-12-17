@@ -1125,9 +1125,9 @@ class CollectionArticleInline(admin.TabularInline):
     autocomplete_fields = ["article"]
 
     def get_queryset(self, request):
-        # Cada fila se nombra con el título de su artículo: llega en la misma consulta, no
-        # en una por fila.
-        return super().get_queryset(request).select_related("article")
+        # Cada fila se nombra con el título de su texto y el de su libro: llegan en la misma
+        # consulta, no en una por fila.
+        return super().get_queryset(request).select_related("article__edition__publication")
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # El autocompletado nombra cada texto con su libro, que llega con él.
@@ -1142,9 +1142,9 @@ class CollectionPoemInline(admin.TabularInline):
     autocomplete_fields = ["poem"]
 
     def get_queryset(self, request):
-        # Cada fila se nombra con el título de su poema: llega en la misma consulta, no en
-        # una por fila.
-        return super().get_queryset(request).select_related("poem")
+        # Cada fila se nombra con el título de su poema y el de su libro: llegan en la misma
+        # consulta, no en una por fila.
+        return super().get_queryset(request).select_related("poem__edition__publication")
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # El autocompletado nombra cada poema con su libro, que llega con él.

@@ -35,7 +35,7 @@ def recording_detail(request, slug):
         "media/recording_detail.html",
         {
             "recording": recording,
-            "poems": list(Poem.objects.published().filter(recording=recording)),
+            "poems": list(Poem.objects.published().with_book().filter(recording=recording)),
             "neighbors": vecinos_en_lista(_published(), recording),
             "preview": preview,
         },

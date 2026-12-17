@@ -115,10 +115,12 @@ def build_tirada(profile):
         registros = list(consulta.filter(pk=profile.featured_recording_id))
     if not registros:
         return Tirada(registros=[])
-    # El poema que se lee en cada registro: el último publicado que lo enlaza.
+    # El poema que se lee en cada registro: el último publicado que lo enlaza, con su libro, que
+    # el pliego nombra al lado de su título.
     poemas = {}
     for poema in (
         Poem.objects.published()
+        .with_book()
         .filter(recording__in=registros)
         .prefetch_related(Poem.bylines_prefetch())
         .order_by("-published_at")

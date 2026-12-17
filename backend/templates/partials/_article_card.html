@@ -1,25 +1,28 @@
-{% load images joined personas %}
+{% load images joined personas piece_title %}
 {% comment %}
    Fila tipográfica: fecha · cejilla, título y bajada · autoría. Toda la fila es el
    enlace del título (su ::after la cubre); la sección y las firmas quedan por encima y
    siguen siendo enlaces propios. Ver «Filas» en componentes.css.
    Si el texto tiene imagen, va en miniatura a la derecha, a una tinta como las fotos de
-   los listados: acompaña al título, que ya la nombra.
+   los listados: acompaña al título, que ya la nombra. Un texto de un libro lleva el libro al
+   lado del título.
 
    Parámetros (se incluye con `only`):
      a              el texto (obligatorio), de `published().for_row()`: trae la sección, la
-                    imagen y las firmas que pinta la fila
+                    imagen, el libro y las firmas que pinta la fila
      nivel          el nivel de su título: 2 si no se da, bajo el h1 de la página; 3 bajo el
                     título h2 de una sección
      sin_firma_de   la persona de la ficha: su firma no se repite en cada fila
      miniaturas     el nombre de lo que mide la miniatura en `{% sizes %}`, si no es el de
                     una lista que llena su carril
+     en_su_libro    la fila va en el bloque de su libro, que ya lo nombra y dice su año: sin el
+                    libro al lado del título ni la fecha
 {% endcomment %}
 <li class="article-card fila{% if a.cover_image %} fila--con-miniatura{% endif %}">
-  {% if a.published_at %}<time class="meta fila-fecha" datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}
+  {% if a.published_at and not en_su_libro %}<time class="meta fila-fecha" datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}
   <div class="fila-cuerpo">
     {% include "partials/_cejilla_de_texto.html" with a=a only %}
-    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}">{{ a.title }}</a></h{{ nivel }}>
+    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}">{% if en_su_libro %}{{ a.title }}{% else %}{% piece_title a %}{% endif %}</a></h{{ nivel }}>
     {% if a.subtitle %}<p class="dek">{{ a.subtitle }}</p>{% endif %}
   </div>
   <p class="meta fila-pie">

@@ -35,6 +35,7 @@ from apps.content.models import (
     Poem,
     PoemContributor,
     Section,
+    by_book,
 )
 from apps.media.templatetags.images import responsive_img
 from apps.people.models import Contributor
@@ -241,12 +242,19 @@ SAMPLES = {
         "nivel": 3,
         "sin_firma_de": x["member"],
         "miniaturas": "miniatura-obra",
+        "en_su_libro": True,
     },
     "partials/_poem_card.html": lambda x: {
         "p": x["poem"],
         "nivel": 3,
         "sin_cejilla": True,
         "versos": 3,
+        "sin_firma_de": x["member"],
+        "en_su_libro": True,
+    },
+    "partials/_libros_de_persona.html": lambda x: {
+        "piezas": by_book([x["book_poem"]], []),
+        "nivel": 3,
         "sin_firma_de": x["member"],
     },
     "partials/_article_list.html": lambda x: {

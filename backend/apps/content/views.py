@@ -17,15 +17,17 @@ from .models import (
     Poem,
     Section,
     Tag,
+    by_book,
 )
 
 
 def _neighbors(piece, listed):
     """Las vecinas de un texto o de un poema: en su libro, las de su orden de lectura; suelto, las
-    de su lista, que va por fecha."""
+    de su lista, que va por fecha. Una vecina suelta puede ir en un libro, si sale en las listas:
+    llega con él, que su puerta nombra."""
     if piece.edition_id:
         return book_neighbors(piece)
-    return vecinos(listed, piece)
+    return vecinos(listed.with_book(), piece)
 
 
 @require_safe
@@ -103,15 +105,17 @@ def contributor_detail(request, slug):
     if contributor.is_member:
         # URL canónica única por persona: el integrante vive en su perfil rico.
         return redirect(url_for_person(slug, is_member=True))
+    # Lo que firma en un libro va en el bloque de su libro; lo suelto, en sus listas por fecha.
+    poems = Poem.objects.published().for_row().filter(authors=contributor)
+    articles = Article.objects.published().for_row().filter(authors=contributor)
     return render(
         request,
         "content/contributor_detail.html",
         {
             "contributor": contributor,
-            "poems": Poem.objects.published().for_row().filter(authors=contributor),
-            "articles": paginate(
-                request, Article.objects.published().for_row().filter(authors=contributor)
-            ),
+            "books": by_book(poems.in_books(), articles.in_books()),
+            "poems": poems.loose(),
+            "articles": paginate(request, articles.loose()),
         },
     )
 

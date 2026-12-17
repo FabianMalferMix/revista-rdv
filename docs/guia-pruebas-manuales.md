@@ -476,6 +476,24 @@ Con `editora`:
       originales siguen como estaban, con su bitácora.
 - [ ] Borra las dos copias, para dejar el libro como estaba.
 
+Ahora el libro fuera de su página. Con `editora`:
+
+- [ ] En la ficha del poema «I» del libro, marca «Sale también en las listas y en la portada» y
+      guarda. Sin sesión, en `/poemas/` su fila dice «I · Libro de prueba», con el nombre del libro
+      en letra fina y más clara; las de los poemas sueltos, solo su título.
+- [ ] En **Colecciones**, pon ese poema en una colección publicada: en su página, la fila dice
+      también «I · Libro de prueba».
+
+Sin sesión:
+
+- [ ] Busca una palabra del verso de un poema del libro: el resultado lo nombra con su libro, por
+      ejemplo «I · Libro de prueba», y a su lado dice su parte, «I».
+- [ ] La firma de un poema del libro lleva a la ficha de la persona de `autor1`. Bajo «Libros», el
+      bloque «Libro de prueba» enlaza al índice del libro y dice la clase y el año de la
+      publicación, por ejemplo «Libro · 2026». Debajo van las partes «I» y «II», cada una con sus
+      poemas en el orden del libro, sin fecha y sin el libro al lado. Ninguno sale en «Poemas», ni
+      siquiera el «I», que sale en las listas.
+
 ---
 
 ## 6. Medios

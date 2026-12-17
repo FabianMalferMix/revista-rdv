@@ -459,7 +459,8 @@ def test_the_panel_names_a_piece_of_a_book_with_its_book(client, editor):
 def test_a_collection_names_its_pieces_with_their_books_at_no_extra_cost(
     client, editor, model, make
 ):
-    """Cada fila de una colección nombra su pieza con su libro, que llega con la pieza."""
+    """Cada fila de una colección nombra su pieza con su libro, en su rótulo y en su
+    desplegable, y el libro llega con la pieza."""
     through = CollectionPoem if model is Poem else CollectionArticle
     field = model._meta.model_name
 
@@ -483,6 +484,12 @@ def test_a_collection_names_its_pieces_with_their_books_at_no_extra_cost(
     with CaptureQueriesContext(connection) as without_books:
         client.get(loose)
     with CaptureQueriesContext(connection) as with_books:
-        page = client.get(booked).content.decode()
-    assert "III · Libro III" in page
+        page = BeautifulSoup(client.get(booked).content, "html.parser")
+    labels = [label.get_text().strip() for label in page.select("tr.has_original td.original p")]
+    assert labels == ["0. I · Libro I", "1. II · Libro II", "2. III · Libro III"]
+    chosen = [
+        option.get_text().strip()
+        for option in page.select("tr.has_original select option[selected]")
+    ]
+    assert chosen == ["I · Libro I", "II · Libro II", "III · Libro III"]
     assert len(with_books) == len(without_books), "una consulta más por pieza de libro"

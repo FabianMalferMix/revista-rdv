@@ -62,15 +62,20 @@ def book_index_door(piece):
 def piece_neighbor_doors(piece, neighbors):
     """Las puertas a las vecinas de un texto o de un poema, cada una con su clase: en un libro, la
     vecina de un poema puede ser un texto. La vecina de otra parte del libro dice cuál: si cada
-    parte numera sus poemas desde I, un «I» solo no diría que empieza otra."""
+    parte numera sus poemas desde I, un «I» solo no diría que empieza otra. Una vecina que va en
+    otro libro, la de una pieza suelta en su lista por fecha, lleva su libro al lado."""
     puertas = []
     for vecina, lado in zip(neighbors, ("anterior", "siguiente"), strict=True):
         if not vecina:
             continue
         rotulo = f"{piece_name(vecina)} {lado}"
-        if vecina.part_id and vecina.part_id != piece.part_id:
-            rotulo = f"{rotulo} · {vecina.part.title}"
-        puertas.append(puerta(rotulo, vecina.title, vecina.get_absolute_url()))
+        if vecina.edition_id != piece.edition_id:
+            titulo = vecina.title_with_book
+        else:
+            titulo = vecina.title
+            if vecina.part_id and vecina.part_id != piece.part_id:
+                rotulo = f"{rotulo} · {vecina.part.title}"
+        puertas.append(puerta(rotulo, titulo, vecina.get_absolute_url()))
     return puertas
 
 
@@ -105,8 +110,9 @@ def poem_pie(poem, colecciones, neighbors):
 
 @register.inclusion_tag(PIE)
 def recording_pie(recording, poems, neighbors):
+    """El poema que se lee en el registro va con su libro al lado, si va en uno."""
     pie = [puerta("Índice", "Todos los registros", reverse("media:recording_index"))]
-    pie += [puerta("Poema registrado", p.title, p.get_absolute_url()) for p in poems]
+    pie += [puerta("Poema registrado", p.title_with_book, p.get_absolute_url()) for p in poems]
     if evento := recording.public_event:
         pie.append(puerta("Evento", evento.title, evento.get_absolute_url()))
     pie += puertas_vecinas(neighbors, "Registro", lambda r: r.title)
