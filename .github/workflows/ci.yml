@@ -270,9 +270,9 @@ jobs:
   # Los guiones del sitio, ejecutados en un navegador: la suite de Python solo lee su texto.
   # Levanta el stack de desarrollo, lo puebla con `datos_de_desarrollo cargar` (el único camino
   # para poblar desarrollo, el mismo del README y de tools/ux/preparar-entorno.sh), le crea una
-  # cuenta del panel y corre tools/ux/browser-smoke.js (a 951, 390 y 375 px, también el editor del
-  # panel) y el contraste de axe (tools/ux/contraste.js) a 951 y a 375 px, con el Chrome que trae
-  # el runner.
+  # cuenta del panel y un suscriptor, y corre tools/ux/browser-smoke.js (a 951, 390 y 375 px,
+  # también el editor y las listas del panel) y el contraste de axe (tools/ux/contraste.js) a 951 y
+  # a 375 px, con el Chrome que trae el runner.
   navegador:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -289,7 +289,7 @@ jobs:
         run: npm ci --prefix tools/ux
 
       - name: ESLint de los guiones (ES2020, sin módulos)
-        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin/richtext_init.js
+        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin
 
       - name: ESLint de las herramientas (Node, CommonJS)
         run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs tools/ux
@@ -317,6 +317,22 @@ jobs:
             web python manage.py createsuperuser --noinput
           printf 'DJANGO_SUPERUSER_USERNAME=%s\nDJANGO_SUPERUSER_PASSWORD=%s\n' \
             "$DJANGO_SUPERUSER_USERNAME" "$DJANGO_SUPERUSER_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Un suscriptor para la prueba de humo
+        # Los datos de desarrollo tampoco traen suscriptores: solo copian lo público. Uno
+        # confirmado, con todas sus fechas, llena la lista más ancha del panel, que la prueba mide a
+        # 951 px; sin filas, Django no pinta su tabla.
+        run: |
+          docker compose exec -T web python manage.py shell -c '
+          from django.utils import timezone
+          from apps.community.models import NewsletterSubscriber
+          now = timezone.now()
+          NewsletterSubscriber.objects.create(
+              email="lectora@example.invalid",
+              status=NewsletterSubscriber.Status.CONFIRMED,
+              confirmation_sent_at=now,
+              confirmed_at=now,
+          )'
 
       - name: Prueba de humo en navegador (951, 390 y 375 px)
         run: |

@@ -494,6 +494,24 @@ Sin sesión:
       poemas en el orden del libro, sin fecha y sin el libro al lado. Ninguno sale en «Poemas», ni
       siquiera el «I», que sale en las listas.
 
+### 5.6 Las listas, a 951 px
+
+Con `editora`, la ventana a 951 px de ancho y una ventana privada, para que el navegador no
+recuerde si abriste o cerraste el menú:
+
+- [ ] Abre **Poemas**. El menú de la izquierda **empieza cerrado**: en el borde queda solo la flecha
+      doble **»**. El filtro va **arriba**, en una franja: «Por estado» y «Por libro», cada uno en su
+      fila y con sus opciones a lo largo. La tabla enseña sus columnas, hasta «Fecha de
+      publicación», con cada fecha en una línea y sin desplazarla a lo ancho.
+- [ ] Recorre las demás listas del índice: ninguna se corta. En **Suscriptores**, la más ancha, los
+      títulos de las columnas y las fechas se parten en dos líneas, y se leen las seis, hasta
+      «Alta».
+- [ ] Abre el menú con la flecha doble **»** y entra en otra lista: el menú sigue **abierto**, y la
+      flecha es **«**. Ciérralo con ella y entra en otra: sigue cerrado.
+- [ ] En otra ventana privada, a 1440 px o más: el menú empieza **abierto** y el filtro va **al
+      lado** de la tabla, como antes.
+- [ ] En el teléfono, como siempre: sin menú y con el filtro bajo la tabla.
+
 ---
 
 ## 6. Medios

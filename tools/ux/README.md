@@ -16,8 +16,8 @@ Requiere Node 20.19 o superior (el CI usa el 24) y Chrome en `/usr/bin/google-ch
 `CHROME`). El sitio debe estar arriba en `http://localhost:8000` (otra base: `--base` o `UX_BASE`).
 Los guiones de Node toman esa base, el Chrome y la lista de `pages.txt` de `common.js`, que también
 lee la fuente de titulares del sitio (la primera familia de `--display`) en la página cargada: ninguna
-herramienta nombra la fuente. `--base` lo aceptan `capture.js`, `browser-smoke.js` y `contraste.js`;
-los demás leen `UX_BASE`.
+herramienta nombra la fuente. `--base` lo aceptan `capture.js`, `browser-smoke.js`, `contraste.js` y
+`medir-listas.js`; los demás leen `UX_BASE`.
 
 ## Uso
 
@@ -116,7 +116,13 @@ guiones ejecutándose de verdad. Comprueba que:
   reproductor) conserva sus esquinas, y el anillo de foco se ve;
 - en el panel, el editor del primer texto de la lista abre habilitado, muestra su cuerpo y deja
   escribir, y enviaría desde la raíz (`/media/…`) la dirección de una imagen o de un enlace del
-  sitio, también la relativa de un cuerpo viejo. No guarda nada.
+  sitio, también la relativa de un cuerpo viejo. No guarda nada;
+- en el panel, cada lista cabe en su caja, sin desplazar la tabla a lo ancho: a 951 px, con el menú
+  cerrado de inicio y el filtro arriba, y a 1440, con el menú abierto de inicio y el filtro al lado.
+  Parte en dos líneas los títulos de sus columnas y sus fechas solo si sin partirlos no cabe, y
+  vuelve a medirlo cuando se estrecha la ventana y cuando alguien abre el menú. Que a 951 empiece
+  cerrado no queda guardado: a 1440, el menú vuelve a empezar abierto. Y quien lo abre con la
+  flecha doble a 951 lo encuentra abierto en la lista siguiente.
 
 Cada comprobación falla también ante un error de página o de consola, ante un recurso propio que
 no carga y ante una petición a un tercero que nadie pidió. Hay una excepción: el aviso de Chrome
@@ -127,7 +133,9 @@ ese guion. La corre el job `navegador` del CI, sobre el stack de desarrollo pobl
 
 Al panel entra con la cuenta que dicen `DJANGO_SUPERUSER_USERNAME` y `DJANGO_SUPERUSER_PASSWORD`,
 las variables con que `createsuperuser --noinput` crea una. El CI la crea así, con una clave
-aleatoria. Sin esas variables, la comprobación del panel falla.
+aleatoria, y crea también un suscriptor confirmado: los datos de desarrollo no traen ninguno, y sin
+filas, la lista de suscriptores, la más ancha del panel, no tendría tabla que medir. Sin esas
+variables, las comprobaciones del panel fallan.
 
 ```bash
 node tools/ux/browser-smoke.js                              # contra http://localhost:8000
@@ -136,6 +144,21 @@ node tools/ux/browser-smoke.js --base http://127.0.0.1:8096 # otra base
 
 Sale con 1 si falla alguna. Si una falla después de un cambio de diseño, antes de ajustarla hay
 que preguntarse qué vigilaba.
+
+## Las listas del panel
+
+`medir-listas.js` mide, en cada lista que enseña el índice del panel, si su tabla cabe en su caja:
+lo que pide la tabla, lo que mide la caja donde Django la desplaza a lo ancho y las columnas que
+quedan fuera, que solo se ven desplazándola. Dice también dónde está el filtro, si el menú está
+abierto y si la página desborda. Mide a 951 px, o a los anchos que se pidan, cada uno con el menú
+como empieza en un navegador en que no se eligió nada, y con `--capturas`, guarda la página entera
+de cada lista que no cabe. Entra con la cuenta de la prueba de humo y mide lo que ve esa cuenta:
+otra puede ver otras listas y otras columnas. Sale con 1 si alguna lista no cabe o la página
+desborda.
+
+```bash
+node tools/ux/medir-listas.js --base http://127.0.0.1:8000 --anchos 951,1280,1440 --capturas tools/ux/out/listas
+```
 
 ## Contraste en el navegador (axe)
 
@@ -155,7 +178,7 @@ node tools/ux/contraste.js --base http://127.0.0.1:8000
 
 `eslint.config.mjs` fija dos dialectos, y el CI corre los dos.
 
-- El de `backend/static/js/` y `backend/static/admin/richtext_init.js`: ES2020, en guiones
+- El de `backend/static/js/` y `backend/static/admin/`: ES2020, en guiones
   clásicos sin módulos. Además de las reglas recomendadas, exige lo que ES2020 ya tiene: `let` y
   `const` (y `const` si no se reasigna), flechas en las llamadas de vuelta, plantillas en vez de
   concatenar, la forma corta de los objetos, `...` y `**`. Ningún guion deja nombres en el ámbito
@@ -167,7 +190,7 @@ node tools/ux/contraste.js --base http://127.0.0.1:8000
 Desde la raíz del repositorio, que es desde donde se leen las rutas de la configuración:
 
 ```bash
-tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin/richtext_init.js
+tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin
 tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs tools/ux
 ```
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Prueba de humo en navegador: el sitio en Chrome a 951 px (la ventana del dueño) y a 375 px (un
 // teléfono), con el editor de un texto en el panel; lo que pide cada imagen y el aire antes de
-// los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px, y la carátula
-// de los registros, a 951, a 390 y a 320 px (el teléfono más angosto). Con los guiones de
+// los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; la carátula
+// de los registros, a 951, a 390 y a 320 px (el teléfono más angosto), y las listas del panel, a
+// 951 y a 1440 px. Con los guiones de
 // backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
 // cumple, y también ante un error de página o de consola (salvo el aviso de `unload` del panel de
 // Django, más abajo), un recurso propio que no carga o una petición a un tercero que nadie pidió.
@@ -12,10 +13,10 @@
 //
 // Usa playwright-core con el Chrome del sistema (variable CHROME para otra ruta) y las páginas
 // de pages.txt, las mismas que mide capture.js. Al panel entra con la cuenta que dicen
-// DJANGO_SUPERUSER_USERNAME y DJANGO_SUPERUSER_PASSWORD; sin ellas, esa comprobación falla. Sale
-// con 1 si falla alguna comprobación.
+// DJANGO_SUPERUSER_USERNAME y DJANGO_SUPERUSER_PASSWORD; sin ellas, las comprobaciones del panel
+// fallan. Sale con 1 si falla alguna comprobación.
 const { chromium } = require('playwright-core');
-const { CHROME, readPages, siteBase } = require('./common');
+const { CHROME, enterPanel, measureList, panelLists, readPages, siteBase } = require('./common');
 
 const BASE = siteBase(process.argv.slice(2));
 const ORIGIN = new URL(BASE).origin;
@@ -36,6 +37,8 @@ const WINDOWS = {
   1050: { viewport: { width: 1050, height: 900 } },
   1366: { viewport: { width: 1366, height: 768 } },
   1600: { viewport: { width: 1600, height: 900 } },
+  // El primero en que las listas del panel caben con el menú abierto y el filtro al lado.
+  1440: { viewport: { width: 1440, height: 900 } },
 };
 // Lo que pide una imagen (`sizes`) vale si cae entre lo que mide su caja y lo que mide dibujada
 // (con object-fit puede desbordarla), con un 5 % y 2 px de margen. El navegador elige la copia más
@@ -48,9 +51,6 @@ const PAGES = readPages().map((page) => page.route);
 // Para lo que pide cada imagen, también lo que pages.txt no enseña: las tapas en la ficha de una
 // editorial y el afiche de un registro de audio, en el carril de lectura.
 const IMAGE_PAGES = [...PAGES, '/editorial/ediciones-ceniza/', '/registro/umbral-lectura/'];
-// La cuenta con que se entra al panel: las variables que lee `createsuperuser --noinput`, con que
-// el CI la crea. Lo que se escribe en el editor no se guarda.
-const PANEL_ACCOUNT = ['DJANGO_SUPERUSER_USERNAME', 'DJANGO_SUPERUSER_PASSWORD'];
 // Una imagen PNG de un píxel: la que el editor del panel muestra al probar qué dirección guarda.
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
@@ -105,6 +105,13 @@ async function openTab(browser, width) {
   });
   return { context, page, problems, thirdParty, allowed, consented };
 }
+
+// Lo que hace una tabla del panel con sus títulos y sus fechas: los parte solo si sin partirlos
+// no cabe (`measureList`).
+const splitting = (list) =>
+  list.split
+    ? `parte sus títulos o sus fechas, y sin partirlos ${list.fitsUnsplit ? 'cabe' : 'no cabe'}`
+    : `no parte sus títulos ni sus fechas, y sin partirlos ${list.fitsUnsplit ? 'cabe' : 'no cabe'}`;
 
 async function visit(page, route) {
   const response = await page.goto(BASE + route, { waitUntil: 'load' });
@@ -1701,25 +1708,8 @@ const CHECKS = [
     name: 'En el panel, el editor de un texto abre habilitado, con su cuerpo, lo que se escribe entra y las direcciones del sitio van desde la raíz',
     widths: [951, 375],
     async run({ page }) {
-      const [username, password] = PANEL_ACCOUNT.map((name) => process.env[name]);
-      expect(
-        username && password,
-        `faltan ${PANEL_ACCOUNT.join(' y ')}: la cuenta con que entrar al panel (createsuperuser --noinput crea una con ellas)`
-      );
-      await visit(page, '/admin/login/?next=/admin/content/article/');
-      await page.fill('#id_username', username);
-      await page.fill('#id_password', password);
-      // Por la ruta, y no con un patrón: la dirección del ingreso ya termina en la de la lista
-      // (`?next=`), y el patrón daría por llegada la página que todavía no se envió.
-      const changelist = new URL(BASE + '/admin/content/article/').pathname;
-      const entered = await Promise.all([
-        page.waitForURL((url) => url.pathname === changelist, { timeout: 10000 }),
-        page.click('#login-form [type="submit"]'),
-      ]).then(() => true, () => false);
-      if (!entered) {
-        const note = (await page.locator('.errornote').allTextContents()).join(' ').trim();
-        throw new Error(`no entró al panel como ${username}: ${note || `quedó en ${routeOf(page.url())}`}`);
-      }
+      // Lo que se escribe en el editor no se guarda.
+      await enterPanel(page, BASE, '/admin/content/article/');
       const links = page.locator('#result_list tbody th a');
       expect(await links.count(), 'el panel no lista ningún texto con el que abrir el editor');
       const title = (await links.first().textContent()).trim();
@@ -1785,6 +1775,69 @@ const CHECKS = [
       expect(
         saved.join(' ') === `${image} /textos/ ${image}`,
         `el editor de «${title}» guardaría ${saved.join(', ')}, y no desde la raíz: ${image}, /textos/, ${image}`
+      );
+    },
+  },
+  {
+    name: 'En el panel, cada lista cabe en su caja: a 951 px con el menú, que empieza cerrado, y el filtro arriba, y a 1440 con el menú, que empieza abierto, y el filtro al lado; solo parte sus títulos y sus fechas si sin partirlos no cabe, también tras estrechar la ventana o abrir el menú, y a 951, quien abre el menú lo encuentra abierto en la lista siguiente',
+    widths: [951, 1440],
+    async run({ page }, width) {
+      await enterPanel(page, BASE, '/admin/');
+      const lists = await panelLists(page, BASE);
+      expect(lists.length > 1, `el índice del panel enseña ${lists.length} listas`);
+      // Sin nada elegido en el navegador (cada comprobación abre uno nuevo), el menú empieza
+      // cerrado en una ventana estrecha y abierto en una ancha.
+      const narrow = width === 951;
+      const where = narrow ? 'arriba' : 'al lado';
+      const wrong = [];
+      let measured = 0;
+      for (const route of lists) {
+        await visit(page, route);
+        const list = await page.evaluate(measureList);
+        if (list.menuOpen !== !narrow) wrong.push(`${route}: el menú empieza ${list.menuOpen ? 'abierto' : 'cerrado'}`);
+        if (list.filter && list.filter !== where) wrong.push(`${route}: el filtro está ${list.filter}`);
+        if (list.overflow) wrong.push(`${route}: la página desborda ${list.overflow} px`);
+        if (!list.table) continue;
+        measured += 1;
+        if (list.needed > list.box) {
+          wrong.push(`${route}: la tabla pide ${list.needed} px en ${list.box}; quedan fuera: ${list.cut.join(', ')}`);
+        }
+        if (list.split === list.fitsUnsplit) wrong.push(`${route}: ${splitting(list)}`);
+      }
+      expect(measured, 'ninguna lista del panel tiene una tabla que medir');
+      expect(!wrong.length, wrong.join(' · '));
+      if (!narrow) return;
+      // Que empiece cerrado no se guarda como elegido: en una ventana ancha empieza abierto.
+      await page.setViewportSize(WINDOWS[1440].viewport);
+      await visit(page, lists[0]);
+      expect(
+        (await page.evaluate(measureList)).menuOpen,
+        'tras las listas a 951 px, a 1440 el menú empieza cerrado: quedó guardado sin que nadie lo eligiera'
+      );
+      // Al estrecharse la ventana, la tabla vuelve a medirse (el evento resize llega antes que
+      // el cuadro siguiente).
+      await page.setViewportSize(WINDOWS[951].viewport);
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
+      const narrowed = await page.evaluate(measureList);
+      expect(
+        !narrowed.table || narrowed.split !== narrowed.fitsUnsplit,
+        `en ${lists[0]}, al estrechar la ventana de 1440 a 951 px con el menú abierto, ${splitting(narrowed)}`
+      );
+      // La flecha doble lo abre, y la tabla vuelve a medirse; la lista siguiente lo enseña
+      // abierto.
+      await visit(page, lists[0]);
+      await page.click('#toggle-nav-sidebar');
+      const opened = await page.evaluate(measureList);
+      expect(
+        !opened.table || opened.split !== opened.fitsUnsplit,
+        `en ${lists[0]}, con el menú recién abierto, ${splitting(opened)}`
+      );
+      await visit(page, lists[1]);
+      expect(
+        (await page.evaluate(measureList)).menuOpen,
+        'el menú que se abrió con la flecha doble vuelve a estar cerrado en la lista siguiente'
       );
     },
   },

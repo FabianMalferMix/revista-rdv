@@ -1,0 +1,90 @@
+/* Las listas del panel caben en su caja: se leen enteras, sin desplazar la tabla a lo ancho, que
+   con el ratón casi no se nota. Con las variables del panel, que cambian en el modo oscuro.
+
+   La hoja va tras las de Django, también tras responsive.css (admin/base_site.html): a igual
+   especificidad, gana. Rige desde 768 px. En una ventana más estrecha, Django pinta el panel del
+   teléfono, con el menú escondido y el filtro bajo la tabla, y así se queda. */
+
+/* Django pinta en una línea los títulos de las columnas, las fechas y los nombres de lo que la
+   fila enlaza (.nowrap): en su celda, o en el encabezado de la fila si van en la primera columna,
+   la que lleva a la ficha. Si así la tabla no cabe, admin/lists.js le pone .no-cabe a la lista, y
+   se parten. Una tabla que cabe queda como la pinta Django. */
+@media (min-width: 768px) {
+  #changelist.no-cabe table thead th,
+  #changelist.no-cabe table tbody .nowrap {
+    white-space: normal;
+  }
+}
+
+/* En una ventana estrecha, a la tabla no le queda sitio entre el menú, a la izquierda, y el
+   filtro, a la derecha. El menú empieza cerrado (admin/lists.js, que lee --ventana-estrecha), y
+   el filtro pasa arriba, en una franja: cada filtro en su fila, con su nombre delante y sus
+   opciones a lo largo. Hasta 1439 px: desde 1440, con el menú abierto y el filtro al lado, caben
+   todas (tools/ux/medir-listas.js). */
+@media (min-width: 768px) and (max-width: 1439px) {
+  :root {
+    --ventana-estrecha: 1;
+  }
+
+  #changelist {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #changelist-filter {
+    order: -1;
+    flex: none;
+    margin: 0 0 20px;
+  }
+
+  #changelist-filter h2 {
+    margin-bottom: 0;
+  }
+
+  #changelist-filter #changelist-filter-extra-actions {
+    margin: 0;
+    padding: 6px 15px;
+  }
+
+  #changelist-filter #changelist-filter-extra-actions h3 {
+    display: inline-block;
+    margin: 0 16px 0 0;
+    padding: 0;
+  }
+
+  /* El nombre del filtro, en su columna; sus opciones, a su lado, y si no caben en una línea,
+     siguen bajo la primera. Cerrado, el filtro deja solo su nombre. */
+  #changelist-filter details {
+    display: flow-root;
+    padding: 0 15px;
+    border-top: 1px solid var(--hairline-color);
+  }
+
+  #changelist-filter details > summary {
+    float: left;
+    width: 11em;
+    margin: 0;
+    padding: 7px 0;
+  }
+
+  #changelist-filter details > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+    margin: 0 0 0 11em;
+    padding: 7px 0;
+    border: 0;
+  }
+
+  /* La opción elegida: subrayada, en vez del filete a su izquierda, que en una fila no se lee. */
+  #changelist-filter li.selected {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  #changelist-filter li.selected a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
