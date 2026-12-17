@@ -30,8 +30,8 @@ prueba automática podía ver, entre ellos `admin-acciones-por-rol`, `fix-dimens
 
 **Después, el rediseño UX/UI** (25 pasos, del 2026-10-08 al 2026-10-14; su plan sigue en git:
 `git show 38fdf03:docs/plan-ejecucion-ux.md`) cambió el sitio público, y la tanda 12 sumó
-§5.5 (los libros) y §5.6 (las listas del panel). La guía tiene ahora **151 casillas: 145
-comprobadas y 6 por comprobar**.
+§5.5 (los libros) y §5.6 (las listas del panel). La guía tiene ahora **151 casillas, y
+las 151 están comprobadas**.
 
 **El 2026-12-17 se comprobaron 45** con un navegador automático (Playwright, con el Chrome del
 sistema), a 951 px y a 390 px, en una copia aislada de la base de desarrollo: otra base, su
@@ -39,14 +39,21 @@ propio Redis y su propio worker, y la web en `127.0.0.1:8001`. Las 45 coincidier
 guía; donde su redacción no describía lo que hay, se corrigió la redacción. Las capturas y los
 guiones quedaron en `tools/ux/out/guia-pruebas-manuales/`, que no viaja con el repositorio.
 
+**Las otras 6**, las que piden la mirada del dueño, las comprobó él el mismo día, guiado paso a
+paso: a 951 px, con «reducir movimiento» activado en el sistema y en el teléfono (el modo
+dispositivo de Chrome, porque el desarrollo solo escucha en el propio equipo). Coincidieron las
+seis, y dejaron dos tickets: B129, porque los números bajo los pliegos de la tirada no le sirven
+a quien navega, y B130, porque las palabras grandes de los sellos del cierre no caben y se
+cortan.
+
 | Bloque | Estado |
 |---|---|
-| §1 Sitio público | 6 por comprobar, que piden la mirada del dueño: la portada, la tirada de registros, el dossier y su impresión, «Las voces», el estante de publicaciones y los sellos de «Prensa y gestión». De cada una se midió lo que se puede medir, y tiene capturas y videos |
+| §1 Sitio público | completo; los seis casos visuales, comprobados por el dueño, con B129 y B130 por hacer |
 | §2 Buscador | completo |
 | §3 a §11 | completos |
 
-**Lo siguiente** es que el dueño mire esas seis a 951 px y en el teléfono, con sus capturas y
-sus videos, y las marque. La verificación medida del rediseño sigue en git:
+**Lo siguiente:** el barrido está completo. Lo que dejó, B129 y B130, está en
+`docs/backlog-codigo.md`. La verificación medida del rediseño sigue en git:
 `git show 38fdf03:docs/auditoria-ux-ui-verificacion.md`.
 
 ---

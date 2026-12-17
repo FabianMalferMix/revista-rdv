@@ -79,7 +79,7 @@ no una plantilla vacía.
 
 ### 1.1 Portada y archivo
 
-- [ ] **`/`** — Portada. De arriba abajo: una obra a sangre con el logo «Repitentes del Verso»
+- [x] **`/`** — Portada. De arriba abajo: una obra a sangre con el logo «Repitentes del Verso»
       en tinta al pie, de lado a lado (en el teléfono, en dos líneas); debajo asoma la hoja: a
       951 px se lee la cejilla «Colectivo de poesía · Chile · …», y en el teléfono, también
       casi toda la primera línea del manifiesto. Al bajar, la obra se queda quieta y la hoja
@@ -96,7 +96,7 @@ no una plantilla vacía.
       quitó el dueño del sitio y están en el dossier; el cierre solo lleva sus puertas, los
       sellos de «Prensa y gestión». (Cambió con el rediseño UX, pasos 19 y 20, y con la
       portada como obra, D18.)
-- [ ] **La tirada de registros**, en la portada. Bajo la hoja, «Registros» y «Todos los
+- [x] **La tirada de registros**, en la portada. Bajo la hoja, «Registros» y «Todos los
       registros →». Cada registro con la casilla «Destacado» marcada en el panel es un pliego,
       en el orden de su «Posición» (hasta cinco), y forman una pila: el de arriba con el
       título grande; los demás debajo, corridos a la derecha y girados; los ya vistos asoman
@@ -154,7 +154,7 @@ no una plantilla vacía.
       siguiente · I. La sal».
 - [x] **`/prensa/`** — Menciones de prensa.
 - [x] **`/aliados/`** — Aliados y espacios.
-- [ ] **`/dossier/`** — Kit de prensa: «DOSSIER · KIT DE PRENSA» sobre el nombre, la ficha
+- [x] **`/dossier/`** — Kit de prensa: «DOSSIER · KIT DE PRENSA» sobre el nombre, la ficha
       junto a «Quiénes somos», las cifras con su trazo amarillo, las integrantes con su
       retrato, la trayectoria por años y las publicaciones con su cubierta. **Pulsa
       «Imprimir / guardar como PDF»** o `Ctrl+P`: la vista de impresión debe quedar limpia
@@ -195,7 +195,7 @@ no una plantilla vacía.
 - [x] **Cabecera, en el teléfono** (menos de 900 px de ancho): el sello, la lupa y «Menú»
       (en la portada, nada hasta bajar). «Menú» abre el mapa del sitio, con el correo y el
       Instagram; en la cápsula, cuelga de ella.
-- [ ] **«Las voces» en la portada** (D23). A la izquierda, «Quiénes integran el colectivo:
+- [x] **«Las voces» en la portada** (D23). A la izquierda, «Quiénes integran el colectivo:
       poetas, trayectorias y obra.» y el botón «Conoce al colectivo →»; a la derecha, una fila
       de cinco retratos con el nombre y el rol debajo, el segundo y el cuarto un poco más
       abajo. No hay botones para cambiarlos: cada 1,8 segundos uno de los cinco se cubre con
@@ -204,7 +204,7 @@ no una plantilla vacía.
       color y su nombre a magenta; al pulsarlo, su ficha. Con «reducir movimiento» activado,
       no cambia. En el teléfono se ven tres y no cambian solos: deslizar el dedo sobre ellos
       trae a otras tres.
-- [ ] **«Publicaciones» en la portada** (D24 y D25). Arriba, «Publicaciones». Debajo, un
+- [x] **«Publicaciones» en la portada** (D24 y D25). Arriba, «Publicaciones». Debajo, un
       estante: una publicación de frente (la marcada «Destacada» en el panel o, si no hay, la
       primera según «Posición») y hasta siete de lomo, de pie sobre una línea negra, con el
       título de abajo hacia arriba y el año. Cada lomo es del color de su tapa: al sacarlo al
@@ -216,7 +216,7 @@ no una plantilla vacía.
       deslizan a su lugar sin saltos y la ficha nueva se funde con la anterior, sin prisa: el
       cambio dura casi un segundo (D32). Con el teclado: Tab hasta un lomo, Intro, y el foco
       queda en el título nuevo.
-- [ ] **«Prensa y gestión» en la portada** (D31). Bajo «Para programadores y jurados», cuatro
+- [x] **«Prensa y gestión» en la portada** (D31). Bajo «Para programadores y jurados», cuatro
       sellos girados, cada uno con una palabra pequeña arriba y una grande en mayúsculas:
       «Kit de prensa · DOSSIER», «Notas y entrevistas · PRENSA», «Quiénes nos apoyan ·
       ALIADOS» y «Contacto · ESCRÍBENOS». El marco y la palabra grande se repiten en otra
