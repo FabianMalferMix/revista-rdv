@@ -1294,10 +1294,14 @@ def test_la_obra_va_a_dos_columnas_solo_con_poemas_y_textos():
 
 def test_las_puertas_del_cierre_van_en_una_fila_sin_huecos():
     """Una columna por puerta desde 900 px, tres o cuatro según haya correo: en una rejilla
-    de tres, «Escríbenos» quedaría sola en la segunda fila. En el teléfono, de dos en dos."""
+    de tres, «Escríbenos» quedaría sola en la segunda fila. De 720 a 899 px, de dos en dos, y
+    en el teléfono, una por fila: de dos en dos, la palabra grande del sello no cabe y se parte.
+    Que ninguna se parta lo mide la prueba de humo en el navegador."""
     assert css.rule(DESKTOP, ".home-cierre .pie-entidad ul")["grid-auto-flow"] == "column"
+    de_dos_en_dos = css.rule(("@media (min-width:720px)",), ".home-cierre .pie-entidad ul")
+    assert de_dos_en_dos["grid-template-columns"] == "repeat(2, minmax(0, 1fr))"
     puertas = css.rule((), ".home-cierre .pie-entidad ul")
-    assert puertas["grid-template-columns"] == "repeat(2, minmax(0, 1fr))"
+    assert puertas["grid-template-columns"] == "minmax(0, 1fr)"
 
 
 def test_hidden_attribute_beats_any_author_display():

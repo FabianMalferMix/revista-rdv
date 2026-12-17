@@ -102,6 +102,8 @@ guiones ejecutándose de verdad. Comprueba que:
 - en las tarjetas, pulsar la fecha, la miniatura o la marca ▶ lleva a la pieza, y los enlaces
   secundarios (la sección, la firma, el evento de un registro) llevan a lo suyo;
 - el dossier imprime;
+- las palabras de los sellos del cierre de la portada van enteras, cada una en un renglón, y la
+  fila cabe en su caja: a 320 y a 390 px, a 900 (donde empiezan a ir en fila), a 951 y a 1440 px;
 - «Las voces» van en una fila; el relevo no cambia el árbol de accesibilidad de la lista, trae a
   la que más esperaba al lugar de la que se va, y el tabulador recorre la fila en el orden en que
   se ve;

@@ -2,9 +2,9 @@
 // Prueba de humo en navegador: el sitio en Chrome a 951 px (la ventana del dueño) y a 375 px (un
 // teléfono), con el editor de un texto en el panel; lo que pide cada imagen y el aire antes de
 // los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; la carátula
-// de los registros, a 951, a 390 y a 320 px (el teléfono más angosto), y las listas del panel, a
-// 951 y a 1440 px. Con los guiones de
-// backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
+// de los registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos
+// del cierre de la portada, de 320 a 1440 px, y las listas del panel, a 951 y a 1440 px. Con los
+// guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
 // cumple, y también ante un error de página o de consola (salvo el aviso de `unload` del panel de
 // Django, más abajo), un recurso propio que no carga o una petición a un tercero que nadie pidió.
 // La corre el job `navegador` del CI.
@@ -39,6 +39,9 @@ const WINDOWS = {
   1600: { viewport: { width: 1600, height: 900 } },
   // El primero en que las listas del panel caben con el menú abierto y el filtro al lado.
   1440: { viewport: { width: 1440, height: 900 } },
+  // El primero en que los sellos del cierre de la portada van en una fila: donde menos sitio les
+  // queda.
+  900: { viewport: { width: 900, height: 900 } },
 };
 // Lo que pide una imagen (`sizes`) vale si cae entre lo que mide su caja y lo que mide dibujada
 // (con object-fit puede desbordarla), con un 5 % y 2 px de margen. El navegador elige la copia más
@@ -364,6 +367,48 @@ function measureTitle([selector, short]) {
     covered: Math.round((Math.min(bottom, clip) - obstacle) * 10) / 10,
     clamp: style.webkitLineClamp,
     corner: mando ? [mando.left - frame.left, frame.bottom - mando.bottom] : null,
+  };
+}
+
+// En la página: cada palabra de los sellos del cierre de la portada (la pequeña y la grande) y en
+// cuántos renglones va. Cuenta las cajas que da el navegador para el rango de la palabra, una por
+// renglón, que no dependen del giro del sello: girarlo no cambia dónde se parte una línea. `spare`
+// es lo que le sobra a la fila de sellos en su caja (si la desborda, negativo). `control` es el
+// mismo recuento para la palabra grande del primer sello angostado a 60 px: si la medida ve los
+// cortes, más de un renglón.
+function measureSeals() {
+  const list = document.querySelector('.home-cierre .pie-entidad ul');
+  if (!list) return null;
+  const lines = (text, start, end) => {
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    return [...range.getClientRects()].filter((box) => box.width >= 1).length;
+  };
+  const words = [];
+  for (const element of list.querySelectorAll('li .rotulo, li a')) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      for (const word of text.data.matchAll(/\S+/g)) {
+        words.push({ text: word[0], lines: lines(text, word.index, word.index + word[0].length) });
+      }
+    }
+  }
+  const style = getComputedStyle(list);
+  const tracks = style.gridTemplateColumns.split(' ').map(parseFloat);
+  const used = tracks.reduce((sum, track) => sum + track, 0) + (tracks.length - 1) * parseFloat(style.columnGap);
+  const room = list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const first = list.querySelector('li');
+  const word = first.querySelector('a').firstChild;
+  first.style.width = '60px';
+  const control = lines(word, 0, word.data.length);
+  first.style.width = '';
+  return {
+    contact: [...list.querySelectorAll('li a')].some((a) => a.getAttribute('href').startsWith('mailto:')),
+    seals: list.children.length,
+    words,
+    spare: Math.round((room - used) * 10) / 10,
+    control,
   };
 }
 
@@ -1366,6 +1411,29 @@ const CHECKS = [
         await noScripts.close();
       }
       expect(cuts, 'ningún título de carátula se corta: falta uno largo con el que probar el corte');
+    },
+  },
+  {
+    name: 'Las palabras de los sellos del cierre de la portada van enteras, y la fila cabe en su caja',
+    widths: [320, 390, 900, 951, 1440],
+    async run({ page }) {
+      await visit(page, '/');
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const seen = await page.evaluate(measureSeals);
+      expect(seen, '/: no hay sellos en el cierre');
+      // Control: los cuatro sellos, con el de contacto, que lleva la palabra más larga, y la
+      // medida ve un corte cuando lo hay.
+      expect(
+        seen.seals === 4 && seen.contact,
+        `/: el cierre tiene ${seen.seals} sellos${seen.contact ? '' : ', sin el de contacto'}; se esperan cuatro, con él`
+      );
+      expect(seen.control > 1, `/: angostado a 60 px, el primer sello no parte su palabra: la medida no ve los cortes`);
+      const broken = seen.words.filter((word) => word.lines !== 1);
+      expect(
+        !broken.length,
+        `/: ${broken.map((word) => `«${word.text}» va en ${word.lines} renglones`).join(', ')}`
+      );
+      expect(seen.spare >= -0.5, `/: la fila de sellos desborda su caja ${-seen.spare} px`);
     },
   },
   {
