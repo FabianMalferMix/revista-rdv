@@ -969,7 +969,7 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 
 /* La tirada de registros (lo decidido, desde «La tirada de registros», está en
    docs/deferidos-y-decisiones.md): cada registro que el colectivo marca como destacado se
-   imprime como un pliego de una tirada numerada. Los pliegos se apoyan uno junto a otro sobre el papel,
+   imprime como un pliego de una tirada. Los pliegos se apoyan uno junto a otro sobre el papel,
    en un carril que sangra por la derecha. El del frente va a dos tintas (la placa azul y el
    título en tinta con su corrimiento magenta, marcas de corte y fechador de goma); los demás
    esperan como pruebas a una tinta, en trama, y el siguiente asoma. Nada avanza solo: se pasa
@@ -1032,10 +1032,6 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
     linear-gradient(var(--marca) 0 0) left var(--corte) bottom 0 / 1px var(--l) no-repeat,
     linear-gradient(var(--marca) 0 0) right 0 bottom var(--corte) / var(--l) 1px no-repeat,
     linear-gradient(var(--marca) 0 0) right var(--corte) bottom 0 / 1px var(--l) no-repeat}
-/* El folio: el número del pliego en la tirada, fuera del corte, donde la imprenta lo anota.
-   Uno solo y sin total. */
-.pliego-folio{position:absolute; left:var(--s3); top:calc(100% + 5px); margin:0; color:var(--ink);
-  font-variant-numeric:tabular-nums; line-height:1}
 /* El sello de tipo: un filete de tinta, sin relleno. */
 .pliego-tipo{grid-area:tipo; justify-self:start; margin:0 0 var(--s2); padding:3px 8px 2px;
   border:1px solid var(--sello); color:var(--sello)}
@@ -1151,8 +1147,6 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   .tirada.con-js .pliego:has(+ .pliego + .pliego[aria-current]){--x:-38px}
   .tirada.con-js .pliego:has(+ .pliego + .pliego + .pliego[aria-current]){--x:-50px}
   .tirada.con-js .pliego:has(+ .pliego + .pliego + .pliego + .pliego[aria-current]){--x:-58px}
-  /* Los ya vistos asoman más juntos: sus números se montarían. El orden ya lo dice el índice. */
-  .tirada.con-js .pliego:has(~ .pliego[aria-current]) .pliego-folio{visibility:hidden}
   .tirada.con-js .tirada-pie{grid-column:3; grid-row:2; width:auto; margin:0; align-self:center}
   .tirada.con-js .tirada-contactos{flex-direction:column; gap:4px; margin:0}
   .tirada.con-js .tirada-contacto{grid-template-columns:96px minmax(0, 1fr); align-items:center; column-gap:14px; width:100%}
@@ -1211,7 +1205,6 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   .pliego-datos{margin-top:var(--s1)}
   .pliego-fechador{right:var(--s2); padding:5px 10px 6px}
   .pliego-fechador b{font-size:var(--t1)}
-  .pliego-folio{left:var(--s2)}
   .tirada-colofon{flex-basis:180px}
   .tirada-contactos{overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin;
     scrollbar-color:var(--edge) transparent; margin-inline:calc(-1 * var(--gutter)); padding-inline:calc(var(--gutter) - 6px);

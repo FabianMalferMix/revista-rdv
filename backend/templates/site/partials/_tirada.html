@@ -1,8 +1,8 @@
 {% load images joined portada titles versos %}
 {% comment %}
    La tirada (ver «La tirada de registros» en docs/deferidos-y-decisiones.md).
-   Cada registro que el colectivo marca como destacado es un pliego de una tirada numerada,
-   apoyado junto a los demás en un carril que sangra por la derecha. Cada pliego lleva a su
+   Cada registro que el colectivo marca como destacado es un pliego de una tirada, apoyado
+   junto a los demás en un carril que sangra por la derecha. Cada pliego lleva a su
    ficha, donde se reproduce: en la portada no hay reproductor. El título es el único enlace
    y su capa cubre el pliego entero. Sin JavaScript es una fila con imán y todos los pliegos
    a dos tintas; static/js/registros.js pone uno al frente (aria-current), enseña la hoja de
@@ -44,7 +44,6 @@
             {% endif %}
             <p class="pliego-invita" aria-hidden="true"><span>{% if r.audio %}Escuchar en su ficha →{% else %}Ver el registro →{% endif %}</span></p>
           </div>
-          <p class="rotulo pliego-folio">Nº {{ forloop.counter|stringformat:"02d" }}</p>
         </li>
       {% endfor %}
       {% if tirada.registros|length > 1 %}
