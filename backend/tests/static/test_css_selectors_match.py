@@ -39,6 +39,7 @@ from datetime import timedelta
 import pytest
 import soupsieve as sv
 from bs4 import BeautifulSoup
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
@@ -83,8 +84,8 @@ from tests.factories import (
 )
 
 STATIC = css.STATIC
-# Las hojas propias del panel: la de las notas editoriales y la de las listas.
-PANEL_SHEETS = ("admin/editorial_notes.css", "admin/lists.css")
+# Las hojas propias del panel: la de las notas editoriales, la de las listas y la del libro.
+PANEL_SHEETS = ("admin/editorial_notes.css", "admin/lists.css", "admin/book_index.css")
 # Las reglas de cada hoja, por su ruta en static/: la de cada archivo de la hoja del sitio,
 # leídos juntos como los lee el navegador, y la de cada hoja del panel.
 SHEETS = {
@@ -894,6 +895,23 @@ def _book(publication, signer):
     poem.authors.add(signer)
 
 
+def _panel_books():
+    """Dos libros para el panel: uno aprobado, con dos partes y la primera en dos tramos (sus
+    poemas van antes y después del de la segunda), y otro en borrador, que no se puede
+    publicar."""
+    ready = make_edition(status=EditorialStatus.APPROVED)
+    first, second = (EditionPart.objects.create(edition=ready, title=title) for title in "AB")
+    for position, part in ((10, first), (20, second), (30, first)):
+        make_poem(
+            title=f"Poema {position}",
+            edition=ready,
+            part=part,
+            position=position,
+            status=EditorialStatus.APPROVED,
+        )
+    return ready, make_edition()
+
+
 def _with_search_results(page, panel):
     """La página con la lupa abierta y sus resultados: htmx mete la respuesta del servidor en el
     destino del campo (`hx-target`), con el intercambio por defecto, `innerHTML`."""
@@ -985,7 +1003,9 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
     # Lo que ve el equipo: la vista previa de un borrador, que firma alguien sin nada publicado
     # (no tiene página: las firmas y el pie la nombran sin enlace), y, en el panel, un texto con
     # la nota de otra persona, que se lee y no se escribe, y la lista de los textos, con sus
-    # fechas y su filtro.
+    # fechas y su filtro. Y un libro: su ficha, con el índice que avisa de la parte en dos tramos
+    # y sus poemas en las tablas, y la página de «Publicar…», con sus partes y con el aviso del
+    # libro que no se puede publicar.
     draft = make_article(slug="borrador", title="Borrador", owner=editor)
     draft.authors.add(Contributor.objects.create(slug="firma-nueva", display_name="Firma Nueva"))
     other = get_user_model().objects.create_user("editora_dos", password="pw", is_staff=True)
@@ -1000,6 +1020,14 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
     keep(client.get(draft.get_absolute_url()))
     keep(client.get(reverse("admin:content_article_change", args=[work["articles"][0].pk])))
     keep(client.get(reverse("admin:content_article_changelist")))
+    ready, unready = _panel_books()
+    keep(client.get(reverse("admin:content_edition_change", args=[ready.pk])))
+    keep(
+        client.post(
+            reverse("admin:content_edition_changelist"),
+            {"action": "do_publish", ACTION_CHECKBOX_NAME: [ready.pk, unready.pk]},
+        )
+    )
     client.logout()
 
     # Sin registros destacados, la portada enseña el poema destacado; sin integrantes, la obra
