@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% comment %}
+   Todas las páginas del panel: las de Django, y tras sus hojas, también tras responsive.css, lo
+   que hace caber sus listas (admin/lists.css y admin/lists.js). El guion va tras la hoja, que le
+   dice si la ventana es estrecha, y no es diferido: elige cómo empieza el menú antes que el de
+   Django, que sí lo es.
+{% endcomment %}
+{% block responsive %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/lists.css' %}">
+<script src="{% static 'admin/lists.js' %}"></script>
+{% endblock %}

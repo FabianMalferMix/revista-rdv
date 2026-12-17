@@ -83,12 +83,16 @@ from tests.factories import (
 )
 
 STATIC = css.STATIC
-NOTES = "admin/editorial_notes.css"
+# Las hojas propias del panel: la de las notas editoriales y la de las listas.
+PANEL_SHEETS = ("admin/editorial_notes.css", "admin/lists.css")
 # Las reglas de cada hoja, por su ruta en static/: la de cada archivo de la hoja del sitio,
-# leídos juntos como los lee el navegador, y la de las notas del panel.
+# leídos juntos como los lee el navegador, y la de cada hoja del panel.
 SHEETS = {
     **{path: tuple(rule for rule in css.rules() if rule.sheet == path) for path in STYLESHEETS},
-    NOTES: css.Stylesheet((NOTES, (STATIC / NOTES).read_text(encoding="utf-8"))).rules,
+    **{
+        path: css.Stylesheet((path, (STATIC / path).read_text(encoding="utf-8"))).rules
+        for path in PANEL_SHEETS
+    },
 }
 
 # Lo que hace la persona en el navegador: señalar, enfocar, pulsar, haber visitado un enlace o
@@ -117,6 +121,7 @@ SCRIPT_MARKS = (
     (None, ".integrante-tinta--atras", "js/integrantes.js", "la pasada al deslizar atrás"),
     (None, "iframe", "js/embeds.js", "el reproductor, al pulsar «Reproducir»"),
     (None, ".htmx-request", "vendor/htmx/htmx.min.js", "mientras dura la búsqueda en vivo"),
+    ("#changelist", ".no-cabe", "admin/lists.js", "si la tabla no cabe sin partir sus títulos"),
 )
 
 
@@ -979,7 +984,8 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
 
     # Lo que ve el equipo: la vista previa de un borrador, que firma alguien sin nada publicado
     # (no tiene página: las firmas y el pie la nombran sin enlace), y, en el panel, un texto con
-    # la nota de otra persona, que se lee y no se escribe.
+    # la nota de otra persona, que se lee y no se escribe, y la lista de los textos, con sus
+    # fechas y su filtro.
     draft = make_article(slug="borrador", title="Borrador", owner=editor)
     draft.authors.add(Contributor.objects.create(slug="firma-nueva", display_name="Firma Nueva"))
     other = get_user_model().objects.create_user("editora_dos", password="pw", is_staff=True)
@@ -993,6 +999,7 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
     client.force_login(editor)
     keep(client.get(draft.get_absolute_url()))
     keep(client.get(reverse("admin:content_article_change", args=[work["articles"][0].pk])))
+    keep(client.get(reverse("admin:content_article_changelist")))
     client.logout()
 
     # Sin registros destacados, la portada enseña el poema destacado; sin integrantes, la obra

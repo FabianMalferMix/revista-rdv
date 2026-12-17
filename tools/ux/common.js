@@ -1,5 +1,6 @@
 // Lo que comparten las herramientas de tools/ux/: la dirección del sitio que se mide, el
-// Chrome con que se mide, las páginas de pages.txt y la fuente de titulares del sitio.
+// Chrome con que se mide, las páginas de pages.txt, la fuente de titulares del sitio, y en el
+// panel, la entrada con su cuenta, sus listas y lo que mide cada una.
 const fs = require('fs');
 const path = require('path');
 
@@ -50,4 +51,123 @@ async function displayFamily(page) {
   return family;
 }
 
-module.exports = { CHROME, REPO_ROOT, displayFamily, readPages, siteBase };
+// La cuenta con que las herramientas entran al panel: las variables que lee
+// `createsuperuser --noinput`, con que el CI la crea.
+const PANEL_ACCOUNT = ['DJANGO_SUPERUSER_USERNAME', 'DJANGO_SUPERUSER_PASSWORD'];
+
+// Entra al panel del sitio `base` con esa cuenta y espera a llegar a `route`, la página del panel
+// adonde lleva el ingreso. Si no entra, falla diciendo por qué: faltan las variables, o lo que
+// contesta el formulario.
+async function enterPanel(page, base, route) {
+  const [username, password] = PANEL_ACCOUNT.map((name) => process.env[name]);
+  if (!username || !password) {
+    throw new Error(
+      `faltan ${PANEL_ACCOUNT.join(' y ')}: la cuenta con que entrar al panel (createsuperuser --noinput crea una con ellas)`
+    );
+  }
+  const login = await page.goto(`${base}/admin/login/?next=${route}`, { waitUntil: 'load' });
+  if (!login || login.status() !== 200) {
+    throw new Error(`el ingreso al panel respondió ${login ? login.status() : 'nada'}`);
+  }
+  await page.fill('#id_username', username);
+  await page.fill('#id_password', password);
+  // Por la ruta, y no con un patrón: la dirección del ingreso ya termina en la de destino
+  // (`?next=`), y el patrón daría por llegada la página que todavía no se envió.
+  const target = new URL(base + route).pathname;
+  const entered = await Promise.all([
+    page.waitForURL((url) => url.pathname === target, { timeout: 10000 }),
+    page.click('#login-form [type="submit"]'),
+  ]).then(() => true, () => false);
+  if (!entered) {
+    const note = (await page.locator('.errornote').allTextContents()).join(' ').trim();
+    throw new Error(`no entró al panel como ${username}: ${note || `quedó en ${new URL(page.url()).pathname}`}`);
+  }
+}
+
+// Las listas del panel que enseña su índice a la cuenta que entró, por su ruta
+// (/admin/app/modelo/), en el orden del índice.
+async function panelLists(page, base) {
+  const index = await page.goto(`${base}/admin/`, { waitUntil: 'load' });
+  if (!index || index.status() !== 200) {
+    throw new Error(`el índice del panel respondió ${index ? index.status() : 'nada'}`);
+  }
+  return page.evaluate(() => [
+    ...new Set(
+      [...document.querySelectorAll('#content-main a[href]')]
+        .map((a) => new URL(a.href).pathname)
+        .filter((route) => /^\/admin\/\w+\/\w+\/$/.test(route))
+    ),
+  ]);
+}
+
+// Lo que mide la lista del panel que está cargada. Corre en la página (`page.evaluate`), así
+// que no usa nada de fuera:
+// - `table`: si hay tabla, que Django no pinta en una lista sin filas; con ella, `box`, el ancho
+//   de la caja donde Django la desplaza a lo ancho, `needed`, el que pide la tabla, y `cut`, las
+//   columnas que quedan fuera de la caja;
+// - `split`: si la tabla parte en más de una línea el título de alguna columna o alguna de las
+//   celdas que Django pinta en una (`td.nowrap`: las fechas y lo que la fila enlaza), y
+//   `fitsUnsplit`, si cabría en su caja sin partirlos, medido con una hoja que los pone en una
+//   línea y se quita al terminar;
+// - `filter`: dónde está el filtro, «arriba» o «al lado» de la tabla y lo que la acompaña, o
+//   null si la lista no tiene filtro;
+// - `menuOpen`, si el menú del panel está abierto, y `overflow`, lo que la página desborda la
+//   ventana a lo ancho, en px.
+function measureList() {
+  const root = document.documentElement;
+  const overflow = Math.max(0, root.scrollWidth - root.clientWidth);
+  const menuOpen = document.querySelector('.main')?.classList.contains('shifted') ?? null;
+  const filterBox = document.querySelector('#changelist-filter')?.getBoundingClientRect();
+  const listBox = document.querySelector('#changelist .changelist-form-container')?.getBoundingClientRect();
+  let filter = null;
+  if (filterBox && listBox) {
+    if (filterBox.bottom <= listBox.top + 1) filter = 'arriba';
+    else if (filterBox.left >= listBox.right - 1) filter = 'al lado';
+    else filter = 'en otro lugar';
+  }
+  const box = document.querySelector('#changelist .results');
+  if (!box) return { table: false, filter, menuOpen, overflow };
+  const edge = box.getBoundingClientRect().right;
+  const cut = [...box.querySelectorAll('thead th')]
+    .filter((th) => th.getBoundingClientRect().right > edge + 1)
+    .map((th) => th.querySelector('.text')?.textContent.trim() || th.className);
+  // Las líneas de una celda: las alturas distintas a las que empieza su texto.
+  const lines = (cell) => {
+    const tops = new Set();
+    const range = document.createRange();
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      range.selectNodeContents(text);
+      for (const rect of range.getClientRects()) if (rect.width) tops.add(Math.round(rect.top));
+    }
+    return tops.size;
+  };
+  const split = [...box.querySelectorAll('thead th .text, td.nowrap')].some((cell) => lines(cell) > 1);
+  const unsplit = document.createElement('style');
+  unsplit.textContent = '#changelist thead th, #changelist td.nowrap { white-space: nowrap !important; }';
+  document.head.append(unsplit);
+  const fitsUnsplit = box.scrollWidth <= box.clientWidth;
+  unsplit.remove();
+  return {
+    table: true,
+    box: box.clientWidth,
+    needed: box.scrollWidth,
+    cut,
+    split,
+    fitsUnsplit,
+    filter,
+    menuOpen,
+    overflow,
+  };
+}
+
+module.exports = {
+  CHROME,
+  REPO_ROOT,
+  displayFamily,
+  enterPanel,
+  measureList,
+  panelLists,
+  readPages,
+  siteBase,
+};
