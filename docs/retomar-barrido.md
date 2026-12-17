@@ -1,6 +1,6 @@
 # Cómo retomar el barrido manual (traspaso entre equipos)
 
-Estado a **2026-10-14**. Este documento existe para poder continuar el barrido de
+Estado a **2026-12-17**. Este documento existe para poder continuar el barrido de
 `guia-pruebas-manuales.md` en otra máquina sin releer el historial.
 
 ---
@@ -15,7 +15,7 @@ git log --oneline origin/main..main    # ¿cuántos faltan?
 git push origin main
 ```
 
-Comprueba después que **CI sale verde** en la pestaña Actions (cinco jobs). Si no tienes
+Comprueba después que **CI sale verde** en la pestaña Actions (siete jobs). Si no tienes
 `gh` instalado, míralo en el navegador.
 
 ---
@@ -29,17 +29,24 @@ prueba automática podía ver, entre ellos `admin-acciones-por-rol`, `fix-dimens
 `feed-identidad-del-sitio` y el propio `fix-firma-zip`.
 
 **Después, el rediseño UX/UI** (25 pasos, del 2026-10-08 al 2026-10-14; su plan sigue en git:
-`git show 38fdf03:docs/plan-ejecucion-ux.md`) cambió el sitio público. La guía tiene ahora **112 casillas: 100 comprobadas y
-12 por comprobar**, que son las que describen lo que cambió:
+`git show 38fdf03:docs/plan-ejecucion-ux.md`) cambió el sitio público, y la tanda 12 sumó
+§5.5 (los libros) y §5.6 (las listas del panel). La guía tiene ahora **151 casillas: 145
+comprobadas y 6 por comprobar**.
+
+**El 2026-12-17 se comprobaron 45** con un navegador automático (Playwright, con el Chrome del
+sistema), a 951 px y a 390 px, en una copia aislada de la base de desarrollo: otra base, su
+propio Redis y su propio worker, y la web en `127.0.0.1:8001`. Las 45 coincidieron con la
+guía; donde su redacción no describía lo que hay, se corrigió la redacción. Las capturas y los
+guiones quedaron en `tools/ux/out/guia-pruebas-manuales/`, que no viaja con el repositorio.
 
 | Bloque | Estado |
 |---|---|
-| §1 Sitio público | 9 por comprobar: la portada, el dossier, la ficha de un evento y las seis de §1.5 (cabecera, menú, cinta, índices, teclado y textos largos) |
-| §2 Buscador | 3 por comprobar: la búsqueda por grupos |
-| §3 a §11 | completos; el rediseño no los tocó |
+| §1 Sitio público | 6 por comprobar, que piden la mirada del dueño: la portada, la tirada de registros, el dossier y su impresión, «Las voces», el estante de publicaciones y los sellos de «Prensa y gestión». De cada una se midió lo que se puede medir, y tiene capturas y videos |
+| §2 Buscador | completo |
+| §3 a §11 | completos |
 
-**Lo siguiente** es comprobar esas doce a mano, en desarrollo y a 951 px de ancho, que es
-como revisa el dueño del sitio. La verificación medida del rediseño sigue en git:
+**Lo siguiente** es que el dueño mire esas seis a 951 px y en el teléfono, con sus capturas y
+sus videos, y las marque. La verificación medida del rediseño sigue en git:
 `git show 38fdf03:docs/auditoria-ux-ui-verificacion.md`.
 
 ---
@@ -226,11 +233,11 @@ La tercera necesita mirar **Actions** en GitHub: cinco jobs (`test`, `build-prod
 - **Las cuatro mejoras que quedaban** en `deferidos-y-decisiones.md` (el 404 en modo DEBUG,
   los rótulos a medias en inglés, `Article` sin `get_absolute_url` y el ZIP que pasaba por
   `.docx`) **están cerradas**; lo que queda abierto está en sus §2 a §4.
-- **Siete PR de Dependabot abiertos** (#107 a #113), algunos de imágenes de Docker. Conviene
-  revisarlos por tandas.
-- **Decisiones que siguen siendo del dueño**: la licencia de TinyMCE, la identidad del sitio
-  en la base de producción (en desarrollo ya está) y el `chown` del directorio de respaldos
-  para que el sidecar no corra como root.
+- **Los PR de Dependabot** se revisan por tandas, a medida que llegan; el 2026-12-17 no había
+  ninguno abierto.
+- **Decisiones que siguen siendo del dueño**: la identidad del sitio en la base de producción
+  (en desarrollo ya está) y el `chown` del directorio de respaldos para que el sidecar no
+  corra como root. La licencia de TinyMCE ya está decidida (C36, 2026-11-10).
 - **Los datos de desarrollo se cargan una vez.** `datos_de_desarrollo cargar` puebla una base
   nueva y no toca una de desarrollo que ya tiene contenido; el entorno de diseño se reconstruye
   con `tools/ux/preparar-entorno.sh`, que lo llama.

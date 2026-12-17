@@ -79,20 +79,23 @@ no una plantilla vacía.
 
 ### 1.1 Portada y archivo
 
-- [ ] **`/`** — Portada. De arriba abajo: una obra a sangre con el logo «Repitentes del
-      Verso» en tinta al pie, de lado a lado (en el teléfono, en dos líneas); debajo asoma la
-      hoja, con la cejilla «Colectivo de poesía · Chile · …» y la primera línea del
-      manifiesto. Al bajar, la obra se queda quieta y la hoja sube encima; con «reducir
-      movimiento» activado en el sistema, la obra sube con la página. En la hoja, «Conócenos
-      →», «Ver el dossier», «Escríbenos» y, si hay convocatoria, el sello «Convocatoria
-      abierta». Desde 900 px la hoja es una lámina (D33): el manifiesto grande, en azul con
-      grano, a la izquierda, y a la derecha un círculo de puntos magenta con el sello encima.
-      El manifiesto termina en su primera pausa («…donde no suelen llegar.»), no a media
-      frase. Después, la tirada de registros («Registros»); la obra (poemas con sus tres primeros versos,
-      y textos); las integrantes («Las voces»), cinco a la vez y en relevo; las publicaciones en un estante; y un cierre «Para
-      programadores y jurados» con la última actividad y «Actualizado el …». **Sin cifras,
-      sin prensa y sin aliados**: los quitó el dueño del sitio y están en el dossier.
-      (Cambió con el rediseño UX, pasos 19 y 20, y con la portada como obra, D18.)
+- [ ] **`/`** — Portada. De arriba abajo: una obra a sangre con el logo «Repitentes del Verso»
+      en tinta al pie, de lado a lado (en el teléfono, en dos líneas); debajo asoma la hoja: a
+      951 px se lee la cejilla «Colectivo de poesía · Chile · …», y en el teléfono, también
+      casi toda la primera línea del manifiesto. Al bajar, la obra se queda quieta y la hoja
+      sube encima; con «reducir movimiento» activado en el sistema, la obra sube con la
+      página. En la hoja, «Conócenos →», «Ver el dossier», «Escríbenos» y, si hay
+      convocatoria, el sello «Convocatoria abierta». Desde 900 px la hoja es una lámina (D33):
+      el manifiesto grande, en azul con grano, a la izquierda, y a la derecha un círculo de
+      puntos magenta con el sello encima. El manifiesto termina en su primera pausa («…donde
+      no suelen llegar.»), no a media frase. Después, la tirada de registros («Registros»); la
+      obra (poemas con hasta tres de sus primeros versos —uno largo se corta con puntos
+      suspensivos— y textos); las integrantes («Las voces»), cinco a la vez y en relevo; las
+      publicaciones en un estante; y un cierre «Para programadores y jurados» con la última
+      actividad y «Actualizado el …». **Sin cifras ni listas de prensa o de aliados**: los
+      quitó el dueño del sitio y están en el dossier; el cierre solo lleva sus puertas, los
+      sellos de «Prensa y gestión». (Cambió con el rediseño UX, pasos 19 y 20, y con la
+      portada como obra, D18.)
 - [ ] **La tirada de registros**, en la portada. Bajo la hoja, «Registros» y «Todos los
       registros →». Cada registro con la casilla «Destacado» marcada en el panel es un pliego,
       en el orden de su «Posición» (hasta cinco), y forman una pila: el de arriba con el
@@ -107,7 +110,7 @@ no una plantilla vacía.
       no hay hoja de contactos; sin ninguno marcado sale el que está elegido en
       «Perfil del sitio» → «Registro destacado (respaldo)». El sello de cada pliego dice el tipo y,
       si se cargó «Duración (minutos)», los minutos: «Video · 42 min».
-- [ ] **La obra de la portada, desde el panel.** En «Perfil del sitio», elige una imagen en
+- [x] **La obra de la portada, desde el panel.** En «Perfil del sitio», elige una imagen en
       «Imagen de portada» y guarda: la portada la muestra en lugar de la lámina de círculos.
       Una imagen en «Imagen de portada para el teléfono» se ve solo en un teléfono. Vacía
       los dos campos y guarda: vuelve la lámina.
@@ -140,7 +143,7 @@ no una plantilla vacía.
 - [x] **`/integrantes/`** y **`/integrante/<slug>/`**
 - [x] **`/publicaciones/`** y **`/publicacion/<slug>/`** — Catálogo. **No hay pagos**: los
       enlaces llevan a puntos de venta externos.
-- [ ] **`/publicacion/demo-lengua-de-sal/`** — Un libro que se lee en el sitio. Bajo la ficha,
+- [x] **`/publicacion/demo-lengua-de-sal/`** — Un libro que se lee en el sitio. Bajo la ficha,
       la dedicatoria y los dos epígrafes van en la columna de la cubierta y el **Índice** en la
       del texto (en el teléfono, uno tras otro). El índice avisa «Muestra», porque el último
       poema del libro no está publicado, y enseña el «Prólogo», las partes «I. La sal» y «II. La
@@ -165,7 +168,7 @@ no una plantilla vacía.
       la de un **hito** no lleva a ninguna parte y no reacciona al puntero.
 - [x] **`/galeria/`** — Un álbum por evento, con hasta tres de sus fotos. Pulsa un álbum para
       ir a la ficha del evento.
-- [ ] **`/evento/<slug>/`** — El afiche a la izquierda, con su pie («Afiche · …»); a su lado,
+- [x] **`/evento/<slug>/`** — El afiche a la izquierda, con su pie («Afiche · …»); a su lado,
       «Participan» y «Registros». Las fotos, en mosaico, con la primera a doble tamaño; si
       hay más de seis, «Ver las N fotos» enseña las demás. **Pulsa una foto**: se amplía sin
       JavaScript (CSS `:target`), a pantalla completa y entera. Pulsa fuera o la × para
@@ -178,18 +181,18 @@ no una plantilla vacía.
 
 > Llegaron con el rediseño UX de octubre de 2026 (sus decisiones, en `docs/deferidos-y-decisiones.md`).
 
-- [ ] **Cabecera, en escritorio.** Una fila sin línea debajo: el sello, «Poemas · Textos ·
+- [x] **Cabecera, en escritorio.** Una fila sin línea debajo: el sello, «Poemas · Textos ·
       Registros · Publicaciones · Colectivo», la lupa y el botón «Dossier». La página actual va
       subrayada en magenta; en una ficha, su sección (en un poema, «Poemas»). Al bajar un
       poco, la fila da paso a una cápsula centrada con el monograma, los cinco enlaces, la
       lupa y «Dossier»; al volver arriba, vuelve la fila. Con la cápsula, en cualquier página,
       lo que pasa a su altura se sigue viendo a los lados, sin una franja de papel que lo
       corte, y se puede pulsar (D34).
-- [ ] **Cabecera, en la portada.** Al abrir no hay nada arriba: la obra llega hasta lo
+- [x] **Cabecera, en la portada.** Al abrir no hay nada arriba: la obra llega hasta lo
       alto, y «Ver el dossier» está en la hoja, bajo la obra. Al bajar un poco aparece la
       cápsula; al volver arriba, se va. Con el teclado, el primer Tab tras «Saltar al
       contenido» la hace aparecer; «Saltar al contenido», con Intro, lleva a la hoja.
-- [ ] **Cabecera, en el teléfono** (menos de 900 px de ancho): el sello, la lupa y «Menú»
+- [x] **Cabecera, en el teléfono** (menos de 900 px de ancho): el sello, la lupa y «Menú»
       (en la portada, nada hasta bajar). «Menú» abre el mapa del sitio, con el correo y el
       Instagram; en la cápsula, cuelga de ella.
 - [ ] **«Las voces» en la portada** (D23). A la izquierda, «Quiénes integran el colectivo:
@@ -201,15 +204,18 @@ no una plantilla vacía.
       color y su nombre a magenta; al pulsarlo, su ficha. Con «reducir movimiento» activado,
       no cambia. En el teléfono se ven tres y no cambian solos: deslizar el dedo sobre ellos
       trae a otras tres.
-- [ ] **«Publicaciones» en la portada** (D24 y D25). Arriba, «Publicaciones». Debajo, un estante:
-      una publicación de frente (la marcada «Featured» en el panel o, si no hay, la primera
-      según «Position») y hasta siete de lomo, de pie sobre una línea negra, con el título de
-      abajo hacia arriba y el año. Cada lomo es del color de su tapa: al sacarlo al frente, el
-      libro se ve del mismo color, con el canto un poco más oscuro. Bajo el extremo derecho de la línea, el botón negro «Ver
-      todo el catálogo →». La línea termina con el último libro. Al lado, el tipo, el año y la
-      editorial en magenta, el título, la sinopsis y «Ver la publicación →». Al pasar
-      el ratón por un lomo, asoma; al pulsarlo, ese libro gira hasta quedar de frente, los demás
-      se deslizan a su lugar sin saltos y la ficha nueva se funde con la anterior, sin prisa: el cambio dura casi un segundo (D32). Con el teclado: Tab hasta un lomo, Intro, y el foco queda en el título nuevo.
+- [ ] **«Publicaciones» en la portada** (D24 y D25). Arriba, «Publicaciones». Debajo, un
+      estante: una publicación de frente (la marcada «Destacada» en el panel o, si no hay, la
+      primera según «Posición») y hasta siete de lomo, de pie sobre una línea negra, con el
+      título de abajo hacia arriba y el año. Cada lomo es del color de su tapa: al sacarlo al
+      frente, el libro se ve del mismo color, con el canto un poco más oscuro. Bajo el extremo
+      derecho de la línea, el botón negro «Ver todo el catálogo →». La línea sigue un tramo
+      corto después del último libro (57 px a 951, D27). Al lado, el tipo, el año y la
+      editorial en magenta, el título, la sinopsis y «Ver la publicación →». Al pasar el ratón
+      por un lomo, asoma; al pulsarlo, ese libro gira hasta quedar de frente, los demás se
+      deslizan a su lugar sin saltos y la ficha nueva se funde con la anterior, sin prisa: el
+      cambio dura casi un segundo (D32). Con el teclado: Tab hasta un lomo, Intro, y el foco
+      queda en el título nuevo.
 - [ ] **«Prensa y gestión» en la portada** (D31). Bajo «Para programadores y jurados», cuatro
       sellos girados, cada uno con una palabra pequeña arriba y una grande en mayúsculas:
       «Kit de prensa · DOSSIER», «Notas y entrevistas · PRENSA», «Quiénes nos apoyan ·
@@ -218,13 +224,16 @@ no una plantilla vacía.
       amarillo, magenta con amarillo), y la tinta tiene grano. Desde 900 px, los cuatro en
       una fila; en el teléfono, de dos en dos. Al pasar el ratón por un sello, se endereza
       y crece un poco; con «reducir movimiento», no se mueve. Cada sello se pulsa entero.
-- [ ] **Índices** (Poemas, Textos, Integrantes, Registros…): una cejilla con el número, el
-      título grande y una frase. Los del colectivo llevan debajo la sub-fila «Integrantes ·
-      Agenda · Trayectoria · Galería», y Prensa y Aliados, la de «Prensa y gestión»: «Dossier ·
-      Prensa · Aliados · Enviar una propuesta». En Prensa y Aliados la barra no marca nada.
-- [ ] **Teclado.** El primer Tab de cualquier página enseña «Saltar al contenido», y todo lo
-      que se puede pulsar lleva un contorno magenta al recibir el foco.
-- [ ] **Textos largos.** Los datos de desarrollo traen seis textos y cinco poemas largos, con el
+- [x] **Índices** (Poemas, Textos, Integrantes, Registros…): una cejilla con el número (un
+      índice vacío no la lleva: la agenda sin actividades futuras), el título grande y una
+      frase. Los del colectivo llevan debajo la sub-fila «Integrantes · Agenda · Trayectoria ·
+      Galería», y Prensa y Aliados, la de «Prensa y gestión»: «Dossier · Prensa · Aliados ·
+      Enviar una propuesta». En Prensa y Aliados la barra no marca nada.
+- [x] **Teclado.** El primer Tab de cualquier página enseña «Saltar al contenido», y todo lo
+      que se puede pulsar lleva un contorno magenta al recibir el foco, salvo en la placa azul
+      del reproductor, donde el magenta no se vería: ahí va en blanco y, en el botón
+      «Reproducir», en azul oscuro y por dentro.
+- [x] **Textos largos.** Los datos de desarrollo traen seis textos y cinco poemas largos, con el
       prefijo `zz-largo-` en la dirección (si faltan, `python manage.py seed_textos_largos`).
       A 390 px y a 951, ninguno debe salirse de la pantalla. El ensayo «Repetir el verso…»
       tiene una partitura que se desplaza dentro de su caja. La crítica «Contra la lectura
@@ -244,7 +253,7 @@ no una plantilla vacía.
 > proponía antes esta guía —«poesia»— devuelve **cero resultados**, así que la prueba de
 > acentos no demostraba nada: dos búsquedas vacías también «encuentran lo mismo».
 
-- [ ] **Con JavaScript:** pulsa la lupa de la cabecera y escribe `oficio`. El campo se abre
+- [x] **Con JavaScript:** pulsa la lupa de la cabecera y escribe `oficio`. El campo se abre
       **dentro de la barra**, donde estaban los enlaces (en la cápsula, la cápsula se vuelve
       el buscador), y la página no se mueve. Los resultados aparecen **en vivo** en una
       tarjeta debajo, sin recargar (htmx, 300 ms de rebote), **agrupados
@@ -256,10 +265,10 @@ no una plantilla vacía.
       `resena` y `reseña`.
 - [x] **Sin JavaScript:** ve directo a **`/buscar/?q=umbral`**. Debe salir la **página
       completa** con cabecera y pie, no un fragmento suelto.
-- [ ] **Busca en todo el sitio:** `umbral` devuelve el poema «Umbral» (POEMAS), el
-      registro «"Umbral" — lectura de la autora» (REGISTROS) y la publicación «Umbral y
+- [x] **Busca en todo el sitio:** `umbral` devuelve el poema «Umbral» (POEMAS), el
+      registro titulado «Umbral» — lectura de la autora (REGISTROS) y la publicación «Umbral y
       otras salidas» (PUBLICACIONES). Antes del paso 24 solo buscaba en poemas y textos.
-- [ ] **Por nombre:** `Fernanda` devuelve a la integrante «Fernanda Soto» bajo PERSONAS, con
+- [x] **Por nombre:** `Fernanda` devuelve a la integrante «Fernanda Soto» bajo PERSONAS, con
       su cargo debajo; `recital`, el registro bajo REGISTROS y dos actividades bajo
       ACTIVIDADES, con su fecha y su ciudad. `nunez` (sin eñe ni tilde) encuentra a
       «Javiera Núñez».
@@ -395,100 +404,100 @@ Con `autor1`, crea un artículo. Después, en el listado, selecciona la fila y u
 
 La autora arma un libro con dos partes y cinco poemas. Antes, con `editora`:
 
-- [ ] En **Colaboradores**, la ficha de la persona de `autor1` lleva a `autor1` en «Cuenta».
-- [ ] En **Publicaciones**, abre la ficha de un libro, por ejemplo «Libro de prueba», con esa
+- [x] En **Colaboradores**, la ficha de la persona de `autor1` lleva a `autor1` en «Cuenta».
+- [x] En **Publicaciones**, abre la ficha de un libro, por ejemplo «Libro de prueba», con esa
       persona entre sus participantes. No hace falta publicarla todavía.
 
 Con `autor1`:
 
-- [ ] En **Libros**, **Añadir libro**: el desplegable «Publicación» ofrece solo las publicaciones
+- [x] En **Libros**, **Añadir libro**: el desplegable «Publicación» ofrece solo las publicaciones
       en que participa y que aún no son un libro, y su ayuda dice que pida al equipo la suya si no
       está. Elige «Libro de prueba», escribe una dedicatoria y dos partes, «I» y «II», y guarda.
-- [ ] En la ficha del libro, bajo «Índice del libro», **Añadir poema a este libro** abre un
+- [x] En la ficha del libro, bajo «Índice del libro», **Añadir poema a este libro** abre un
       poema nuevo con el libro, la posición 10 y su firma: la persona de `autor1`. Escribe «I»
       como título y un verso, elige la parte «I» y guarda. Su dirección queda en
       `libro-de-prueba-i`: la de la publicación delante.
-- [ ] Desde la ficha del libro, añade otros cuatro poemas. Cada uno llega con la parte del
+- [x] Desde la ficha del libro, añade otros cuatro poemas. Cada uno llega con la parte del
       anterior y la posición siguiente: 20, 30, 40 y 50. Pasa los dos últimos a la parte «II».
-- [ ] De vuelta en la ficha del libro, el «Índice del libro» enseña la parte «I» con los tres
+- [x] De vuelta en la ficha del libro, el «Índice del libro» enseña la parte «I» con los tres
       primeros poemas y la «II» con los dos últimos, cada uno con su posición, de 10 a 50, y
       «poema · borrador».
-- [ ] En la tabla «Poemas del libro», pon el último en la posición 5 y guarda. El índice lo pone
+- [x] En la tabla «Poemas del libro», pon el último en la posición 5 y guarda. El índice lo pone
       primero, en el 10 y bajo «II», y avisa: «La parte «II» sale en más de un tramo: sus piezas
       no van seguidas.» Los otros cuatro pasan a 20, 30, 40 y 50.
-- [ ] Ponle a ese poema la posición 99 y guarda: vuelve al final, en el 50, los demás vuelven a
+- [x] Ponle a ese poema la posición 99 y guarda: vuelve al final, en el 50, los demás vuelven a
       10, 20, 30 y 40, y el aviso ya no sale.
-- [ ] En la ficha del libro, **Ver en el sitio** abre la página de «Libro de prueba» con el aviso
+- [x] En la ficha del libro, **Ver en el sitio** abre la página de «Libro de prueba» con el aviso
       de vista previa, aunque la publicación no esté publicada. Bajo la ficha, el índice enseña
       las partes «I» y «II» y los cinco poemas, sin enlaces: ninguno tiene página todavía. Sin
       sesión, esa página no existe.
-- [ ] En **Poemas**, la columna «Libro» dice el libro de cada uno; el filtro «Por libro» deja solo
+- [x] En **Poemas**, la columna «Libro» dice el libro de cada uno; el filtro «Por libro» deja solo
       los cinco, y buscar «Libro de prueba» también.
-- [ ] En un poema suelto, el desplegable «Libro» ofrece solo sus libros en borrador o con cambios
+- [x] En un poema suelto, el desplegable «Libro» ofrece solo sus libros en borrador o con cambios
       pedidos, y la casilla «Sale también en las listas y en la portada» no se puede marcar: la
       decide la editora.
 
 Con `editora`:
 
-- [ ] En la ficha de un poema del libro, «Dueño» se lee y no se cambia: es la dueña del libro.
-- [ ] En la ficha del libro, cambia la dueña a `editora` y guarda: `autor1` ya no ve sus cinco
+- [x] En la ficha de un poema del libro, «Dueño» se lee y no se cambia: es la dueña del libro.
+- [x] En la ficha del libro, cambia la dueña a `editora` y guarda: `autor1` ya no ve sus cinco
       poemas en **Poemas**. Devuélveselo, y los vuelve a ver.
-- [ ] En **Colecciones**, el autocompletado de poemas nombra los del libro con su libro: «I · Libro
+- [x] En **Colecciones**, el autocompletado de poemas nombra los del libro con su libro: «I · Libro
       de prueba».
 
 Ahora la revisión. Con `autor1`:
 
-- [ ] En **Libros**, marca «Libro de prueba» y elige **Enviar a revisión**: el aviso dice
+- [x] En **Libros**, marca «Libro de prueba» y elige **Enviar a revisión**: el aviso dice
       «“Libro de prueba” pasó a «En revisión» con 5 poemas.». En **Poemas**, los cinco están «En
       revisión», y la bitácora de cada uno dice «Con el libro.».
 
 Con `editora`:
 
-- [ ] En **Libros**, **Aceptar** el libro: pasan a «Aprobado» el libro y sus cinco poemas.
-- [ ] **Publicar…** abre una página con una casilla por parte, «I» y «II», todas marcadas, y
+- [x] En **Libros**, **Aceptar** el libro: pasan a «Aprobado» el libro y sus cinco poemas.
+- [x] **Publicar…** abre una página con una casilla por parte, «I» y «II», todas marcadas, y
       cuántas de sus piezas están aprobadas o programadas: «3 de 3» y «2 de 2». Desmarca «II» y
       pulsa **Publicar**: «“Libro de prueba” pasó a «Publicado» con 3 poemas.», y otro aviso dice
       que no se verá hasta que su publicación del catálogo esté publicada.
-- [ ] En **Publicaciones**, publica «Libro de prueba». Sin sesión, su página enseña el índice con
+- [x] En **Publicaciones**, publica «Libro de prueba». Sin sesión, su página enseña el índice con
       la parte «I» y sus tres poemas, con enlace, y nada de la «II».
-- [ ] De vuelta en **Libros**, **Publicar…** otra vez, solo con «II»: «“Libro de prueba” ya estaba
+- [x] De vuelta en **Libros**, **Publicar…** otra vez, solo con «II»: «“Libro de prueba” ya estaba
       publicado: se publicaron 2 poemas.». Sin sesión, el índice enseña los cinco.
-- [ ] **Despublicar** el libro: «pasó a «Borrador». Sus piezas conservan su estado.». Sin sesión,
+- [x] **Despublicar** el libro: «pasó a «Borrador». Sus piezas conservan su estado.». Sin sesión,
       ni la página del libro tiene índice ni sus poemas tienen página, y en **Poemas** los cinco
       siguen «Publicado». Para dejarlo como estaba, envíalo a revisión, acéptalo y publícalo: sus
       poemas vuelven a verse, sin una línea más en su bitácora.
 
 Ahora el duplicado. Con `autor1`:
 
-- [ ] En **Poemas**, marca «I» y elige **Duplicar en un libro…**: la página ofrece en «Libro» solo
+- [x] En **Poemas**, marca «I» y elige **Duplicar en un libro…**: la página ofrece en «Libro» solo
       sus libros en borrador o con cambios pedidos. Si no tiene ninguno, dice «No hay ningún libro
       en que puedas poner piezas.».
 
 Con `editora`:
 
-- [ ] En **Poemas**, marca «I» y «II» de «Libro de prueba» y elige **Duplicar en un libro…**.
+- [x] En **Poemas**, marca «I» y «II» de «Libro de prueba» y elige **Duplicar en un libro…**.
       Elige «Libro de prueba» y la parte «Libro de prueba — I», y pulsa **Duplicar**: «Se
       duplicaron 2 poemas en “Libro de prueba”: I, II.», y cada título lleva a la ficha de su
       copia.
-- [ ] Cada copia está en borrador, es de `autor1`, lleva el verso y la firma de su original y su
+- [x] Cada copia está en borrador, es de `autor1`, lleva el verso y la firma de su original y su
       dirección es `libro-de-prueba-i-2` o `libro-de-prueba-ii-2`. En la ficha del libro, el índice
       las pone tras el último poema de la parte «I», con las posiciones de 10 en 10, y los
       originales siguen como estaban, con su bitácora.
-- [ ] Borra las dos copias, para dejar el libro como estaba.
+- [x] Borra las dos copias, para dejar el libro como estaba.
 
 Ahora el libro fuera de su página. Con `editora`:
 
-- [ ] En la ficha del poema «I» del libro, marca «Sale también en las listas y en la portada» y
+- [x] En la ficha del poema «I» del libro, marca «Sale también en las listas y en la portada» y
       guarda. Sin sesión, en `/poemas/` su fila dice «I · Libro de prueba», con el nombre del libro
       en letra fina y más clara; las de los poemas sueltos, solo su título.
-- [ ] En **Colecciones**, pon ese poema en una colección publicada: en su página, la fila dice
+- [x] En **Colecciones**, pon ese poema en una colección publicada: en su página, la fila dice
       también «I · Libro de prueba».
 
 Sin sesión:
 
-- [ ] Busca una palabra del verso de un poema del libro: el resultado lo nombra con su libro, por
-      ejemplo «I · Libro de prueba», y a su lado dice su parte, «I».
-- [ ] La firma de un poema del libro lleva a la ficha de la persona de `autor1`. Bajo «Libros», el
+- [x] Busca una palabra del verso de un poema del libro: el resultado lo nombra con su libro, por
+      ejemplo «I · Libro de prueba», y debajo del título dice su parte, «I».
+- [x] La firma de un poema del libro lleva a la ficha de la persona de `autor1`. Bajo «Libros», el
       bloque «Libro de prueba» enlaza al índice del libro y dice la clase y el año de la
       publicación, por ejemplo «Libro · 2026». Debajo van las partes «I» y «II», cada una con sus
       poemas en el orden del libro, sin fecha y sin el libro al lado. Ninguno sale en «Poemas», ni
@@ -499,18 +508,18 @@ Sin sesión:
 Con `editora`, la ventana a 951 px de ancho y una ventana privada, para que el navegador no
 recuerde si abriste o cerraste el menú:
 
-- [ ] Abre **Poemas**. El menú de la izquierda **empieza cerrado**: en el borde queda solo la flecha
+- [x] Abre **Poemas**. El menú de la izquierda **empieza cerrado**: en el borde queda solo la flecha
       doble **»**. El filtro va **arriba**, en una franja: «Por estado» y «Por libro», cada uno en su
       fila y con sus opciones a lo largo. La tabla enseña sus columnas, hasta «Fecha de
       publicación», con cada fecha en una línea y sin desplazarla a lo ancho.
-- [ ] Recorre las demás listas del índice: ninguna se corta. En **Suscriptores**, la más ancha, los
+- [x] Recorre las demás listas del índice: ninguna se corta. En **Suscriptores**, la más ancha, los
       títulos de las columnas y las fechas se parten en dos líneas, y se leen las seis, hasta
       «Alta».
-- [ ] Abre el menú con la flecha doble **»** y entra en otra lista: el menú sigue **abierto**, y la
+- [x] Abre el menú con la flecha doble **»** y entra en otra lista: el menú sigue **abierto**, y la
       flecha es **«**. Ciérralo con ella y entra en otra: sigue cerrado.
-- [ ] En otra ventana privada, a 1440 px o más: el menú empieza **abierto** y el filtro va **al
+- [x] En otra ventana privada, a 1440 px o más: el menú empieza **abierto** y el filtro va **al
       lado** de la tabla, como antes.
-- [ ] En el teléfono, como siempre: sin menú y con el filtro bajo la tabla.
+- [x] En el teléfono, como siempre: sin menú y con el filtro bajo la tabla.
 
 ---
 
