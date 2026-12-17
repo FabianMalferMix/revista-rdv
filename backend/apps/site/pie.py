@@ -6,7 +6,11 @@ plantilla; las etiquetas de `templatetags/pie.py` arman las puertas con sus rót
 dibuja la parcial `partials/_pie_de_entidad.html`.
 """
 
+from bisect import bisect_right
+
 from django.db.models import Q
+
+from apps.content.models import Article, Poem, reading_place
 
 
 def vecinos_en_lista(queryset, objeto):
@@ -37,3 +41,21 @@ def vecinos(queryset, objeto, campo="published_at"):
     siguiente = queryset.filter(antes).order_by(f"-{campo}", "-pk").first()
     anterior = queryset.filter(despues).order_by(campo, "pk").first()
     return anterior, siguiente
+
+
+def book_neighbors(piece):
+    """(anterior, siguiente) de una pieza de un libro, en el orden de lectura del libro: pasan de
+    una parte a otra y de un poema a un texto, y se saltan lo que no está publicado. La vista
+    previa de una pieza sin publicar tiene las vecinas que tendrá al publicarse. Son dos
+    consultas, una por clase, sin el cuerpo de las piezas (`for_index()`)."""
+    order = piece.edition.reading_order(
+        Poem.objects.published().for_index(), Article.objects.published().for_index()
+    )
+    places = [(type(p), p.pk) for p in order]
+    if (type(piece), piece.pk) in places:
+        here = places.index((type(piece), piece.pk))
+        before, after = order[:here], order[here + 1 :]
+    else:
+        here = bisect_right(order, reading_place(piece), key=reading_place)
+        before, after = order[:here], order[here:]
+    return (before[-1] if before else None), (after[0] if after else None)

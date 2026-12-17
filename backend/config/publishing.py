@@ -14,7 +14,8 @@ Fuera de estos QuerySets no se escribe a mano ni el filtro ni esa pregunta, y
 tests/config/test_published_querysets.py lo vigila.
 
 Las fichas piden su pieza con `piece_for`: a quien puede verla en el panel le sirven también lo
-que no está publicado, como vista previa.
+que no está publicado, como vista previa. La página de una publicación con libro la ve también
+quien ve el libro.
 
 Lo que se publicó alguna vez, aunque hoy no se vea, lo da `ever_published()`: en el panel, su
 dirección no cambia (FrozenSlugAdminMixin). Los textos y los poemas lo leen en su bitácora
@@ -94,24 +95,32 @@ def is_published(piece):
     return piece is not None and type(piece)._default_manager.is_published(piece)
 
 
-def piece_for(request, queryset, **lookup):
+def piece_for(request, queryset, *, preview_through=None, **lookup):
     """La pieza de una ficha pública: la publicada o, para quien puede verla en el panel, también
     la que no lo está (la vista previa del equipo). Devuelve (pieza, es_vista_previa), y 404 si
-    no hay ninguna que esta persona pueda ver."""
+    no hay ninguna que esta persona pueda ver.
+
+    `preview_through`, si se da, saca de la pieza otra que también abre su vista previa: la página
+    de una publicación es la de su libro, y quien ve el libro en el panel ve también la página,
+    aunque no vea el catálogo."""
     piece = queryset.published().filter(**lookup).first()
     if piece is not None:
         return piece, False
     piece = queryset.filter(**lookup).first()
-    if piece is None or not can_preview(request, piece):
+    if piece is None:
+        raise Http404
+    if not can_preview(request, piece) and not (
+        preview_through is not None and can_preview(request, preview_through(piece))
+    ):
         raise Http404
     return piece, True
 
 
 def can_preview(request, piece):
     """Quien es del equipo y ve esta pieza en el panel: con el permiso de verla y dentro de lo que
-    el panel le enseña (una autora, solo lo suyo)."""
+    el panel le enseña (una autora, solo lo suyo). Lo que no existe (None) no se ve."""
     user = request.user
-    if not (user.is_active and user.is_staff):
+    if piece is None or not (user.is_active and user.is_staff):
         return False
     try:
         model_admin = admin.site.get_model_admin(type(piece))

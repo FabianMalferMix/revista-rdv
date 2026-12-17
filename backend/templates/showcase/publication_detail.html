@@ -46,6 +46,9 @@
         {% endwith %}
       </header>
     </div>
+    {% if book %}
+      {% include "showcase/partials/_libro.html" with book=book pieces=book_pieces is_public=book_is_public is_sample=book_is_sample only %}
+    {% endif %}
     {% if resenas %}
       {% comment %} Los textos del sitio que reseñan esta publicación. {% endcomment %}
       <section class="publicacion-resenas">

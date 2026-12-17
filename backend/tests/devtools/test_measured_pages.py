@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core import serializers
 from django.urls import Resolver404, resolve
 
+from apps.content.models import Edition
 from apps.devtools.management.commands.datos_de_desarrollo import CARPETA, read_copy
 
 PAGES = settings.BASE_DIR.parent / "tools" / "ux" / "pages.txt"
@@ -34,7 +35,10 @@ def _addresses_in_development_data():
     _, objects = read_copy(CARPETA / "datos.json")
     rows = serializers.deserialize("python", objects)
     return {
-        row.object.get_absolute_url() for row in rows if hasattr(row.object, "get_absolute_url")
+        row.object.get_absolute_url()
+        for row in rows
+        # Un libro no tiene dirección propia: la suya es la de su publicación, que también está.
+        if hasattr(row.object, "get_absolute_url") and not isinstance(row.object, Edition)
     }
 
 

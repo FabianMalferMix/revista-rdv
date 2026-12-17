@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load pie social titles versos %}
 
-{% block title %}{{ poem.seo_title|default:poem.title }}{% endblock %}
+{% block title %}{{ poem.seo_title|default:poem.title_with_book }}{% endblock %}
 {% block description %}{{ poem.seo_description|default:poem.epigraph|default:poem.title }}{% endblock %}
 
 {% block opengraph %}
   <meta property="og:type" content="article">
-  <meta property="og:title" content="{{ poem.seo_title|default:poem.title }}">
+  <meta property="og:title" content="{{ poem.seo_title|default:poem.title_with_book }}">
   <meta property="og:description" content="{{ poem.seo_description|default:poem.epigraph|default:poem.title }}">
   {% social_meta poem %}
   <meta property="article:published_time" content="{{ poem.published_at|date:'c' }}">
@@ -28,7 +28,11 @@
     {% endcomment %}
     <div class="lectura-sala">
     <header class="lectura-ancla">
-      <p class="kicker"><a href="{% url 'content:poem_index' %}">Poemas</a></p>
+      {% if poem.edition %}
+        {% include "content/partials/_cejilla_del_libro.html" with piece=poem only %}
+      {% else %}
+        <p class="kicker"><a href="{% url 'content:poem_index' %}">Poemas</a></p>
+      {% endif %}
       <h1{% if poem.title|long_for_ficha %} class="titulo-largo"{% endif %}>{{ poem.title }}</h1>
       {% if poem.epigraph %}<p class="dek poem-epigraph">{{ poem.epigraph }}</p>{% endif %}
       {% include "content/partials/_firmas_lectura.html" with personas=poem.bylines only %}

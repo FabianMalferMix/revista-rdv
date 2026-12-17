@@ -54,6 +54,8 @@ from apps.content.models import (
     Collection,
     CollectionArticle,
     CollectionPoem,
+    EditionEpigraph,
+    EditionPart,
     EditorialNote,
     EditorialStatus,
     Section,
@@ -69,11 +71,14 @@ from tests import css
 from tests.factories import (
     SEARCH_PANEL_HEADERS,
     make_article,
+    make_edition,
     make_event,
     make_image,
     make_photo,
     make_poem,
     make_publication,
+    make_published_article,
+    make_published_poem,
     make_recording,
 )
 
@@ -821,6 +826,7 @@ def _showcase(members):
         make_publication(slug="sin-tapa", title="Sin tapa", year=None, kind="fanzine"),
     ]
     publications[0].participants.add(*members[:2])
+    _book(publications[1])
     WhereToBuy.objects.create(
         publication=publications[0], label="Librería", url="https://example.org/"
     )
@@ -849,6 +855,29 @@ def _showcase(members):
         closes_at=timezone.now() + timedelta(days=30),
     )
     return publications
+
+
+def _book(publication):
+    """El libro de una publicación, publicado: la dedicatoria, un epígrafe con su fuente, un
+    prólogo sin parte, una parte con su epígrafe y el colofón. Uno de sus poemas está sin
+    publicar, así que el índice avisa que es una muestra."""
+    book = make_edition(
+        publication=publication,
+        status=EditorialStatus.PUBLISHED,
+        dedication="A quien lee.",
+        colophon="Se armó en el taller.",
+    )
+    EditionEpigraph.objects.create(edition=book, text="Un epígrafe", source="Una fuente")
+    part = EditionPart.objects.create(
+        edition=book,
+        title="I. Los bordes",
+        epigraph="El epígrafe de la parte",
+        epigraph_source="Su fuente",
+    )
+    slug = publication.slug
+    make_published_article(slug=f"{slug}-prologo", title="Prólogo", edition=book, position=10)
+    make_published_poem(slug=f"{slug}-i", title="I", edition=book, part=part, position=20)
+    make_poem(slug=f"{slug}-ii", title="II", edition=book, part=part, position=30)
 
 
 def _with_search_results(page, panel):

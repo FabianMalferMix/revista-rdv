@@ -46,22 +46,62 @@ def puertas_vecinas(neighbors, nombre, titulo):
     return puertas
 
 
+# Cómo se nombra cada clase de pieza en las puertas a sus vecinas.
+PIECE_NAMES = {"article": "Texto", "poem": "Poema"}
+
+
+def piece_name(piece):
+    return PIECE_NAMES[piece._meta.model_name]
+
+
+def book_index_door(piece):
+    """La puerta al índice del libro de una pieza. Con el libro sin publicar, en la vista previa,
+    lo nombra sin enlace: su página no tiene índice todavía."""
+    url = piece.public_book.get_index_url() if piece.public_book else None
+    return puerta("Índice", piece.edition.title, url)
+
+
+def piece_neighbor_doors(piece, neighbors):
+    """Las puertas a las vecinas de un texto o de un poema, cada una con su clase: en un libro, la
+    vecina de un poema puede ser un texto. La vecina de otra parte del libro dice cuál: si cada
+    parte numera sus poemas desde I, un «I» solo no diría que empieza otra."""
+    puertas = []
+    for vecina, lado in zip(neighbors, ("anterior", "siguiente"), strict=True):
+        if not vecina:
+            continue
+        rotulo = f"{piece_name(vecina)} {lado}"
+        if vecina.part_id and vecina.part_id != piece.part_id:
+            rotulo = f"{rotulo} · {vecina.part.title}"
+        puertas.append(puerta(rotulo, vecina.title, vecina.get_absolute_url()))
+    return puertas
+
+
 @register.inclusion_tag(PIE)
 def article_pie(article, neighbors):
-    pie = [puerta("Índice", "Todos los textos", reverse("content:text_archive"))]
+    """Un texto de un libro lleva a su índice y a sus vecinas en el libro; uno suelto, al archivo
+    de textos y a sus vecinas por fecha."""
+    if article.edition:
+        pie = [book_index_door(article)]
+    else:
+        pie = [puerta("Índice", "Todos los textos", reverse("content:text_archive"))]
     if article.section:
         pie.append(puerta("Sección", article.section.name, article.section.get_absolute_url()))
     pie += firmas(article.bylines)
-    pie += puertas_vecinas(neighbors, "Texto", lambda a: a.title)
+    pie += piece_neighbor_doors(article, neighbors)
     return {"pie": pie}
 
 
 @register.inclusion_tag(PIE)
 def poem_pie(poem, colecciones, neighbors):
-    pie = [puerta("Índice", "Todos los poemas", reverse("content:poem_index"))]
+    """Un poema de un libro lleva a su índice y a sus vecinas en el libro; uno suelto, a todos los
+    poemas y a sus vecinas por fecha."""
+    if poem.edition:
+        pie = [book_index_door(poem)]
+    else:
+        pie = [puerta("Índice", "Todos los poemas", reverse("content:poem_index"))]
     pie += firmas(poem.bylines)
     pie += [puerta("En la colección", c.title, c.get_absolute_url()) for c in colecciones]
-    pie += puertas_vecinas(neighbors, "Poema", lambda p: p.title)
+    pie += piece_neighbor_doors(poem, neighbors)
     return {"pie": pie}
 
 

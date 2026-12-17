@@ -25,7 +25,17 @@ from django.template.loader import get_template
 from django.template.loader_tags import IncludeNode
 
 from apps.community.templatetags.newsletter import newsletter_form
-from apps.content.models import Article, ArticleContributor, Poem, PoemContributor, Section
+from apps.content.models import (
+    Article,
+    ArticleContributor,
+    Edition,
+    EditionEpigraph,
+    EditionPart,
+    EditorialStatus,
+    Poem,
+    PoemContributor,
+    Section,
+)
 from apps.media.templatetags.images import responsive_img
 from apps.people.models import Contributor
 from apps.people.templatetags.personas import portrait
@@ -38,6 +48,7 @@ from apps.site.templatetags.pie import cierre_pie
 from apps.site.templatetags.portada import portada_img
 from apps.site.templatetags.social import social_meta
 from tests.factories import (
+    make_edition,
     make_event,
     make_image,
     make_photo,
@@ -177,6 +188,13 @@ def pieces():
     )
     other = Contributor.objects.create(slug="otra-firma", display_name="Otra firma")
     section = Section.objects.create(slug="cronica", name="Crónica")
+    # El libro, antes que lo demás: sus piezas no son las primeras de las listas.
+    book = make_edition(
+        status=EditorialStatus.PUBLISHED, dedication="A quien lee.", colophon="Colofón."
+    )
+    EditionEpigraph.objects.create(edition=book, text="Epígrafe", source="Fuente")
+    part = EditionPart.objects.create(edition=book, title="I", epigraph="Epígrafe de la parte")
+    book_poem = make_published_poem(slug="poema-del-libro", edition=book, part=part, position=10)
     event = make_event(slug="recital", poster=make_image("afiche"))
     for n in range(2):
         article = make_published_article(
@@ -208,6 +226,10 @@ def pieces():
         ),
         "profile": SiteProfile.load(),
         "tirada": portada.build_tirada(SiteProfile.load()),
+        "book": Edition.objects.select_related("publication").get(pk=book.pk),
+        "book_poem": Poem.objects.select_related("edition__publication", "part").get(
+            pk=book_poem.pk
+        ),
     }
 
 
@@ -311,6 +333,13 @@ SAMPLES = {
     },
     "site/partials/_tirada.html": lambda x: {"tirada": x["tirada"]},
     "admin/submissions/call/_envios_sin_convocatoria.html": lambda x: {"envios": 2},
+    "showcase/partials/_libro.html": lambda x: {
+        "book": x["book"],
+        "pieces": x["book"].reading_order(),
+        "is_public": True,
+        "is_sample": True,
+    },
+    "content/partials/_cejilla_del_libro.html": lambda x: {"piece": x["book_poem"]},
 }
 
 

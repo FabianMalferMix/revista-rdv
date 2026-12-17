@@ -1,0 +1,8 @@
+{% comment %}
+   La cejilla de una pieza de libro, en su página: el libro, que lleva a su índice, y la parte
+   de la pieza, si la tiene («Nombre del libro · II. Los bordes»). Con el libro sin publicar, en
+   la vista previa, nombra el libro sin enlace: su índice no está a la vista.
+
+   Parámetros (se incluye con `only`):
+     piece   el texto o el poema (obligatorio), con su libro, la publicación del libro y su parte
+{% endcomment %}<p class="kicker">{% if piece.public_book %}<a href="{{ piece.public_book.get_index_url }}">{{ piece.edition.title }}</a>{% else %}{{ piece.edition.title }}{% endif %}{% if piece.part %} · {{ piece.part.title }}{% endif %}</p>

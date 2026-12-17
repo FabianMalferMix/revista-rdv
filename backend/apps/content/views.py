@@ -4,7 +4,7 @@ from django.views.decorators.http import require_safe
 
 from apps.people.models import Contributor, url_for_person
 from apps.reviews.models import Work
-from apps.site.pie import vecinos
+from apps.site.pie import book_neighbors, vecinos
 from config import publishing
 from config.pagination import paginate
 
@@ -18,6 +18,14 @@ from .models import (
     Section,
     Tag,
 )
+
+
+def _neighbors(piece, listed):
+    """Las vecinas de un texto o de un poema: en su libro, las de su orden de lectura; suelto, las
+    de su lista, que va por fecha."""
+    if piece.edition_id:
+        return book_neighbors(piece)
+    return vecinos(listed, piece)
 
 
 @require_safe
@@ -34,7 +42,9 @@ def text_archive(request):
 def article_detail(request, slug):
     article, preview = publishing.piece_for(
         request,
-        Article.objects.select_related("section", "cover_image").prefetch_related(
+        Article.objects.with_book()
+        .select_related("section", "cover_image", "part")
+        .prefetch_related(
             Article.bylines_prefetch(with_page=True),
             Prefetch(
                 "reviewed_works",
@@ -49,7 +59,7 @@ def article_detail(request, slug):
         "content/article_detail.html",
         {
             "article": article,
-            "neighbors": vecinos(Article.objects.published().for_listings(), article),
+            "neighbors": _neighbors(article, Article.objects.published().for_listings()),
             "preview": preview,
         },
     )
@@ -125,9 +135,9 @@ def poem_index(request):
 def poem_detail(request, slug):
     poem, preview = publishing.piece_for(
         request,
-        Poem.objects.select_related("recording").prefetch_related(
-            Poem.bylines_prefetch(with_page=True)
-        ),
+        Poem.objects.with_book()
+        .select_related("recording", "part")
+        .prefetch_related(Poem.bylines_prefetch(with_page=True)),
         slug=slug,
     )
     response = render(
@@ -136,7 +146,7 @@ def poem_detail(request, slug):
         {
             "poem": poem,
             "colecciones": Collection.objects.published().filter(poems=poem).order_by("title"),
-            "neighbors": vecinos(Poem.objects.published().for_listings(), poem),
+            "neighbors": _neighbors(poem, Poem.objects.published().for_listings()),
             "preview": preview,
         },
     )

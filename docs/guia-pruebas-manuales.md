@@ -140,6 +140,15 @@ no una plantilla vacía.
 - [x] **`/integrantes/`** y **`/integrante/<slug>/`**
 - [x] **`/publicaciones/`** y **`/publicacion/<slug>/`** — Catálogo. **No hay pagos**: los
       enlaces llevan a puntos de venta externos.
+- [ ] **`/publicacion/demo-lengua-de-sal/`** — Un libro que se lee en el sitio. Bajo la ficha,
+      la dedicatoria y los dos epígrafes van en la columna de la cubierta y el **Índice** en la
+      del texto (en el teléfono, uno tras otro). El índice avisa «Muestra», porque el último
+      poema del libro no está publicado, y enseña el «Prólogo», las partes «I. La sal» y «II. La
+      red», cada una con su epígrafe, y el colofón al final. Pulsa el «III» de la parte I: la
+      cejilla dice «Lengua de sal · I. La sal» y lleva de vuelta al índice, la pestaña dice «III ·
+      Lengua de sal» y, al pie, están «Índice · Lengua de sal», «Poema anterior · II» y «Poema
+      siguiente · II. La red» con «I». Desde el «Prólogo», la puerta siguiente es «Poema
+      siguiente · I. La sal».
 - [x] **`/prensa/`** — Menciones de prensa.
 - [x] **`/aliados/`** — Aliados y espacios.
 - [ ] **`/dossier/`** — Kit de prensa: «DOSSIER · KIT DE PRENSA» sobre el nombre, la ficha
@@ -396,10 +405,15 @@ Con `autor1`:
       en que participa y que aún no son un libro, y su ayuda dice que pida al equipo la suya si no
       está. Elige «Libro de prueba», escribe una dedicatoria y dos partes, «I» y «II», y guarda.
 - [ ] En la ficha del libro, bajo «Poemas y textos del libro», **Añadir poema a este libro** abre
-      un poema nuevo con el libro, la posición 10 y su firma: la persona de `autor1`. Escribe «I» como título y un verso, elige la
-      parte «I» y guarda. Su dirección queda en `libro-de-prueba-i`: la de la publicación delante.
+      un poema nuevo con el libro, la posición 10 y su firma: la persona de `autor1`. Escribe «I»
+      como título y un verso, elige la parte «I» y guarda. Su dirección queda en
+      `libro-de-prueba-i`: la de la publicación delante.
 - [ ] Desde la ficha del libro, añade otros cuatro poemas. Cada uno llega con la parte del
       anterior y la posición siguiente: 20, 30, 40 y 50. Pasa los dos últimos a la parte «II».
+- [ ] En la ficha del libro, **Ver en el sitio** abre la página de «Libro de prueba» con el aviso
+      de vista previa, aunque la publicación no esté publicada. Bajo la ficha, el índice enseña
+      las partes «I» y «II» y los cinco poemas, sin enlaces: ninguno tiene página todavía. Sin
+      sesión, esa página no existe.
 - [ ] En **Poemas**, la columna «Libro» dice el libro de cada uno; el filtro «Por libro» deja solo
       los cinco, y buscar «Libro de prueba» también.
 - [ ] En un poema suelto, el desplegable «Libro» ofrece solo sus libros en borrador o con cambios

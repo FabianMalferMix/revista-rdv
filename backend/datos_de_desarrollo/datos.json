@@ -1,5 +1,5 @@
 {
- "exported_at": "2026-12-07T20:51:09Z",
+ "exported_at": "2026-12-16T22:13:58Z",
  "objects": [
   {
    "model": "people.contributor",
@@ -1840,6 +1840,10 @@
     "updated_at": "2026-07-09T16:23:14.207Z",
     "status": "published",
     "published_at": "2026-07-07T16:23:13.513Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "resena-el-invierno-de-las-cosas",
     "title": "El invierno de las cosas: una poética de la intemperie",
     "subtitle": "El debut de Valentina Aguirre convierte el frío en método.",
@@ -1866,6 +1870,10 @@
     "updated_at": "2026-07-09T16:23:14.235Z",
     "status": "published",
     "published_at": "2026-07-03T16:23:13.513Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "resena-territorio-en-fuga",
     "title": "Territorio en fuga, o la novela como mapa roto",
     "subtitle": "Ignacio Bravo escribe una geografía de la pérdida.",
@@ -1891,6 +1899,10 @@
     "updated_at": "2026-07-09T16:23:14.255Z",
     "status": "published",
     "published_at": "2026-06-27T16:23:13.513Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "resena-cuadernos-del-sur",
     "title": "Cuadernos del sur: pensar desde el margen",
     "subtitle": "El ensayo de Camila Reyes reordena nuestra cartografía crítica.",
@@ -1916,6 +1928,10 @@
     "updated_at": "2026-07-09T16:23:14.275Z",
     "status": "published",
     "published_at": "2026-07-05T16:23:13.513Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "ensayo-sobre-el-oficio-de-la-critica",
     "title": "Sobre el oficio de la crítica",
     "subtitle": "Notas para una reseña que no adula ni destruye.",
@@ -1941,6 +1957,10 @@
     "updated_at": "2026-07-09T16:23:14.289Z",
     "status": "published",
     "published_at": "2026-07-01T16:23:13.513Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "entrevista-editorial-independiente",
     "title": "Conversación con una editorial independiente",
     "subtitle": "Hablamos sobre catálogos, riesgo y supervivencia.",
@@ -1966,6 +1986,10 @@
     "updated_at": "2026-07-09T16:26:13.948Z",
     "status": "published",
     "published_at": "2026-07-09T16:26:06.728Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "resena-la-casa-vacia",
     "title": "La casa vacía: el regreso como forma del duelo",
     "subtitle": "Vergara vuelve a la casa de la infancia: el duelo como arqueología doméstica.",
@@ -1991,6 +2015,10 @@
     "updated_at": "2026-08-18T15:48:20.193Z",
     "status": "archived",
     "published_at": "2026-08-18T15:14:53Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "resena-antologia-del-margen",
     "title": "Antología del margen (borrador)",
     "subtitle": "En preparación.",
@@ -2016,6 +2044,10 @@
     "updated_at": "2026-09-02T20:15:28.285Z",
     "status": "in_review",
     "published_at": null,
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "resena-en-revision",
     "title": "Una reseña en revisión editorial",
     "subtitle": "Enviada, esperando decisión del comité.",
@@ -2041,6 +2073,10 @@
     "updated_at": "2026-10-14T15:09:48.733Z",
     "status": "published",
     "published_at": "2026-06-01T16:00:00Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-demo-resena-cuadernos-del-ruido",
     "title": "Reseña de prueba: Cuadernos del ruido",
     "subtitle": "Texto de prueba para ver el enlace entre una publicación y sus reseñas. Se borrará.",
@@ -2064,6 +2100,10 @@
     "updated_at": "2026-10-14T19:27:34.706Z",
     "status": "published",
     "published_at": "2026-10-12T17:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-la-casa-como-lengua-extranjera",
     "title": "La casa como lengua extranjera",
     "subtitle": "Inventario de lo que no se dijo, el primer libro de Marta Ilabaca, convierte una mudanza familiar en una gramática del silencio. Una lectura lenta de sus cinco secciones.",
@@ -2091,6 +2131,10 @@
     "updated_at": "2026-10-14T19:27:34.780Z",
     "status": "published",
     "published_at": "2026-10-13T17:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-repetir-el-verso",
     "title": "Repetir el verso: notas sobre la lectura en voz alta, la memoria y el error",
     "subtitle": "Un colectivo que se llama Repitentes del Verso tendría que explicar alguna vez por qué repetir no es fracasar. Este ensayo lo intenta en siete movimientos y una partitura.",
@@ -2119,6 +2163,10 @@
     "updated_at": "2026-10-14T19:27:34.819Z",
     "status": "published",
     "published_at": "2026-10-11T17:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-escribir-es-volver-a-oir",
     "title": "«Escribir es volver a oír»: conversación con Ignacio Bravo",
     "subtitle": "Llegó al colectivo por una puerta equivocada y hoy coordina el taller de los jueves y la gestión. Hablamos de talleres, de fondos públicos, de su padre electricista y de las salas donde se lee.",
@@ -2145,6 +2193,10 @@
     "updated_at": "2026-10-14T19:27:34.843Z",
     "status": "published",
     "published_at": "2026-10-10T17:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-doce-sillas-y-un-paraguas",
     "title": "Doce sillas y un paraguas: crónica de una lectura bajo la lluvia en el Barrio Yungay",
     "subtitle": "Treinta y dos personas bajo un alero, un micrófono que funcionaba a ratos y un poema cuya última estrofa la escribió la lluvia.",
@@ -2171,6 +2223,10 @@
     "updated_at": "2026-10-14T19:27:34.866Z",
     "status": "published",
     "published_at": "2026-10-14T17:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-contra-la-lectura-apurada",
     "title": "Contra la lectura apurada, a favor de la relectura obstinada: once objeciones (y una concesión) a la costumbre de juzgar un libro de poemas por su primer verso, su contratapa y su número de seguidores",
     "subtitle": "Una discusión del taller de los jueves que duró más de lo razonable, escrita a ocho manos: por qué el primer verso dice menos de lo que creemos, por qué la relectura es donde ocurre la poesía, y una concesión para quien abandona libros sin culpa.",
@@ -2203,6 +2259,10 @@
     "updated_at": "2026-10-14T19:27:34.906Z",
     "status": "published",
     "published_at": "2026-10-09T17:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-dos-libros-sobre-el-agua",
     "title": "Dos libros sobre el agua que ya no está",
     "subtitle": "Un manual para cruzar ríos secos y un registro de lluvias recordadas forman, leídos el mismo día, una conversación involuntaria sobre la sequía.",
@@ -2219,6 +2279,33 @@
      34,
      33
     ]
+   }
+  },
+  {
+   "model": "content.article",
+   "pk": 67,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.632Z",
+    "updated_at": "2026-12-16T22:06:45.632Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "edition": 8,
+    "part": null,
+    "position": 10,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-prologo",
+    "title": "Prólogo",
+    "subtitle": "",
+    "body": "<p>Andrés Cáceres escribe como se trabaja en la costa: despacio, con las manos, sin desperdiciar nada. Estos poemas nacieron en los secaderos de sal y en los muelles donde se remiendan las redes, y se leen mejor en voz alta.</p><p>El libro tiene dos partes. La primera mira la sal, ese oficio blanco que pide paciencia; la segunda, la red, que se rompe y se vuelve a anudar. Entre una y otra queda una misma pregunta: qué guardamos de lo que el mar nos quita.</p><p>Leerlo en orden es seguir una marea. Pero también se puede abrir en cualquier página, como se abre una puerta en la caleta.</p>",
+    "excerpt": "",
+    "type": "ensayo",
+    "section": null,
+    "cover_image": null,
+    "og_image": null,
+    "reading_time": 1,
+    "seo_title": "",
+    "seo_description": "",
+    "tags": []
    }
   },
   {
@@ -2384,6 +2471,15 @@
    }
   },
   {
+   "model": "content.articlecontributor",
+   "pk": 58,
+   "fields": {
+    "article": 67,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
    "model": "content.reviewedwork",
    "pk": 1,
    "fields": {
@@ -2463,6 +2559,10 @@
     "updated_at": "2026-07-27T17:24:41.310Z",
     "status": "published",
     "published_at": "2026-07-24T17:24:41.163Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "umbral",
     "title": "Umbral",
     "epigraph": "a los que llegan tarde",
@@ -2481,6 +2581,10 @@
     "updated_at": "2026-07-27T17:24:41.321Z",
     "status": "published",
     "published_at": "2026-07-20T17:24:41.163Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "oficio-de-la-lluvia",
     "title": "Oficio de la lluvia",
     "epigraph": "",
@@ -2499,6 +2603,10 @@
     "updated_at": "2026-07-27T17:24:41.332Z",
     "status": "draft",
     "published_at": null,
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "borrador-de-invierno",
     "title": "Borrador de invierno",
     "epigraph": "",
@@ -2517,6 +2625,10 @@
     "updated_at": "2026-10-14T19:27:34.946Z",
     "status": "published",
     "published_at": "2026-10-14T16:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-sobre-la-imposibilidad-de-terminar-un-poema",
     "title": "Sobre la imposibilidad de terminar un poema cuando afuera alguien está aprendiendo a tocar la trompeta con la ventana abierta",
     "epigraph": "",
@@ -2535,6 +2647,10 @@
     "updated_at": "2026-10-14T19:27:34.961Z",
     "status": "published",
     "published_at": "2026-10-13T16:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-escalera",
     "title": "Escalera",
     "epigraph": "",
@@ -2553,6 +2669,10 @@
     "updated_at": "2026-10-14T19:27:34.969Z",
     "status": "published",
     "published_at": "2026-10-12T16:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-oda-a-los-que-llegan-tarde",
     "title": "Oda a los que llegan tarde a la lectura",
     "epigraph": "Para quienes llegaron a la lectura de otoño cuando ya estábamos en el tercer poema, empapados, pidiendo disculpas con la mirada, y se quedaron de pie junto a la puerta hasta el final.",
@@ -2571,6 +2691,10 @@
     "updated_at": "2026-10-14T19:27:34.977Z",
     "status": "published",
     "published_at": "2026-10-11T16:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-inventario-del-patio",
     "title": "Inventario del patio",
     "epigraph": "",
@@ -2589,10 +2713,146 @@
     "updated_at": "2026-10-14T19:27:34.987Z",
     "status": "published",
     "published_at": "2026-10-10T16:27:34.694Z",
+    "edition": null,
+    "part": null,
+    "position": 0,
+    "in_listings": false,
     "slug": "zz-largo-letania-para-una-casa-que-se-vende",
     "title": "Letanía para una casa que se vende",
     "epigraph": "Toda casa es un idioma que se olvida al mudarse. (Lo decía mi abuela.)",
     "body": "Por la casa que se vende con la luz encendida\nporque nadie se acordó de apagarla al salir,\npor la llave que se queda en la puerta del lado de adentro,\npor el timbre que suena todavía cuando pasa el camión de la basura,\nrueguen por ella.\n\nPor la cocina que aprendió el olor de cuatro generaciones\ny no sabe cocinar para desconocidos,\npor la olla grande que nadie quiso llevarse\nporque ya no somos tantos,\npor el reloj que atrasa diez minutos desde 1998\ny que nadie arregló porque así lo entendíamos,\nrueguen por ella.\n\nPor el living donde mi padre miraba las noticias\ncon el volumen muy alto,\npor el sillón que todavía tiene la forma de su espalda,\npor la planta que se secó en marzo\ny que seguimos regando por costumbre hasta junio,\npor la mesa de centro con el vidrio trizado\ndel que nunca se habló,\nrueguen por ella.\n\nPor el pasillo donde aprendimos a escuchar\nlo que no estaba dirigido a nosotros,\npor la tabla del suelo que crujía\njusto frente a la pieza de los papás,\npor las fotos que dejaron una marca más clara en la pared\ncuando las descolgamos,\nrueguen por ella.\n\nPor la pieza del fondo,\nque fue de la abuela\ny después fue de nadie\ny después fue la pieza de las cosas\ny ahora es solamente una pieza,\nrueguen por ella.\n\nPor el baño con su azulejo verde agua\nque mi madre odiaba y nunca cambió,\npor la llave que gotea en la noche,\npor el espejo que nos vio crecer\ny no reconoce a nadie,\nrueguen por ella.\n\nPor el patio,\npor el limonero que da limones que nadie come,\npor la cuerda de colgar ropa\nque se cortó el invierno pasado\ny que nadie amarró de nuevo,\npor el perro que está enterrado debajo del jazmín\ny que no sabe que la casa se vende,\nrueguen por ella.\n\nPor los vecinos que miran desde la ventana\ncuando llega el corredor con los compradores,\npor la señora de enfrente que nos vio nacer\ny que pregunta si es cierto,\npor el almacén de la esquina que va a cerrar igual,\ncon o sin nosotros,\nrueguen por ella.\n\nPor los compradores que no saben\nque la tercera ventana del living no cierra bien,\nque en agosto entra agua por el techo de la cocina,\nque la casa hace ruidos de noche\nque no son ladrones sino la madera,\npor ellos, que van a aprender todo eso solos,\nrueguen por ella.\n\nPor los muebles que se van a remate,\npor la enciclopedia a la que le falta el tomo siete,\npor las cartas que encontramos en un cajón\ny que decidimos no leer,\npor las que leímos,\nrueguen por ella.\n\nPor mi madre, que firma la venta\ncon la misma letra con que firmaba mis libretas de notas,\npor mi hermano, que no vino\nporque dijo que no le importaba\ny que llamó tres veces esa tarde,\npor mí, que escribo esto\npara no tener que decirlo,\nrueguen por ella.\n\nPor el idioma de esta casa,\nque nadie va a volver a hablar:\nel «ya, bueno» que cerraba las discusiones,\nel «después vemos» que significaba nunca,\nel «estoy bien» que significaba otra cosa,\nel silencio de las once de la noche\nque todos entendíamos,\nrueguen por él.\n\nPor la casa que se vende con todo adentro,\ncon todo lo que no cabe en las cajas,\ncon el eco de nuestros nombres\ndichos desde la cocina a la hora de almuerzo,\ncon la luz encendida,\ncon la llave puesta,\ncon el perro debajo del jazmín,\nrueguen por ella,\nrueguen por nosotros,\nrueguen por lo que fuimos\nmientras todavía teníamos dónde serlo.\n",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 64,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.651Z",
+    "updated_at": "2026-12-16T22:06:45.651Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "edition": 8,
+    "part": 15,
+    "position": 20,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-i",
+    "title": "I",
+    "epigraph": "",
+    "body": "La sal llega antes que nosotros:\nse queda en las manos\ncomo una palabra\nque nadie terminó de decir.\n\nMi padre la juntaba en montones\ny les ponía nombre.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 65,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.654Z",
+    "updated_at": "2026-12-16T22:06:45.654Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "edition": 8,
+    "part": 15,
+    "position": 30,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-ii",
+    "title": "II",
+    "epigraph": "",
+    "body": "Hay un idioma blanco\nen las tablas del secadero.\n\nLo aprende quien espera\nque el sol haga su parte\ny no pregunta\npor el agua que se fue.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 66,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.656Z",
+    "updated_at": "2026-12-16T22:06:45.656Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "edition": 8,
+    "part": 15,
+    "position": 40,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-iii",
+    "title": "III",
+    "epigraph": "",
+    "body": "De noche la salina\nes un espejo apagado.\n\nCaminamos encima\nsin rompernos,\nporque aprendimos\nel peso exacto del cuerpo.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 67,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.657Z",
+    "updated_at": "2026-12-16T22:06:45.657Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "edition": 8,
+    "part": 16,
+    "position": 50,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-i-2",
+    "title": "I",
+    "epigraph": "",
+    "body": "La red tiene memoria:\nse acuerda de cada pez\npor el hueco que dejó.\n\nRemendarla es contarle\nque todavía la necesitamos.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 68,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.659Z",
+    "updated_at": "2026-12-16T22:06:45.659Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "edition": 8,
+    "part": 16,
+    "position": 60,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-ii-2",
+    "title": "II",
+    "epigraph": "",
+    "body": "Mi madre anudaba\nsin mirar los nudos.\n\nMiraba el mar,\ncomo si el mar\nle dictara\ndónde iba cada uno.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 69,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.661Z",
+    "updated_at": "2026-12-16T22:06:45.661Z",
+    "status": "draft",
+    "published_at": null,
+    "edition": 8,
+    "part": 16,
+    "position": 70,
+    "in_listings": false,
+    "slug": "demo-lengua-de-sal-iii-2",
+    "title": "III",
+    "epigraph": "",
+    "body": "Lo que el mar devuelve\nno es lo que se llevó:\n\nuna bota sin dueño,\nun remo con otro nombre,\nla voz de alguien\ndiciendo el mío desde lejos.",
     "recording": null,
     "og_image": null,
     "seo_title": "",
@@ -2681,6 +2941,60 @@
    }
   },
   {
+   "model": "content.poemcontributor",
+   "pk": 40,
+   "fields": {
+    "poem": 64,
+    "contributor": 2,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 41,
+   "fields": {
+    "poem": 65,
+    "contributor": 2,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 42,
+   "fields": {
+    "poem": 66,
+    "contributor": 2,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 43,
+   "fields": {
+    "poem": 67,
+    "contributor": 2,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 44,
+   "fields": {
+    "poem": 68,
+    "contributor": 2,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 45,
+   "fields": {
+    "poem": 69,
+    "contributor": 2,
+    "position": 0
+   }
+  },
+  {
    "model": "content.collection",
    "pk": 1,
    "fields": {
@@ -2727,6 +3041,59 @@
     "collection": 1,
     "poem": 1,
     "position": 3
+   }
+  },
+  {
+   "model": "content.edition",
+   "pk": 8,
+   "fields": {
+    "created_at": "2026-12-16T22:06:45.625Z",
+    "updated_at": "2026-12-16T22:06:45.625Z",
+    "status": "published",
+    "published_at": "2026-12-13T22:06:45Z",
+    "publication": 9,
+    "dedication": "A quienes trabajan la sal antes de que salga el sol.",
+    "colophon": "Se terminó de armar en el taller del colectivo en el invierno de 2021, con poemas escritos frente al mar."
+   }
+  },
+  {
+   "model": "content.editionepigraph",
+   "pk": 4,
+   "fields": {
+    "edition": 8,
+    "text": "El mar no devuelve: cambia las cosas de lugar.",
+    "source": "Dicho de la caleta",
+    "position": 0
+   }
+  },
+  {
+   "model": "content.editionepigraph",
+   "pk": 5,
+   "fields": {
+    "edition": 8,
+    "text": "Toda red es un idioma\nque se aprende con las manos.",
+    "source": "Cuaderno de un pescador, anónimo",
+    "position": 1
+   }
+  },
+  {
+   "model": "content.editionpart",
+   "pk": 15,
+   "fields": {
+    "edition": 8,
+    "title": "I. La sal",
+    "epigraph": "Lo blanco también es un trabajo.",
+    "epigraph_source": ""
+   }
+  },
+  {
+   "model": "content.editionpart",
+   "pk": 16,
+   "fields": {
+    "edition": 8,
+    "title": "II. La red",
+    "epigraph": "Se remienda lo que todavía sirve.",
+    "epigraph_source": "Copla anónima"
    }
   },
   {
