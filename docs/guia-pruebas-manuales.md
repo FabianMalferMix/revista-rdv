@@ -458,6 +458,24 @@ Con `editora`:
       siguen «Publicado». Para dejarlo como estaba, envíalo a revisión, acéptalo y publícalo: sus
       poemas vuelven a verse, sin una línea más en su bitácora.
 
+Ahora el duplicado. Con `autor1`:
+
+- [ ] En **Poemas**, marca «I» y elige **Duplicar en un libro…**: la página ofrece en «Libro» solo
+      sus libros en borrador o con cambios pedidos. Si no tiene ninguno, dice «No hay ningún libro
+      en que puedas poner piezas.».
+
+Con `editora`:
+
+- [ ] En **Poemas**, marca «I» y «II» de «Libro de prueba» y elige **Duplicar en un libro…**.
+      Elige «Libro de prueba» y la parte «Libro de prueba — I», y pulsa **Duplicar**: «Se
+      duplicaron 2 poemas en “Libro de prueba”: I, II.», y cada título lleva a la ficha de su
+      copia.
+- [ ] Cada copia está en borrador, es de `autor1`, lleva el verso y la firma de su original y su
+      dirección es `libro-de-prueba-i-2` o `libro-de-prueba-ii-2`. En la ficha del libro, el índice
+      las pone tras el último poema de la parte «I», con las posiciones de 10 en 10, y los
+      originales siguen como estaban, con su bitácora.
+- [ ] Borra las dos copias, para dejar el libro como estaba.
+
 ---
 
 ## 6. Medios

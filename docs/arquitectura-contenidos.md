@@ -244,6 +244,14 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
   publicación programada (`publish_due_items`) publica primero los libros, cada uno con sus piezas
   programadas que ya vencieron, y después lo que queda, suelto. Una pieza se sigue moviendo sola
   desde su lista, y si su libro no está publicado, el panel avisa que no se verá.
+- **Duplicar en un libro.** Una pieza va en otro libro como copia (C43): la acción «Duplicar en un
+  libro…» de las listas de poemas y de textos (`duplicate_into_book`, en `apps/content/services.py`)
+  la copia en el libro elegido, entre los que puede editar quien la usa, tras la última pieza de la
+  parte elegida o al final del libro, que se numera de nuevo. La copia nace en borrador, es de la
+  dueña del libro y su dirección la arma `book_address`. Lleva lo que se escribe en la ficha
+  (`COPIED_FIELDS`) y las firmas en su orden, y un texto, sus etiquetas, sus obras reseñadas y las
+  imágenes de su cuerpo. No lleva la bitácora, las notas, la fecha, las colecciones ni el registro
+  del original, que no cambia.
 - **La página del libro y la lectura en orden.** La página del libro es la de su publicación:
   con el libro publicado, suma la dedicatoria, los epígrafes, el índice por partes y el colofón.
   El índice enseña lo publicado, en el orden de `reading_order()`, y tiene su propia dirección
