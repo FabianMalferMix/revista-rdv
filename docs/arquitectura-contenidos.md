@@ -232,6 +232,18 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
   quepa otra. Cada pieza suma cuatro campos al formulario: un libro de 150 piezas envía 653, y
   hacia las 235 se pasa de los 1000 que acepta el sitio (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), y
   guardar responde 400. Un libro así pide subir ese límite.
+- **La revisión del libro.** Las acciones de un libro lo mueven con sus piezas
+  (`perform_book_transition`, en `apps/content/workflow.py`), en una sola transacción: si el libro o
+  una pieza no se puede mover, no se mueve nada, y el aviso dice cuál y por qué. Se mueven las
+  piezas que están en un estado de origen de la acción, cada una con su línea en la bitácora («Con
+  el libro.») y, al programar, con la fecha del libro. Despublicar, archivar y restaurar mueven solo
+  el libro (`BOOK_ONLY`): sus piezas conservan su estado, y con el libro se ocultan y vuelven.
+  «Publicar…» pregunta qué partes se publican, y publicar un libro ya publicado publica solo sus
+  piezas. La página marca cada libro que ofrece: uno que no se podía publicar al abrirla y llega sin
+  la marca vuelve a ofrecerse, con sus partes, en vez de publicarse sin ninguna pieza. La
+  publicación programada (`publish_due_items`) publica primero los libros, cada uno con sus piezas
+  programadas que ya vencieron, y después lo que queda, suelto. Una pieza se sigue moviendo sola
+  desde su lista, y si su libro no está publicado, el panel avisa que no se verá.
 - **La página del libro y la lectura en orden.** La página del libro es la de su publicación:
   con el libro publicado, suma la dedicatoria, los epígrafes, el índice por partes y el colofón.
   El índice enseña lo publicado, en el orden de `reading_order()`, y tiene su propia dirección

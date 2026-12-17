@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/book_index.css' %}">{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+{% comment %}
+  La página intermedia de «Publicar…» de los libros: de cada libro, sus partes, cada una con
+  cuántas piezas se publicarían y cuántas tiene, todas marcadas. La acción vuelve a enviarse con
+  las partes marcadas de cada libro y la marca oculta de cada libro que la página ofrecía.
+{% endcomment %}
+<form method="post">{% csrf_token %}
+  <p class="help">Cada libro se publica, si no lo estaba, con las piezas aprobadas o programadas de las partes que marques. Las demás piezas se quedan como están.</p>
+  {% for choice in books %}
+    <fieldset class="module libro-por-publicar" aria-labelledby="libro-{{ choice.book.pk }}-titulo">
+      <h2 id="libro-{{ choice.book.pk }}-titulo">{{ choice.book }} <span class="libro-estado">({{ choice.book.get_status_display }})</span></h2>
+      {% if choice.wrong_state %}
+        <p class="libro-aviso">{{ choice.wrong_state }}</p>
+      {% else %}
+        {{ choice.form.offered }}
+        {% if choice.offered_late %}
+          <p class="libro-aviso">Al abrir esta página, este libro no se podía publicar: revisa sus partes y vuelve a publicar.</p>
+        {% endif %}
+        {% if choice.rows %}
+          {{ choice.form.parts.errors }}
+          <ul class="partes-por-publicar">
+            {% for option, count in choice.rows %}
+              <li>{{ option.tag }} <label for="{{ option.id_for_label }}">{{ option.choice_label }} <span class="parte-cuenta">· aprobadas o programadas: {{ count.ready }} de {{ count.total }}</span></label></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>El libro todavía no tiene poemas ni textos: se publica solo el libro.</p>
+        {% endif %}
+      {% endif %}
+    </fieldset>
+  {% endfor %}
+  {% for choice in books %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ choice.book.pk }}">{% endfor %}
+  <input type="hidden" name="action" value="do_publish">
+  <input type="hidden" name="apply" value="1">
+  <div class="submit-row">
+    <input type="submit" class="default" value="Publicar">
+    <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

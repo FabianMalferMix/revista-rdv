@@ -1,3 +1,5 @@
+from collections import Counter
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
@@ -13,11 +15,13 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.http import urlencode
+from django.utils.text import get_text_list
 
 from apps.people.roles import is_editor
 from config.content_policy import ALLOWED_ATTRIBUTES, ALLOWED_TAGS
 from config.panel import PanelWordingMixin, account_name, moved_message
-from config.publishing import FrozenSlugAdminMixin
+from config.panel_agreement import agreement
+from config.publishing import FrozenSlugAdminMixin, is_published
 from config.staticfiles import TINYMCE_DIR
 
 from . import services, workflow
@@ -33,6 +37,7 @@ from .models import (
     EditionPart,
     EditorialItem,
     EditorialNote,
+    EditorialStatus,
     EditorialTransition,
     Page,
     Poem,
@@ -249,6 +254,18 @@ def _action_permission(transition):
     return "change" if workflow.OWNER in who else who[0]
 
 
+def failure_notice(item, exc):
+    """El aviso de lo que una acción no movió: su nombre y, tras él, el motivo, que sigue la
+    frase."""
+    reason = str(exc)
+    return f"{item}: {reason[:1].lower()}{reason[1:]}"
+
+
+# Los estados en que lo que se mueve se ve, o se verá a su hora: tras moverse ahí, el panel avisa
+# de lo que no se verá (`EditorialItemAdmin.unseen_notices`).
+SHOWN_STATUSES = frozenset({EditorialStatus.PUBLISHED, EditorialStatus.SCHEDULED})
+
+
 class ScheduleForm(forms.Form):
     """La fecha que pide «Programar»: sin ella una pieza programada no saldría nunca."""
 
@@ -356,22 +373,34 @@ class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdm
     owner_name = account_name(EditorialItem, "owner")
 
     def _run(self, request, queryset, name, **kwargs):
-        ok = 0
+        moved = []
         for item in queryset:
             try:
                 workflow.perform_transition(item, name, request.user, **kwargs)
-                ok += 1
             except (PermissionDenied, ValueError) as exc:
-                reason = str(exc)
-                # Tras el título de la pieza, el motivo sigue la frase.
-                self.message_user(
-                    request, f"{item}: {reason[:1].lower()}{reason[1:]}", level=messages.WARNING
-                )
-        if ok:
-            target = workflow.TRANSITIONS[name].target.label
+                self.message_user(request, failure_notice(item, exc), level=messages.WARNING)
+                continue
+            moved.append(item)
+        if moved:
+            target = workflow.TRANSITIONS[name].target
             self.message_user(
-                request, moved_message(self.model, ok, target), level=messages.SUCCESS
+                request, moved_message(self.model, len(moved), target.label), level=messages.SUCCESS
             )
+            self.warn_unseen(request, moved, target)
+
+    def warn_unseen(self, request, items, target):
+        """Tras publicar o programar, un aviso por lo que no se verá."""
+        if target in SHOWN_STATUSES:
+            for notice in self.unseen_notices(items):
+                self.message_user(request, notice, level=messages.WARNING)
+
+    def unseen_notices(self, items):
+        """Los avisos de lo que se publicó o se programó y no se verá: lo saben las fichas que
+        dependen de otra pieza para verse."""
+        return []
+
+    # Lo que dice la página de «Programar…» de lo que se programa.
+    schedule_help = "Solo se programan las aprobadas; las demás se quedan como están."
 
     @admin.action(description="Enviar a revisión", permissions=[_action_permission("submit")])
     def do_submit(self, request, queryset):
@@ -417,6 +446,7 @@ class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdm
                 "opts": self.model._meta,
                 "queryset": queryset,
                 "form": form,
+                "schedule_help": self.schedule_help,
                 "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
             },
         )
@@ -487,6 +517,22 @@ class SignedItemAdmin(EditorialItemAdmin):
         # La lista, sus acciones y el autocompletado nombran cada pieza con su libro: llega con
         # ella, no en una consulta por fila.
         return super().get_queryset(request).with_book()
+
+    def unseen_notices(self, pieces):
+        # Una pieza de un libro sin publicar no se ve hasta que se publique el libro: un aviso por
+        # libro, con el libro y su publicación ya cargados (`with_book`).
+        hidden = {}
+        for piece in pieces:
+            if piece.edition_id is not None and not is_published(piece.edition):
+                hidden.setdefault(piece.edition, []).append(piece)
+        for book, in_book in hidden.items():
+            if len(in_book) == 1:
+                yield f"{in_book[0]}: no se verá hasta que su libro esté publicado."
+            else:
+                yield (
+                    f"{len(in_book)} {self.model._meta.verbose_name_plural} de “{book}” no se "
+                    "verán hasta que el libro esté publicado."
+                )
 
     def book_choices(self, request):
         """Los libros en que quien entra pone piezas: la editora, en todos; la autora, en los suyos
@@ -680,6 +726,92 @@ class EditionArticleInline(BookPieceInline):
     verbose_name_plural = "textos del libro"
 
 
+# El orden en que los avisos cuentan las piezas de un libro: los poemas y los textos, como el
+# índice del libro.
+PIECE_MODELS = (Poem, Article)
+
+
+def pieces_in_words(pieces):
+    """Cuántas piezas hay de cada clase, en palabras: «38 poemas y 1 texto»."""
+    counts = Counter(type(piece) for piece in pieces)
+    words = []
+    for model in PIECE_MODELS:
+        if count := counts[model]:
+            singular, plural = model.piece_names
+            words.append(f"{count} {singular if count == 1 else plural}")
+    return get_text_list(words, "y")
+
+
+def kept_in_words(pieces):
+    """Las piezas que quedaron como estaban, por estado: «Quedaron como estaban: en «Borrador», 2
+    poemas; en «En revisión», 1 texto.»."""
+    by_status = {}
+    for piece in pieces:
+        by_status.setdefault(piece.status, []).append(piece)
+    stretches = [
+        f"en «{status.label}», {pieces_in_words(by_status[status])}"
+        for status in EditorialStatus
+        if status in by_status
+    ]
+    lead = "Quedó como estaba" if len(pieces) == 1 else "Quedaron como estaban"
+    return f"{lead}: {'; '.join(stretches)}."
+
+
+def book_move_message(book, name, move):
+    """Lo que dice el panel de un libro que se movió con sus piezas (un `BookMove`): adónde pasó,
+    con cuántas de cada clase, y cuáles quedaron como estaban."""
+    target = workflow.TRANSITIONS[name].target.label
+    if move.book_moved:
+        text = f"“{book}” pasó a «{target}»"
+        if move.moved:
+            text += f" con {pieces_in_words(move.moved)}"
+        text += "."
+        if name in workflow.BOOK_ONLY:
+            text += " Sus piezas conservan su estado."
+    else:
+        # Publicar un libro ya publicado publica solo sus piezas.
+        ending = agreement(book._meta.verbose_name)["ending"]
+        text = f"“{book}” ya estaba publicad{ending}: "
+        if move.moved:
+            verb = "se publicó" if len(move.moved) == 1 else "se publicaron"
+            text += f"{verb} {pieces_in_words(move.moved)}."
+        else:
+            text += "no se publicó ninguna pieza."
+    if move.kept:
+        text += f" {kept_in_words(move.kept)}"
+    return text
+
+
+class BookPartsForm(forms.Form):
+    """Lo que se publica de un libro con «Publicar…»: las piezas aprobadas o programadas de las
+    partes marcadas, que llegan todas marcadas. Las piezas sin parte se marcan con «Sin parte».
+    La página marca además cada libro que ofrece (`offered`): un libro sin casillas marcadas y sin
+    la marca no estaba en ella."""
+
+    NO_PART = "sin-parte"
+
+    parts = forms.MultipleChoiceField(
+        label="Partes que se publican", required=False, widget=forms.CheckboxSelectMultiple
+    )
+    offered = forms.BooleanField(required=False, initial=True, widget=forms.HiddenInput)
+
+    def __init__(self, *args, choices, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["parts"].choices = choices
+        self.fields["parts"].initial = [value for value, _ in choices]
+
+    def was_offered(self):
+        """Si la página que se envió ofrecía este libro con sus partes."""
+        return bool(self["offered"].data)
+
+    def chosen_parts(self):
+        """Las partes marcadas, como las pide `perform_book_transition`: sus pk, y None por las
+        piezas sin parte."""
+        return [
+            None if value == self.NO_PART else int(value) for value in self.cleaned_data["parts"]
+        ]
+
+
 # Lo que dice el campo de la publicación a la autora, que no ve el catálogo.
 AUTHOR_PUBLICATION_HELP = (
     "Las publicaciones del catálogo en que participas y que aún no son un libro. Si la tuya no "
@@ -690,9 +822,10 @@ AUTHOR_PUBLICATION_HELP = (
 @admin.register(Edition)
 class EditionAdmin(EditorialItemAdmin):
     """El libro: su publicación del catálogo, lo que va antes y después de sus piezas, y sus
-    partes. Sus acciones mueven el libro, no sus piezas. Lo arma su dueña, que lo crea sobre una
-    publicación en que participa, y desde su ficha le añade poemas y textos y los ordena: la
-    ficha enseña su índice."""
+    partes. Lo arma su dueña, que lo crea sobre una publicación en que participa, y desde su ficha
+    le añade poemas y textos y los ordena: la ficha enseña su índice. Sus acciones mueven el libro
+    con sus piezas (`workflow.perform_book_transition`), y «Publicar…» pregunta antes qué partes
+    se publican."""
 
     class Media:
         css = {"all": ["admin/book_index.css"]}
@@ -760,6 +893,99 @@ class EditionAdmin(EditorialItemAdmin):
         if obj is not None and self.has_change_permission(request, obj):
             context["add_piece_links"] = self.add_piece_links(request, obj)
         return super().render_change_form(request, context, add, change, form_url, obj)
+
+    schedule_help = (
+        "Solo se programan los libros aprobados, y con cada uno, sus piezas aprobadas, en la misma "
+        "fecha. Lo demás se queda como está."
+    )
+
+    def _run(self, request, queryset, name, **kwargs):
+        for book in queryset:
+            self._move_book(request, book, name, **kwargs)
+
+    def _move_book(self, request, book, name, **kwargs):
+        """Mueve un libro con sus piezas y lo dice en un aviso, con cuántas se movieron y cuántas
+        quedaron como estaban; si no se movió nada, el aviso dice por qué."""
+        try:
+            move = workflow.perform_book_transition(book, name, request.user, **kwargs)
+        except (PermissionDenied, ValueError) as exc:
+            self.message_user(request, failure_notice(book, exc), level=messages.WARNING)
+            return
+        level = messages.SUCCESS if move.book_moved or move.moved else messages.WARNING
+        self.message_user(request, book_move_message(book, name, move), level=level)
+        self.warn_unseen(request, [book], workflow.TRANSITIONS[name].target)
+
+    def unseen_notices(self, books):
+        # Un libro se lee en la página de su publicación del catálogo, que llega con él
+        # (`list_select_related`): sin ella publicada, no se ve.
+        for book in books:
+            if not is_published(book.publication):
+                yield f"{book}: no se verá hasta que su publicación del catálogo esté publicada."
+
+    @admin.action(description="Publicar…", permissions=[_action_permission("publish")])
+    def do_publish(self, request, queryset):
+        """Una página intermedia pide, de cada libro, las partes cuyas piezas se publican; al
+        confirmarla, publica cada libro, si no lo estaba, con las de las suyas."""
+        data = request.POST if "apply" in request.POST else None
+        books = [self.publish_choices(book, data) for book in queryset]
+        if data is not None and all(b["form"] is None or b["form"].is_valid() for b in books):
+            for b in books:
+                parts = b["form"].chosen_parts() if b["form"] is not None else None
+                self._move_book(request, b["book"], "publish", parts=parts)
+            return None
+        return TemplateResponse(
+            request,
+            "admin/content/publish_book.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Publicar el libro" if len(books) == 1 else "Publicar los libros",
+                "opts": self.model._meta,
+                "books": books,
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            },
+        )
+
+    def publish_choices(self, book, data=None):
+        """Lo que la página de «Publicar…» dice de un libro: por qué no se puede publicar o, si se
+        puede, sus partes, cada una con cuántas de sus piezas están aprobadas o programadas y
+        cuántas tiene. Las partes van en el orden del libro, y al final, sus piezas sin parte. Un
+        libro que la página enviada no ofrecía se ofrece otra vez (`offered_late`)."""
+        wrong_state = workflow.book_wrong_state(book, "publish")
+        if wrong_state is not None:
+            return {
+                "book": book,
+                "wrong_state": wrong_state,
+                "form": None,
+                "rows": [],
+                "offered_late": False,
+            }
+        ready = workflow.TRANSITIONS["publish"].sources
+        counts = {}
+        for piece in book.reading_order(Poem.objects.for_index(), Article.objects.for_index()):
+            in_part = counts.setdefault(piece.part, {"ready": 0, "total": 0})
+            in_part["total"] += 1
+            if piece.status in ready:
+                in_part["ready"] += 1
+        if None in counts:
+            counts[None] = counts.pop(None)
+        choices = [
+            (str(part.pk), part.title) if part else (BookPartsForm.NO_PART, "Sin parte")
+            for part in counts
+        ]
+        form = BookPartsForm(data, prefix=f"libro-{book.pk}", choices=choices)
+        offered_late = form.is_bound and not form.was_offered()
+        if offered_late:
+            # Al abrir la página el libro no se podía publicar y no tenía casillas: no se publica
+            # sin ninguna pieza, sino que se ofrece ahora, con todas sus partes marcadas.
+            form = BookPartsForm(prefix=f"libro-{book.pk}", choices=choices)
+        rows = [(option, counts[part]) for option, part in zip(form["parts"], counts, strict=True)]
+        return {
+            "book": book,
+            "wrong_state": None,
+            "form": form,
+            "rows": rows,
+            "offered_late": offered_late,
+        }
 
     def add_piece_links(self, request, book):
         """«Añadir poema a este libro» y «Añadir texto a este libro», a quien puede añadirlos: la
