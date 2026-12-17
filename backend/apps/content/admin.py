@@ -7,13 +7,13 @@ from django.contrib.admin.widgets import AdminTextareaWidget
 from django.contrib.contenttypes.admin import GenericTabularInline
 from django.contrib.contenttypes.forms import BaseGenericInlineFormSet
 from django.core.exceptions import PermissionDenied
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.http import urlencode
 from django.utils.text import get_text_list
 
@@ -45,6 +45,7 @@ from .models import (
     ReviewedWork,
     Section,
     Tag,
+    reading_place,
 )
 from .permissions import EDITABLE_BY_OWNER, can_edit_item
 
@@ -281,6 +282,59 @@ class ScheduleForm(forms.Form):
         return when
 
 
+class DuplicateForm(forms.Form):
+    """Dónde va la copia que hace «Duplicar en un libro…»: el libro, entre `books`, y, si se quiere,
+    una de sus partes."""
+
+    edition = forms.ModelChoiceField(queryset=Edition.objects.none(), label="Libro")
+    part = forms.ModelChoiceField(
+        queryset=EditionPart.objects.none(),
+        required=False,
+        label="Parte",
+        empty_label="Sin parte",
+    )
+
+    def __init__(self, *args, books, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["edition"].queryset = books
+        # Cada parte se nombra con su libro delante, como en la ficha de una pieza.
+        self.fields["part"].queryset = (
+            EditionPart.objects.filter(edition__in=books)
+            .select_related("edition__publication")
+            .order_by("edition__publication__title", "edition", "pk")
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        book, part = cleaned.get("edition"), cleaned.get("part")
+        if book is not None and part is not None and part.edition_id != book.pk:
+            self.add_error("part", "Esa parte es de otro libro.")
+        return cleaned
+
+
+def duplicated_message(model, copies, book):
+    """El aviso de «Duplicar en un libro…»: cuántas piezas se duplicaron y dónde, con un enlace a
+    la ficha de cada copia: «Se duplicó 1 poema en “Nombre del libro”: I.»."""
+    opts = model._meta
+    count = len(copies)
+    if count == 1:
+        lead = f"Se duplicó 1 {opts.verbose_name}"
+    else:
+        lead = f"Se duplicaron {count} {opts.verbose_name_plural}"
+    links = format_html_join(
+        ", ",
+        '<a href="{}">{}</a>',
+        (
+            (
+                reverse(f"admin:{opts.app_label}_{opts.model_name}_change", args=[copy.pk]),
+                copy.title,
+            )
+            for copy in copies
+        ),
+    )
+    return format_html("{} en “{}”: {}.", lead, book, links)
+
+
 class EditorialItemAdmin(FrozenSlugAdminMixin, PanelWordingMixin, admin.ModelAdmin):
     """Base para piezas del flujo editorial (Article, Poem, Edition).
 
@@ -506,8 +560,47 @@ class SignedItemAdmin(EditorialItemAdmin):
     y la casilla de las listas, y una pieza de libro se nombra con su libro."""
 
     # El libro de una pieza no cambia desde que se publicó: la pieza pasaría a leerse en otro
-    # libro, o suelta.
+    # libro, o suelta. Para llevarla a otro libro se duplica.
     frozen_fields = ("slug", "edition")
+
+    actions = [*EditorialItemAdmin.actions, "do_duplicate"]
+
+    # Lo que dice la página de «Duplicar en un libro…» de lo que lleva cada copia.
+    duplicate_help = (
+        "Cada copia nace en borrador y es de la dueña del libro. Lleva lo que se escribe en la "
+        "ficha y las firmas en su orden, pero no la dirección, la bitácora, las notas, la fecha "
+        "ni las colecciones del original, que no cambia."
+    )
+
+    @admin.action(description="Duplicar en un libro…", permissions=["add"])
+    def do_duplicate(self, request, queryset):
+        """Una página intermedia pide el libro y, si se quiere, la parte; al confirmarla, duplica
+        allí cada pieza (`services.duplicate_into_book`) en el orden en que se leen, todas o
+        ninguna, y el aviso enlaza la ficha de cada copia."""
+        pieces = sorted(queryset, key=reading_place)
+        books = self.book_choices(request)
+        form = DuplicateForm(request.POST if "apply" in request.POST else None, books=books)
+        if form.is_valid():
+            book, part = form.cleaned_data["edition"], form.cleaned_data["part"]
+            with transaction.atomic():
+                copies = [services.duplicate_into_book(piece, book, part) for piece in pieces]
+            self.message_user(
+                request, duplicated_message(self.model, copies, book), level=messages.SUCCESS
+            )
+            return None
+        return TemplateResponse(
+            request,
+            "admin/content/duplicate.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Duplicar en un libro",
+                "opts": self.model._meta,
+                "queryset": pieces,
+                "form": form,
+                "duplicate_help": self.duplicate_help,
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            },
+        )
 
     @admin.display(description="libro", ordering="edition__publication__title")
     def book(self, obj):
@@ -642,6 +735,13 @@ class PoemAdmin(SignedItemAdmin):
         EditorialNoteInline,
         EditorialTransitionInline,
     ]
+
+    # Un poema suma su registro a lo que la copia no lleva: graba una versión, y la copia es otra.
+    duplicate_help = (
+        "Cada copia nace en borrador y es de la dueña del libro. Lleva lo que se escribe en la "
+        "ficha y las firmas en su orden, pero no la dirección, la bitácora, las notas, la fecha, "
+        "las colecciones ni el registro del original, que no cambia."
+    )
 
 
 # Los epígrafes y las partes van apilados, cada fila con sus campos uno bajo otro: en una tabla,

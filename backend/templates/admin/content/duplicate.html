@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+{# La página intermedia de «Duplicar en un libro…»: la acción vuelve a enviarse con el libro y la parte elegidos. #}
+<form method="post">{% csrf_token %}
+  <p>{{ queryset|length }} {% if queryset|length == 1 %}{{ opts.verbose_name }}{% else %}{{ opts.verbose_name_plural }}{% endif %} para duplicar:</p>
+  <ul>
+    {% for item in queryset %}
+      <li>{{ item }} <span class="quiet">({{ item.get_status_display }})</span></li>
+    {% endfor %}
+  </ul>
+  {% if form.fields.edition.queryset.exists %}
+    <p class="help">{{ duplicate_help }}</p>
+    {{ form.as_p }}
+    <p class="help">La copia va tras la última pieza de la parte. Sin parte, o si la parte no tiene piezas, va al final del libro.</p>
+    {% for item in queryset %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ item.pk }}">{% endfor %}
+    <input type="hidden" name="action" value="do_duplicate">
+    <input type="hidden" name="apply" value="1">
+    <div class="submit-row">
+      <input type="submit" class="default" value="Duplicar">
+      <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">Cancelar</a>
+    </div>
+  {% else %}
+    <p>No hay ningún libro en que puedas poner piezas.</p>
+    <div class="submit-row">
+      <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">Volver</a>
+    </div>
+  {% endif %}
+</form>
+{% endblock %}

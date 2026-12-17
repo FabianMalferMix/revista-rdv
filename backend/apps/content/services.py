@@ -8,7 +8,8 @@ una y no deje borrar la que se ve.
 
 Una pieza de libro es de la dueña del libro (`take_book_owner`, `pieces_follow_book_owner`), y su
 dirección empieza por la de la publicación del libro (`book_address`). Al guardar el libro, sus
-piezas se numeran de nuevo en su orden de lectura (`renumber_book`).
+piezas se numeran de nuevo en su orden de lectura (`renumber_book`). Una pieza va en otro libro
+como copia (`duplicate_into_book`).
 """
 
 import logging
@@ -22,7 +23,7 @@ from apps.media.models import MediaAsset
 from apps.media.services import ImageNotCopied, copy_remote_image
 from config.content_policy import browser_url, is_own_url
 
-from .models import POSITION_STEP, Article, Page, Poem
+from .models import POSITION_STEP, Article, EditorialStatus, Page, Poem, ReviewedWork
 from .sanitize import clean_html, images_in, own_images_only
 
 logger = logging.getLogger(__name__)
@@ -197,3 +198,80 @@ def free_address(model, slug, pk=None):
         suffix = f"-{n}"
         candidate = f"{base[: limit - len(suffix)]}{suffix}"
     return candidate
+
+
+# Lo que una copia lleva de su original, además de sus firmas y, en un texto, sus etiquetas y sus
+# obras reseñadas: lo que se escribe en su ficha.
+COPIED_FIELDS = {
+    Poem: ("title", "epigraph", "body", "og_image", "seo_title", "seo_description"),
+    Article: (
+        "title",
+        "subtitle",
+        "body",
+        "excerpt",
+        "type",
+        "section",
+        "cover_image",
+        "og_image",
+        "seo_title",
+        "seo_description",
+    ),
+}
+
+
+def duplicate_into_book(piece, edition, part=None):
+    """Una copia de `piece` en `edition`, en borrador y de la dueña del libro, con lo que se
+    escribe en su ficha (`COPIED_FIELDS`), sus firmas en su orden y, en un texto, sus etiquetas y
+    sus obras reseñadas. Va tras la última pieza de `part` o, sin ella o si la parte no tiene
+    piezas, al final del libro, que se numera de nuevo. Devuelve la copia, ya guardada.
+
+    Su dirección la arma `book_address`, como la de una pieza que llega de otro libro: le quita el
+    comienzo del libro del original y le pone el de `edition`. No lleva la bitácora, las notas, la
+    fecha, las colecciones ni el registro del original, que no cambia. Las imágenes del cuerpo de
+    un texto las anota su señal al guardarlo."""
+    model = type(piece)
+    fields = [model._meta.get_field(name) for name in COPIED_FIELDS[model]]
+    copy = model(
+        **{field.attname: getattr(piece, field.attname) for field in fields},
+        edition=piece.edition,
+        status=EditorialStatus.DRAFT,
+    )
+    with transaction.atomic():
+        copy.slug = book_address(copy, piece.slug, edition)
+        copy.edition, copy.part = edition, part
+        copy.position = _place_after(edition, part)
+        take_book_owner(copy)
+        copy.save()
+        _copy_bridges(piece, copy)
+        renumber_book(edition)
+    return copy
+
+
+def _place_after(edition, part):
+    """La posición de una pieza nueva tras la última de `part` o, sin ella o sin piezas suyas,
+    tras la última del libro: una más, que `renumber_book` lleva después a su decena."""
+    order = edition.reading_order(Poem.objects.for_index(), Article.objects.for_index())
+    in_part = [piece for piece in order if part is not None and piece.part_id == part.pk]
+    last = (in_part or order or [None])[-1]
+    return POSITION_STEP if last is None else last.position + 1
+
+
+def _copy_bridges(piece, copy):
+    """Las firmas del original, en su orden, y, en un texto, sus etiquetas y sus obras reseñadas."""
+    through = type(piece).authors.through
+    key = type(piece)._meta.model_name
+    rows = through.objects.filter(**{key: piece}).order_by("position", "pk")
+    through.objects.bulk_create(
+        [
+            through(**{key: copy}, contributor_id=row.contributor_id, position=row.position)
+            for row in rows
+        ]
+    )
+    if isinstance(piece, Article):
+        copy.tags.set(piece.tags.all())
+        ReviewedWork.objects.bulk_create(
+            [
+                ReviewedWork(article=copy, work_id=link.work_id)
+                for link in piece.reviewed_work_links.all()
+            ]
+        )
