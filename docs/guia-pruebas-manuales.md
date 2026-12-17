@@ -222,8 +222,10 @@ no una plantilla vacía.
       ALIADOS» y «Contacto · ESCRÍBENOS». El marco y la palabra grande se repiten en otra
       tinta, corridos unos pocos píxeles (magenta con azul, azul con magenta, azul con
       amarillo, magenta con amarillo), y la tinta tiene grano. Desde 900 px, los cuatro en
-      una fila; en el teléfono, de dos en dos. Al pasar el ratón por un sello, se endereza
-      y crece un poco; con «reducir movimiento», no se mueve. Cada sello se pulsa entero.
+      una fila, cada sello del ancho de su palabra; de 720 a 899 px, de dos en dos, y en el
+      teléfono, uno por fila. Ninguna palabra se parte. Al pasar el ratón por un sello, se
+      endereza y crece un poco; con «reducir movimiento», no se mueve. Cada sello se pulsa
+      entero. (Cambió con B130.)
 - [x] **Índices** (Poemas, Textos, Integrantes, Registros…): una cejilla con el número (un
       índice vacío no la lleva: la agenda sin actividades futuras), el título grande y una
       frase. Los del colectivo llevan debajo la sub-fila «Integrantes · Agenda · Trayectoria ·

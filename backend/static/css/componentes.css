@@ -920,21 +920,25 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 }
 /* Tres versos, uno por línea: se lee el poema sin abrirlo. */
 .fila-versos span{display:block}
-/* El cierre de la portada, «Prensa y gestión»: las puertas, de dos en dos por debajo de
-   900 px y desde ahí todas en una fila (en una rejilla de tres, «Escríbenos» quedaría sola
-   en la segunda). Es el último bloque: abajo, el aire lo pone el lienzo.
+/* El cierre de la portada, «Prensa y gestión»: las puertas, una por fila en el teléfono, de
+   dos en dos desde 720 px y desde 900 px todas en una fila (en una rejilla de tres,
+   «Escríbenos» quedaría sola en la segunda). Es el último bloque: abajo, el aire lo pone el
+   lienzo.
    Cada puerta es un sello en risografía (ver «“Prensa y gestión”, sellos en risografía» en
    docs/deferidos-y-decisiones.md): un marco y una palabra en su tinta y, corrida, una
    segunda pasada en otra tinta que no calza, multiplicada sobre el papel; todo con grano
    (una máscara de ruido: la tinta no cubre pareja). Las palabras pequeñas no llevan la
    segunda pasada, para que se lean. Al señalarlo, el sello se endereza, salvo para quien
-   pide menos movimiento. */
+   pide menos movimiento.
+   Ninguna palabra de un sello se parte: lo que no cabe, base.css lo parte sin guion
+   (overflow-wrap). Por eso en el teléfono va un sello por fila (de dos en dos no cabe ni
+   «Dossier») y, en fila, cada sello toma el ancho de su palabra. */
 .home-cierre{padding-bottom:0}
 .home-cierre .pie-entidad{margin-top:0; border-top:0}
-.home-cierre .pie-entidad ul{grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--s4); padding:var(--s3) var(--s2) var(--s2);
+.home-cierre .pie-entidad ul{grid-template-columns:minmax(0,1fr); gap:var(--s4); padding:var(--s3) var(--s2) var(--s2);
   align-items:center}
-@media (min-width:900px){
-  .home-cierre .pie-entidad ul{grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr)}
+@media (min-width:720px){
+  .home-cierre .pie-entidad ul{grid-template-columns:repeat(2, minmax(0,1fr))}
 }
 .home-cierre .pie-entidad li{--otra:var(--caratula); isolation:isolate; padding:18px 20px 16px; border:3px solid currentColor;
   color:var(--accent); text-align:center; rotate:-3deg;
@@ -951,6 +955,13 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .home-cierre .pie-entidad li:is(:nth-child(2), :nth-child(3)) .rotulo{color:var(--caratula-rotulo)}
 .home-cierre .pie-entidad a{color:inherit; font-family:var(--display); font-size:var(--t5); font-weight:700;
   text-transform:uppercase; letter-spacing:.02em; text-shadow:3px 2px 0 color-mix(in srgb, var(--otra) 85%, transparent)}
+/* En fila, cada sello mide lo que su palabra más larga (con `auto`, una columna no baja de eso)
+   y lo que sobra se reparte. Entre los sellos y dentro de ellos va menos aire que de dos en dos,
+   para que a 900 px los cuatro quepan con holgura. Va después del sello, porque cambia su aire. */
+@media (min-width:900px){
+  .home-cierre .pie-entidad ul{grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:auto; gap:var(--s3)}
+  .home-cierre .pie-entidad li{padding-inline:16px}
+}
 @media (prefers-reduced-motion:no-preference){
   .home-cierre .pie-entidad li{transition:rotate var(--dur-base) var(--ease), scale var(--dur-base) var(--ease)}
   .home-cierre .pie-entidad li:is(:hover, :focus-within){rotate:0deg; scale:1.04}
