@@ -808,7 +808,7 @@ def _agenda(members):
     return next_event, past
 
 
-def _showcase(members):
+def _showcase(members, guest):
     """El estante: una publicación de lomo oscuro, una de lomo claro y una sin tapa, de los tres
     tipos que tienen lomo propio. Prensa con todos sus datos y con los justos, aliados con logo y
     sin él, y una convocatoria abierta (el sello de la portada)."""
@@ -831,10 +831,16 @@ def _showcase(members):
         make_publication(slug="tapa-clara", title="Tapa clara", cover=light, kind="libro"),
         make_publication(slug="sin-tapa", title="Sin tapa", year=None, kind="fanzine"),
     ]
+    # Dos libros que firma la misma integrante: el que hizo, con otra que no firma nada en él, y uno
+    # ajeno, que su ficha enseña aparte. La invitada hizo una que no se lee en el sitio.
     publications[0].participants.add(*members[:2])
-    # Dos libros que firma la misma integrante: su ficha enseña uno tras otro.
+    publications[2].participants.add(guest)
     _book(publications[1], members[0])
-    _book(publications[0], members[0])
+    poem = _book(publications[0], members[0])
+    # De la histórica, en el mismo libro, solo el poema de la parte.
+    former = Contributor.objects.get(slug="historica")
+    publications[0].participants.add(former)
+    poem.authors.add(former)
     WhereToBuy.objects.create(
         publication=publications[0], label="Librería", url="https://example.org/"
     )
@@ -869,7 +875,8 @@ def _book(publication, signer):
     """El libro de una publicación, publicado: la dedicatoria, un epígrafe con su fuente, un
     prólogo sin parte, una parte con su epígrafe y el colofón. Uno de sus poemas está sin
     publicar, así que el índice avisa que es una muestra. Lo publicado lo firma `signer`, en cuya
-    ficha sale el libro, y el poema sale también en las listas, con el libro al lado."""
+    ficha sale el libro, y el poema, que se devuelve, sale también en las listas, con el libro al
+    lado."""
     book = make_edition(
         publication=publication,
         status=EditorialStatus.PUBLISHED,
@@ -893,6 +900,39 @@ def _book(publication, signer):
     make_poem(slug=f"{slug}-ii", title="II", edition=book, part=part, position=30)
     prologue.authors.add(signer)
     poem.authors.add(signer)
+    return poem
+
+
+def _shelf(person, other):
+    """Las publicaciones de una persona, en las formas que toman en su ficha según lo que firma en
+    cada una: el libro más reciente, sin cubierta ni partes, con sus primeros poemas y el botón que
+    abre los demás; uno anterior con una parte y un poema suelto; otro anterior sin partes, con solo
+    el botón; dos que no se leen en el sitio, con cubierta y sin ella; y un libro que es solo de
+    `other`, con tantos poemas suyos que también se pliegan. Todo lo firma con `other`."""
+    for year, hers, cover, stretches in (
+        (2030, True, False, [(None, 9)]),
+        (2029, True, True, [("I. Los bordes", 8), (None, 1)]),
+        (2028, True, True, [(None, 2)]),
+        (2027, True, True, []),
+        (2026, True, False, []),
+        (2025, False, False, [(None, 9)]),
+    ):
+        publication = make_publication(
+            title=f"De {year}",
+            year=year,
+            cover=make_image(f"tapa-{person.slug}-{year}") if cover else None,
+        )
+        publication.participants.add(other, *([person] if hers else []))
+        if not stretches:
+            continue
+        book = make_edition(publication=publication, status=EditorialStatus.PUBLISHED)
+        position = 0
+        for title, count in stretches:
+            part = EditionPart.objects.create(edition=book, title=title) if title else None
+            for _ in range(count):
+                position += 1
+                poem = make_published_poem(edition=book, part=part, position=position)
+                poem.authors.add(person, other)
 
 
 def _panel_books():
@@ -930,7 +970,7 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
     _profile(featured_poem=work["poems"][3])
     next_event, past = _agenda(members)
     _recordings(members, work["poems"], event=past[1])
-    publications = _showcase(members)
+    publications = _showcase(members, guest)
     subscriber = NewsletterSubscriber.objects.create(
         email="ana@example.org",
         token="tok-baja",
@@ -979,6 +1019,11 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
         reverse("community:unsubscribe", args=[subscriber.token]),
     ):
         keep(client.get(url))
+    # Las fichas de una integrante y de quien colabora, con más publicaciones. Van después del
+    # catálogo, que con tres enseña las columnas de una lista corta.
+    for person in (members[2], guest):
+        _shelf(person, members[3])
+        keep(client.get(person.get_absolute_url()))
     keep(client.get("/no-existe/"), status=404)
     pages.append(BeautifulSoup(loader.render_to_string("500.html"), "html.parser"))
 

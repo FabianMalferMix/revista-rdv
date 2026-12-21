@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Prueba de humo en navegador: el sitio en Chrome a 951 px (la ventana del dueño) y a 375 px (un
 // teléfono), con el editor de un texto en el panel; lo que pide cada imagen y el aire antes de
-// los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; la carátula
-// de los registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos
-// del cierre de la portada, de 320 a 1440 px, y las listas del panel, a 951 y a 1440 px. Con los
+// los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; lo que se
+// despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
+// registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
+// cierre de la portada, de 320 a 1440 px, y las listas del panel, a 951 y a 1440 px. Con los
 // guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
 // cumple, y también ante un error de página o de consola (salvo el aviso de `unload` del panel de
 // Django, más abajo), un recurso propio que no carga o una petición a un tercero que nadie pidió.
@@ -1667,15 +1668,16 @@ const CHECKS = [
     widths: [951, 390],
     async run({ page }) {
       // Del borde de abajo de la cabecera (`head`) al título de la primera sección, y si el título
-      // va justo después de la cabecera.
+      // va justo después de la cabecera, solo o abriendo su sección.
       const gapBelow = (head) =>
         page.evaluate((selector) => {
           const top = document.querySelector(selector);
           const title = document.querySelector('main .subhead');
           if (!top || !title) return null;
+          const after = top.nextElementSibling;
           return {
             gap: title.getBoundingClientRect().top - top.getBoundingClientRect().bottom,
-            next: top.nextElementSibling === title,
+            next: after === title || after.firstElementChild === title,
           };
         }, head);
       // La medida: la de la ficha de una integrante, que abre con su retrato.
@@ -1694,6 +1696,66 @@ const CHECKS = [
         !wrong.length,
         `entre el filete y el título hay, en ${wrong.join('; en ')}, y en la ficha de una integrante, ${reference.gap} px`
       );
+    },
+  },
+  {
+    name: 'En la ficha de una persona, abrir y cerrar lo plegado de un libro no mueve su cubierta ni la línea que se pulsa, y abrir una parte no cierra otra',
+    widths: [951, 390],
+    async run({ page }) {
+      // Un libro con partes, cada una tras su línea, y uno sin ellas, que se abre con un botón.
+      for (const route of ['/integrante/fernanda-soto/', '/integrante/paula-miranda/']) {
+        await visit(page, route);
+        const folds = page.locator('.pub-abierta details');
+        const count = await folds.count();
+        expect(count > 0, `${route}: ningún libro tiene nada plegado`);
+        // Dónde quedan, en la ventana, la cubierta y la línea de un plegado; a qué altura de su libro
+        // va la cubierta, que no acompaña a quien baja por el índice, y qué plegados están abiertos.
+        const read = (n) =>
+          folds.evaluateAll(async (all, chosen) => {
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const book = all[chosen].closest('.pub-abierta');
+            const cover = book.querySelector('.pub-abierta-tapa').getBoundingClientRect().top;
+            return {
+              cover,
+              place: cover - book.getBoundingClientRect().top,
+              line: all[chosen].querySelector('summary').getBoundingClientRect().top,
+              open: all.map((fold) => fold.open),
+            };
+          }, n);
+        const arrival = await read(0);
+        expect(!arrival.open.some(Boolean), `${route}: al entrar hay algo desplegado`);
+        // Se abren uno tras otro, sin cerrar ninguno, y después se cierran.
+        const presses = [true, false].flatMap((opens) => [...Array(count).keys()].map((n) => [n, opens]));
+        for (const [n, opens] of presses) {
+          const line = folds.nth(n).locator('summary');
+          const what = `${route}: al ${opens ? 'abrir' : 'cerrar'} «${(await line.innerText()).replace(/\s+/g, ' ')}»`;
+          // La línea, a media ventana: la cubierta queda donde la dejó quien va leyendo el índice. Al
+          // bajar, la cabecera pasa a la cápsula con una transición de vista, que tapa la página
+          // mientras dura y empieza un par de cuadros después de bajar: se pulsa cuando la cabecera
+          // ya es la cápsula y la línea recibe el clic.
+          await line.evaluate((summary) => summary.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          const reachable = () =>
+            line.evaluate((summary) => {
+              const box = summary.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+              return document.documentElement.dataset.barra === 'pildora' && summary.contains(hit);
+            });
+          expect(await until(reachable, 2000), `${what}, la línea no llega a recibir el clic`);
+          const before = await read(n);
+          await line.click();
+          const after = await read(n);
+          const expected = before.open.map((open, i) => (i === n ? opens : open));
+          expect(after.open.join() === expected.join(), `${what}, no cambia solo esa línea`);
+          const moves = {
+            'la cubierta se mueve': after.cover - before.cover,
+            'la línea se mueve': after.line - before.line,
+            'la cubierta está más abajo que al entrar:': after.place - arrival.place,
+          };
+          for (const [fault, px] of Object.entries(moves)) {
+            expect(Math.abs(px) < 0.5, `${what}, ${fault} ${px.toFixed(1)} px`);
+          }
+        }
+      }
     },
   },
   {

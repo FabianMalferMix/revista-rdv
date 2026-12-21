@@ -472,41 +472,48 @@ def test_naming_the_book_of_a_piece_costs_no_query(client, page):
 
 
 @pytest.mark.parametrize("member", [True, False])
-def test_the_books_of_a_person_cost_the_same_with_two_pieces_or_twenty(client, member):
-    """La ficha de una persona enseña cada libro con lo que firma en él: las piezas llegan con su
-    libro, su publicación y su parte en una consulta por clase, y no crecen con los libros."""
+def test_the_publications_of_a_person_cost_the_same_with_one_of_each_or_five(client, member):
+    """La ficha de una persona enseña las publicaciones en que participa, lo que firma en ellas y lo
+    que firma en los libros de otras personas. Las cubiertas, las editoriales, quienes participan,
+    las partes y las firmas llegan cada una en su consulta, y no crecen con las publicaciones ni con
+    las piezas."""
     voice = Contributor.objects.create(slug="voz", display_name="Voz", is_member=member)
-    name = "people:member_detail" if member else "content:contributor_detail"
-    url = reverse(name, args=["voz"])
-    books = [
-        make_edition(
-            status=EditorialStatus.PUBLISHED, publication=make_publication(title=f"Libro {n}")
-        )
-        for n in range(2)
-    ]
-    parts = [
-        EditionPart.objects.create(edition=book, title=f"Parte {n}") for n, book in enumerate(books)
-    ]
 
     def seed(n):
-        # Un poema y un texto en el primer libro; después, de uno y otro, en los dos.
-        kind = make_published_article if n % 2 else make_published_poem
-        book = 0 if n < 2 else n // 2 % 2
-        piece = kind(
-            slug=f"pieza-{n}", title=f"Pieza {n}", edition=books[book], part=parts[book], position=n
-        )
-        piece.authors.add(voice)
+        """Una publicación suya que se lee en el sitio, otra que no y un libro ajeno; en los dos que
+        se leen, un poema y un texto que firma con otra persona, en una parte."""
+        other = Contributor.objects.create(slug=f"otra-{n}", display_name=f"Otra {n}")
+        for name, hers, readable in (
+            ("Libro", True, True),
+            ("Fanzine", True, False),
+            ("Ajeno", False, True),
+        ):
+            slug = f"{name.lower()}-{n}"
+            publication = make_publication(
+                title=f"{name} {n}",
+                cover=make_image(slug),
+                publisher=Publisher.objects.create(slug=slug, name=f"Editorial de {name} {n}"),
+            )
+            publication.participants.add(other, *([voice] if hers else []))
+            if not readable:
+                continue
+            book = make_edition(status=EditorialStatus.PUBLISHED, publication=publication)
+            part = EditionPart.objects.create(edition=book, title=f"Parte de {name} {n}")
+            for make in (make_published_poem, make_published_article):
+                piece = make(title=f"Pieza de {name} {n}", edition=book, part=part)
+                piece.authors.add(voice, other)
 
-    for n in range(2):
-        seed(n)
+    url = voice.get_absolute_url()
+    seed(0)
     SiteProfile.load()
     client.get(url)  # en caliente
-    with CaptureQueriesContext(connection) as two:
+    with CaptureQueriesContext(connection) as one:
         assert client.get(url).status_code == 200
-    for n in range(2, 20):
+    for n in range(1, 5):
         seed(n)
-    with CaptureQueriesContext(connection) as twenty:
+    with CaptureQueriesContext(connection) as five:
         content = client.get(url).content.decode()
-    # Control: la ficha enseña los dos libros y la última pieza.
-    assert "Libro 1" in content and "Pieza 19" in content
-    assert len(twenty) == len(two), "una consulta más por pieza o por libro"
+    # Control: la ficha enseña lo de la última tanda.
+    for shown in ("Libro 4", "Fanzine 4", "Pieza de Libro 4", "Pieza de Ajeno 4", "Otra 4"):
+        assert shown in content, shown
+    assert len(five) == len(one), "una consulta más por publicación o por pieza"

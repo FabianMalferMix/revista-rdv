@@ -78,10 +78,8 @@ def _check(client, views, hidden):
     assert controls, "la superficie no tiene control"
 
 
-def _member():
-    return Contributor.objects.create(
-        slug="integrante", display_name="La Integrante", is_member=True
-    )
+def _member(slug="integrante"):
+    return Contributor.objects.create(slug=slug, display_name="La Integrante", is_member=True)
 
 
 # ── Article y Poem ───────────────────────────────────────────────────────────────────────────
@@ -437,7 +435,8 @@ def _recording_world():
 
 
 def _publication_world():
-    w = SimpleNamespace()
+    w = SimpleNamespace(member=_member("integrante-del-catalogo"))
+    w.guest = Contributor.objects.create(slug="invitada", display_name="La Invitada")
     for position, key, label in (
         (0, "hidden", "oculta"),
         (1, "shown", "visible"),
@@ -451,17 +450,19 @@ def _publication_world():
             position=position,
             year=2024 - position,
         )
+        publication.participants.add(w.member, w.guest)
         setattr(w, key, publication)
     # Dos obras del catálogo: una es la publicación oculta y otra la vecina.
     w.work_of_hidden = Work.objects.create(slug="obra-oculta", title="Obra", publicacion=w.hidden)
     w.work_of_other = Work.objects.create(slug="obra-vecina", title="Obra", publicacion=w.other)
     # La obra de la publicación oculta tiene ficha por una reseña publicada: la ficha existe, y
-    # aun así no puede enseñar la publicación.
+    # aun así no puede enseñar la publicación. La firma la invitada, que así tiene la suya.
     review = Article.objects.create(
         slug="resena-de-la-obra", title="Reseña", body="Texto", status=S.PUBLISHED,
         published_at=timezone.now(),
     )  # fmt: skip
     ReviewedWork.objects.create(article=review, work=w.work_of_hidden)
+    ArticleContributor.objects.create(article=review, contributor=w.guest)
     w.hidden = [w.hidden]
     return w
 
@@ -574,6 +575,8 @@ PUBLICATION_SURFACES = {
     "trayectoria": lambda w: [(reverse("agenda:trayectoria"), [w.other])],
     "sitemap": lambda w: [(reverse("sitemap"), [w.other])],
     "ficha vecina": lambda w: [(w.shown.get_absolute_url(), [w.other])],
+    "ficha de integrante": lambda w: [(w.member.get_absolute_url(), [w.shown, w.other])],
+    "ficha de colaboradora": lambda w: [(w.guest.get_absolute_url(), [w.shown, w.other])],
     "ficha de la obra": lambda w: [
         (reverse("reviews:work_detail", args=[w.work_of_hidden.slug]), []),
         (reverse("reviews:work_detail", args=[w.work_of_other.slug]), [w.other]),

@@ -35,16 +35,17 @@ from apps.content.models import (
     Poem,
     PoemContributor,
     Section,
-    by_book,
 )
 from apps.media.templatetags.images import responsive_img
 from apps.people.models import Contributor
 from apps.people.templatetags.personas import portrait
 from apps.reviews.models import Publisher, Work
-from apps.showcase.models import SiteProfile
+from apps.showcase.models import Publication, SiteProfile
 from apps.showcase.templatetags.publications import cover
 from apps.site import portada
 from apps.site.navigation import site_map, subnav
+from apps.site.person_publications import build_person_publications
+from apps.site.services import participants_prefetch
 from apps.site.templatetags.pie import cierre_pie
 from apps.site.templatetags.portada import portada_img
 from apps.site.templatetags.social import social_meta
@@ -196,6 +197,9 @@ def pieces():
     EditionEpigraph.objects.create(edition=book, text="Epígrafe", source="Fuente")
     part = EditionPart.objects.create(edition=book, title="I", epigraph="Epígrafe de la parte")
     book_poem = make_published_poem(slug="poema-del-libro", edition=book, part=part, position=10)
+    # Lo firman las dos, y el libro es de una: en la ficha de la otra es una pieza de otro libro.
+    book_poem.authors.add(member, other)
+    book.publication.participants.add(member)
     event = make_event(slug="recital", poster=make_image("afiche"))
     for n in range(2):
         article = make_published_article(
@@ -209,8 +213,15 @@ def pieces():
         poem = make_published_poem(slug=f"poema-{n}", recording=recording)
         PoemContributor.objects.create(poem=poem, contributor=member)
     article = Article.objects.published().for_row().first()
+    publication = make_publication(
+        slug="libro",
+        cover=make_image("tapa"),
+        publisher=Publisher.objects.create(slug="editorial", name="Editorial"),
+    )
+    publication.participants.add(member, other)
     return {
         "member": member,
+        "other": other,
         "article": article,
         "poem": Poem.objects.published().for_row().first(),
         "articles": Paginator(Article.objects.published().for_row(), 1).get_page(1),
@@ -220,10 +231,8 @@ def pieces():
         "event": event,
         # Sin póster: la placa del reproductor lleva la carátula.
         "recording": make_recording(event=event),
-        "publication": make_publication(
-            slug="libro",
-            cover=make_image("tapa"),
-            publisher=Publisher.objects.create(slug="editorial", name="Editorial"),
+        "publication": Publication.objects.prefetch_related(participants_prefetch()).get(
+            pk=publication.pk
         ),
         "profile": SiteProfile.load(),
         "tirada": portada.build_tirada(SiteProfile.load()),
@@ -242,7 +251,6 @@ SAMPLES = {
         "nivel": 3,
         "sin_firma_de": x["member"],
         "miniaturas": "miniatura-obra",
-        "en_su_libro": True,
     },
     "partials/_poem_card.html": lambda x: {
         "p": x["poem"],
@@ -250,12 +258,29 @@ SAMPLES = {
         "sin_cejilla": True,
         "versos": 3,
         "sin_firma_de": x["member"],
-        "en_su_libro": True,
     },
-    "partials/_libros_de_persona.html": lambda x: {
-        "piezas": by_book([x["book_poem"]], []),
-        "nivel": 3,
-        "sin_firma_de": x["member"],
+    "partials/_publicaciones_de_persona.html": lambda x: {
+        "publications": build_person_publications(x["member"]),
+        "person": x["member"],
+        "reading": True,
+    },
+    "partials/_publicacion_abierta.html": lambda x: {
+        "item": build_person_publications(x["member"]).opened[0],
+        "person": x["member"],
+        "reading": True,
+    },
+    "partials/_indice_de_persona.html": lambda x: {
+        "index": build_person_publications(x["member"]).opened[0].index,
+        "person": x["member"],
+    },
+    "partials/_lineas_de_piezas.html": lambda x: {
+        "pieces": [x["book_poem"]],
+        "person": x["member"],
+    },
+    "partials/_boton_de_piezas.html": lambda x: {"pieces": [x["book_poem"]]},
+    "partials/_piezas_de_otros_libros.html": lambda x: {
+        "pieces": build_person_publications(x["other"]).elsewhere.pieces,
+        "person": x["other"],
     },
     "partials/_article_list.html": lambda x: {
         "articles": x["articles"],
@@ -306,6 +331,7 @@ SAMPLES = {
         "pub": x["publication"],
         "piezas": 1,
         "tapas": "tapa-editorial",
+        "person": x["member"],
     },
     "partials/_responsive_img.html": lambda x: responsive_img(
         x["member"].photo, sizes="96px", css_class="retrato"

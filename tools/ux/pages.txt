@@ -2,6 +2,8 @@
 home            /                                              ancho
 integrantes     /integrantes/                                  ancho
 integrante      /integrante/fernanda-soto/
+integrante-2    /integrante/paula-miranda/
+colaborador     /colaborador/diego-salinas/
 registros       /registros/
 registro        /registro/recital-nuevas-voces/
 publicaciones   /publicaciones/                                ancho

@@ -16,14 +16,12 @@
                     tope de letras (`adelanto`): los versos larguísimos o la prosa no llenan
                     la portada
      sin_firma_de   la persona de la ficha: su firma no se repite en cada fila
-     en_su_libro    la fila va en el bloque de su libro, que ya lo nombra y dice su año: sin el
-                    libro al lado del título ni la fecha
 {% endcomment %}
 <li class="article-card fila fila--poema">
-  {% if p.published_at and not en_su_libro %}<time class="meta fila-fecha" datetime="{{ p.published_at|date:'Y-m-d' }}">{{ p.published_at|date:"j M Y" }}</time>{% endif %}
+  {% if p.published_at %}<time class="meta fila-fecha" datetime="{{ p.published_at|date:'Y-m-d' }}">{{ p.published_at|date:"j M Y" }}</time>{% endif %}
   <div class="fila-cuerpo">
     {% if not sin_cejilla %}<span class="kicker">Poema</span>{% endif %}
-    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ p.get_absolute_url }}">{% if en_su_libro %}{{ p.title }}{% else %}{% piece_title p %}{% endif %}</a></h{{ nivel }}>
+    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ p.get_absolute_url }}">{% piece_title p %}</a></h{{ nivel }}>
     {% if versos %}
       {% with lineas=p.body|adelanto:versos %}{% if lineas %}<p class="fila-verso fila-versos">{% for v in lineas %}<span>{{ v }}</span>{% endfor %}</p>{% endif %}{% endwith %}
     {% else %}

@@ -1,0 +1,46 @@
+{% comment %}
+   Las publicaciones en la ficha de una persona: abiertas, las que se leen en el sitio (o, si no
+   hay ninguna, la más reciente); las demás en que participa, en cubiertas pequeñas; y aparte, lo
+   que firma en los libros de otras personas, que no son suyos: si es mucho, tras un botón, como
+   en el índice de un libro. Cada bloque sale solo si tiene qué enseñar.
+
+   Parámetros (se incluye con `only`):
+     publications   lo que reúne `build_person_publications` (obligatorio), en
+                    apps/site/person_publications.py
+     person         la persona de la ficha (obligatorio): su nombre no se repite entre los demás
+     reading        si la ficha va en el carril de lectura (obligatorio), más estrecho que el
+                    ancho: de eso depende lo que mide cada cubierta
+{% endcomment %}
+{% if publications.opened %}
+  <section>
+    <h2 class="subhead">Publicaciones</h2>
+    {% for item in publications.opened %}
+      {% include "partials/_publicacion_abierta.html" with item=item person=person reading=reading only %}
+    {% endfor %}
+    {% if publications.others %}
+      <ul class="pubs-chicas">
+        {% for pub in publications.others %}
+          {% include "partials/_publication_card.html" with pub=pub piezas=publications.others|length tapas=reading|yesno:"tapa-chica-lectura,tapa-chica" person=person only %}
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+{% endif %}
+{% with elsewhere=publications.elsewhere %}
+  {% if elsewhere.pieces %}
+    <section>
+      <h2 class="subhead">En otros libros</h2>
+      {% for stretch in elsewhere.in_sight %}
+        {% include "partials/_piezas_de_otros_libros.html" with pieces=stretch.pieces person=person only %}
+      {% endfor %}
+      {% if elsewhere.folded %}
+        <details class="mas-piezas">
+          {% include "partials/_boton_de_piezas.html" with pieces=elsewhere.pieces only %}
+          {% for stretch in elsewhere.folded %}
+            {% include "partials/_piezas_de_otros_libros.html" with pieces=stretch.pieces person=person only %}
+          {% endfor %}
+        </details>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endwith %}

@@ -15,14 +15,12 @@
      sin_firma_de   la persona de la ficha: su firma no se repite en cada fila
      miniaturas     el nombre de lo que mide la miniatura en `{% sizes %}`, si no es el de
                     una lista que llena su carril
-     en_su_libro    la fila va en el bloque de su libro, que ya lo nombra y dice su año: sin el
-                    libro al lado del título ni la fecha
 {% endcomment %}
 <li class="article-card fila{% if a.cover_image %} fila--con-miniatura{% endif %}">
-  {% if a.published_at and not en_su_libro %}<time class="meta fila-fecha" datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}
+  {% if a.published_at %}<time class="meta fila-fecha" datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}
   <div class="fila-cuerpo">
     {% include "partials/_cejilla_de_texto.html" with a=a only %}
-    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}">{% if en_su_libro %}{{ a.title }}{% else %}{% piece_title a %}{% endif %}</a></h{{ nivel }}>
+    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}">{% piece_title a %}</a></h{{ nivel }}>
     {% if a.subtitle %}<p class="dek">{{ a.subtitle }}</p>{% endif %}
   </div>
   <p class="meta fila-pie">

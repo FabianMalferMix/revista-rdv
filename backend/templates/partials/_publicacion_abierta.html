@@ -1,0 +1,32 @@
+{% load images joined personas publications %}
+{% comment %}
+   Una publicación abierta en la ficha de una persona: su cubierta, qué es, su título, con quién
+   la hizo, su sinopsis y, si se lee en el sitio, lo que la persona firma en ella. La cubierta
+   lleva adonde el título, que ya la nombra: ni se anuncia ni se para en ella el teclado.
+
+   Parámetros (se incluye con `only`):
+     item      la publicación (obligatorio), con el índice de lo que la persona firma en ella:
+               un `OpenPublication` (apps/site/person_publications.py)
+     person    la persona de la ficha (obligatorio): «con…» nombra a los demás
+     reading   si la ficha va en el carril de lectura (obligatorio): la cubierta mide menos
+{% endcomment %}
+{% with pub=item.publication index=item.index %}
+  <article class="pub-abierta{% if item.older %} pub-abierta--anterior{% elif not index %} pub-abierta--sin-indice{% endif %}" aria-labelledby="publicacion-{{ pub.pk }}">
+    <a class="pub-abierta-tapa" href="{{ pub.get_absolute_url }}" tabindex="-1" aria-hidden="true">
+      {% if item.older %}{% sizes "tapa-anterior" as sizes %}{% elif index %}{% sizes reading|yesno:"tapa-abierta-lectura,tapa-abierta" as sizes %}{% else %}{% sizes reading|yesno:"tapa-sin-indice-lectura,tapa-sin-indice" as sizes %}{% endif %}
+      {% cover pub sizes css_class="ficha-cubierta" decorative=True %}
+    </a>
+    <div class="pub-abierta-texto">
+      <p class="meta">{% joined %}{{ pub.get_kind_display }}{% part %}{% if pub.year %}{{ pub.year }}{% endif %}{% part %}{% if pub.publisher %}{{ pub.publisher.name }}{% endif %}{% endjoined %}</p>
+      <h3 class="pub-abierta-titulo" id="publicacion-{{ pub.pk }}"><a href="{{ pub.get_absolute_url }}">{{ pub.title }}</a></h3>
+      {% firmas_sin pub.participants.all person as companions %}
+      {% if companions %}<p class="meta">con {% people_names companions %}</p>{% endif %}
+      {% if pub.synopsis %}<p class="pub-abierta-sinopsis">{{ pub.synopsis|truncatewords:40 }}</p>{% endif %}
+    </div>
+    {% if index %}
+      <div class="pub-abierta-indice">
+        {% include "partials/_indice_de_persona.html" with index=index person=person only %}
+      </div>
+    {% endif %}
+  </article>
+{% endwith %}

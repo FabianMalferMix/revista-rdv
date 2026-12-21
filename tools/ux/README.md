@@ -121,6 +121,8 @@ guiones ejecutándose de verdad. Comprueba que:
 - a 951 y a 390 px, en las fichas de una obra, una editorial, un autor y quien colabora, entre el
   filete de la cabecera y el título de la primera sección queda el aire que hay en la ficha de una
   integrante entre su cabecera y su primera sección;
+- a 951 y a 390 px, en la ficha de una persona, abrir y cerrar las partes de un libro, o el botón de
+  uno sin partes, no mueve la cubierta ni la línea que se pulsa, y abrir una parte no cierra otra;
 - a 951 y a 390 px, antes del título de cada sección del dossier, también «Contacto», y en la
   agenda sin fechas antes de «Lo más reciente», queda el mismo aire;
 - con el foco, cada botón y cada pieza con caja propia (el salto al contenido, las etiquetas, los
