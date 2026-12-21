@@ -3,8 +3,8 @@
 Fuera de su libro, una pieza lleva el nombre del libro al lado del título, «I · Nombre del libro»:
 en las filas de las listas y de las colecciones, en la búsqueda, en la página de un registro, en la
 tirada y en el poema destacado de la portada, en las puertas a las vecinas por fecha y en el RSS.
-Una pieza suelta se nombra solo por su título. La ficha de una persona enseña cada libro aparte,
-con lo que firma en él en el orden del libro y bajo su parte; en sus listas por fecha, lo suelto.
+Una pieza suelta se nombra solo por su título. En la ficha de una persona, lo que firma en un libro
+va dentro de él (tests/site/test_person_publications.py).
 """
 
 from datetime import timedelta
@@ -19,7 +19,6 @@ from apps.content.models import (
     Collection,
     CollectionArticle,
     CollectionPoem,
-    Edition,
     EditionPart,
     EditorialStatus,
 )
@@ -40,7 +39,6 @@ from tests.factories import (
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
 BOOK = "Nombre del libro"
-INDEX_URL = f"/publicacion/nombre-del-libro/#{Edition.INDEX_ANCHOR}"
 # Lo que dicen las dos piezas: la búsqueda las encuentra por esta palabra.
 WORD = "salitre"
 
@@ -216,95 +214,3 @@ def test_the_feed_names_the_book_of_a_text(client, pieces):
     channel = ElementTree.fromstring(client.get(reverse("feed")).content).find("channel")
     titles = [item.findtext("title") for item in channel.findall("item")]
     assert sorted(titles) == ["Crónica", f"Prólogo · {BOOK}"]
-
-
-def _section(page, title):
-    """La sección de la ficha con ese título."""
-    return next(h2.parent for h2 in page.select("h2.subhead") if h2.get_text() == title)
-
-
-def _book_with_a_poem(person, title, year, status=S.PUBLISHED):
-    """Otro libro, con un poema que firma esa persona: «Uno de» y el título del libro."""
-    slug = title.lower()
-    book = make_edition(
-        publication=make_publication(slug=slug, title=title, year=year, kind="libro"),
-        status=status,
-    )
-    make_published_poem(slug=f"{slug}-uno", title=f"Uno de {title}", edition=book).authors.add(
-        person
-    )
-
-
-def test_the_page_of_a_person_shows_each_book_apart_with_her_pieces_in_its_order(
-    client, ana, pieces
-):
-    # Del año más reciente al más antiguo y, en un mismo año, por título: «Agua», del año de
-    # «Nombre del libro» y hecho después, va antes. El libro sin año va al final, y el libro sin
-    # publicar no sale.
-    _book_with_a_poem(ana, "Agua", 2024)
-    _book_with_a_poem(ana, "Bruma", 2020)
-    _book_with_a_poem(ana, "Ceniza", None)
-    _book_with_a_poem(ana, "Oculto", 2025, status=S.DRAFT)
-    beto = Contributor.objects.create(slug="beto", display_name="Beto")
-    pieces["prologo"].authors.add(beto)
-
-    page = soup(client, reverse("people:member_detail", args=["ana"]))
-    books = _section(page, "Libros").select(".libro-de-persona")
-    assert [book.h3.get_text() for book in books] == ["Agua", BOOK, "Bruma", "Ceniza"]
-    assert [book.select_one(".meta").get_text() for book in books] == [
-        "Libro · 2024",
-        "Libro · 2024",
-        "Libro · 2020",
-        "Libro",
-    ]
-    first = books[1]
-    assert first.h3.a["href"] == INDEX_URL
-    # En el orden del libro, bajo su parte, sin el libro al lado ni la fecha.
-    assert [label.get_text() for label in first.select(".libro-de-persona-parte")] == [
-        "I. Los bordes",
-        "II. El centro",
-    ]
-    assert _rows(first) == [("Prólogo", None), ("I", None), ("I", None)]
-    assert first.select("time") == []
-    # Bajo el título del libro, en h3, cada pieza va en h4.
-    assert [row.name for row in first.select(".fila-titulo")] == ["h4", "h4", "h4"]
-    # Su firma no se repite en cada fila; la de quien firma con ella, sí.
-    assert [link.get_text() for link in first.select(".fila-pie a")] == ["Beto"]
-    assert _rows(books[2]) == [("Uno de Bruma", None)]
-    # En sus listas por fecha, solo lo suelto, con su fecha.
-    poems = _section(page, "Poemas")
-    assert _rows(poems) == [("Marea", None)]
-    assert poems.select("time")
-    assert _rows(_section(page, "Textos")) == [("Crónica", None)]
-    assert "Uno de Oculto" not in page.get_text()
-
-
-def test_two_books_with_the_same_title_and_year_keep_their_pieces_apart(client, ana):
-    """Dos libros del mismo título y del mismo año van cada uno en su bloque, el que se hizo
-    primero antes, aunque las posiciones de sus piezas se intercalen."""
-    for n, poems in enumerate([[(10, "Uno"), (30, "Tres")], [(20, "Dos"), (40, "Cuatro")]]):
-        book = make_edition(
-            publication=make_publication(slug=f"agua-{n}", title="Agua", year=2024),
-            status=S.PUBLISHED,
-        )
-        for position, title in poems:
-            make_published_poem(
-                slug=f"agua-{n}-{position}", title=title, edition=book, position=position
-            ).authors.add(ana)
-    books = soup(client, reverse("people:member_detail", args=["ana"])).select(".libro-de-persona")
-    assert [_rows(book) for book in books] == [
-        [("Uno", None), ("Tres", None)],
-        [("Dos", None), ("Cuatro", None)],
-    ]
-
-
-def test_the_page_of_a_collaborator_shows_the_books_she_signs_in(client, pieces):
-    guest = Contributor.objects.create(slug="invitada", display_name="Invitada")
-    for key in ("prologo", "i"):
-        pieces[key].authors.add(guest)
-    page = soup(client, reverse("content:contributor_detail", args=["invitada"]))
-    books = page.select(".libro-de-persona")
-    assert [book.h3.get_text() for book in books] == [BOOK]
-    assert _rows(books[0]) == [("Prólogo", None), ("I", None)]
-    # Sin nada suelto, la ficha no tiene listas por fecha.
-    assert [h2.get_text() for h2 in page.select("h2.subhead")] == ["Libros"]

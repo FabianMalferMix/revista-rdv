@@ -4,6 +4,7 @@ from django.views.decorators.http import require_safe
 
 from apps.people.models import Contributor, url_for_person
 from apps.reviews.models import Work
+from apps.site.person_publications import build_person_publications
 from apps.site.pie import book_neighbors, vecinos
 from config import publishing
 from config.pagination import paginate
@@ -17,7 +18,6 @@ from .models import (
     Poem,
     Section,
     Tag,
-    by_book,
 )
 
 
@@ -105,17 +105,17 @@ def contributor_detail(request, slug):
     if contributor.is_member:
         # URL canónica única por persona: el integrante vive en su perfil rico.
         return redirect(url_for_person(slug, is_member=True))
-    # Lo que firma en un libro va en el bloque de su libro; lo suelto, en sus listas por fecha.
-    poems = Poem.objects.published().for_row().filter(authors=contributor)
-    articles = Article.objects.published().for_row().filter(authors=contributor)
+    # Lo que firma en un libro va con sus publicaciones; lo suelto, en sus listas por fecha.
+    poems = Poem.objects.published().loose().for_row().filter(authors=contributor)
+    articles = Article.objects.published().loose().for_row().filter(authors=contributor)
     return render(
         request,
         "content/contributor_detail.html",
         {
             "contributor": contributor,
-            "books": by_book(poems.in_books(), articles.in_books()),
-            "poems": poems.loose(),
-            "articles": paginate(request, articles.loose()),
+            "publications": build_person_publications(contributor),
+            "poems": poems,
+            "articles": paginate(request, articles),
         },
     )
 

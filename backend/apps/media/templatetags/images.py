@@ -90,7 +90,26 @@ SIZES = {
         ],
         _column(A_LA_VISTA, 12, f"({LANE} - 256px)"),
     ),
+    # Las cubiertas de la ficha de una persona: la de una publicación abierta (`--cubierta` en
+    # `.pub-abierta`), con índice, sin él y de un libro anterior, y las demás (`.pubs-chicas`), en
+    # columnas con 24 px entre ellas. La ficha de quien colabora va en el carril de lectura
+    # (`-lectura`), donde ni crecen ni caben más por fila.
+    "tapa-abierta": ([(below(PHONE), "104px"), (below(TIRADA_WIDE), "260px")], "320px"),
+    "tapa-abierta-lectura": ([(below(PHONE), "104px")], "260px"),
+    "tapa-anterior": ([(below(PHONE), "76px")], "120px"),
+    "tapa-chica": (
+        [
+            (below(PHONE), "144px"),
+            (below(OBRA_WIDE), _column(4, 24)),
+            (below(TIRADA_WIDE), _column(5, 24)),
+            (from_cut(CARRIL_WIDE), _column(6, 24, LANE_FROM_CARRIL)),
+        ],
+        _column(6, 24),
+    ),
+    "tapa-chica-lectura": ([(below(PHONE), "144px")], _column(4, 24, CONTENT_LANE)),
     "tapa-estante": ([(below(PHONE), "160px"), (from_cut(ESTANTE_WIDE), "270px")], "200px"),
+    "tapa-sin-indice": ([(below(PHONE), "104px"), (below(TIRADA_WIDE), "200px")], "260px"),
+    "tapa-sin-indice-lectura": ([(below(PHONE), "104px")], "200px"),
 }
 
 

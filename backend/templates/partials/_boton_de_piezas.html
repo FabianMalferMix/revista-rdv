@@ -1,0 +1,7 @@
+{% load piece_words %}
+{% comment %}
+   El botón de un `.mas-piezas`: cerrado dice qué hay en la lista entera; abierto, cómo volver.
+
+   Parámetros (se incluye con `only`):
+     pieces   todas las piezas de la lista (obligatorio), también las que ya están a la vista
+{% endcomment %}<summary class="btn"><span class="si-cerrado">Ver {{ pieces|every_piece_in_words }}</span><span class="si-abierto">Mostrar menos</span></summary>

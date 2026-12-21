@@ -270,10 +270,19 @@ primer libro): `year`, `title`, `description`. Si no, la trayectoria se deriva d
   una pieza suelta y en el RSS. Con marcado lo pinta `{% piece_title %}`
   (`apps/content/templatetags/piece_title.py`), con el libro en letra fina y más clara; en texto
   plano, `title_with_book`. Esas consultas traen el libro en la misma consulta (`with_book()`, que
-  `for_row()` incluye). La ficha de una persona enseña cada libro aparte, bajo «Libros»: un bloque
-  por libro, del año más reciente al más antiguo, que enlaza a su índice y enseña lo que la persona
-  firma en él en el orden del libro y bajo su parte (`by_book()`), sin fecha ni libro en cada fila.
-  Sus listas de «Poemas» y «Textos» quedan para lo suelto (`loose()`; lo de un libro, `in_books()`).
+  `for_row()` incluye).
+- **Las publicaciones, en la ficha de una persona.** Las dos fichas (`/integrante/` y
+  `/colaborador/`) enseñan las publicaciones del catálogo en que la persona participa y, aparte,
+  «En otros libros», lo que firma en uno en el que no participa, con el nombre de su gente (D43).
+  Las reúne `build_person_publications()`, en `apps/site/person_publications.py`, y las pinta
+  `partials/_publicaciones_de_persona.html`. Van abiertas, con lo que la persona firma en ellas, las
+  que se leen en el sitio; si no hay ninguna, la más reciente, sin índice. El constructor decide qué
+  queda a la vista, para que un libro largo no aleje el resto de la ficha: hasta ocho piezas
+  (`WHOLE_INDEX`), todas; con más, las de cada parte esperan tras su nombre, y de las que no van en
+  ninguna se ven las cinco primeras (`FIRST_PIECES`), también en «En otros libros». Los libros que
+  siguen al primero van más pequeños y plegados. Lo plegado son `<details>`, que se abren sin
+  JavaScript. Las listas de «Poemas» y «Textos» de la ficha quedan para lo suelto (`loose()`; lo de
+  un libro, `in_books()`).
 
 ## 8. El dossier / kit de prensa (pieza clave)
 

@@ -1,6 +1,6 @@
 # Cómo retomar el barrido manual (traspaso entre equipos)
 
-Estado a **2026-12-17**. Este documento existe para poder continuar el barrido de
+Estado a **2026-12-21**. Este documento existe para poder continuar el barrido de
 `guia-pruebas-manuales.md` en otra máquina sin releer el historial.
 
 ---
@@ -30,8 +30,9 @@ prueba automática podía ver, entre ellos `admin-acciones-por-rol`, `fix-dimens
 
 **Después, el rediseño UX/UI** (25 pasos, del 2026-10-08 al 2026-10-14; su plan sigue en git:
 `git show 38fdf03:docs/plan-ejecucion-ux.md`) cambió el sitio público, y la tanda 12 sumó
-§5.5 (los libros) y §5.6 (las listas del panel). La guía tiene ahora **151 casillas, y
-las 151 están comprobadas**.
+§5.5 (los libros) y §5.6 (las listas del panel). El 2026-12-21, las publicaciones en la ficha
+de cada persona (B131) sumaron cuatro casos en §1.3 y cambiaron uno de §5.5. La guía tiene
+ahora **155 casillas, y las 155 están comprobadas**.
 
 **El 2026-12-17 se comprobaron 45** con un navegador automático (Playwright, con el Chrome del
 sistema), a 951 px y a 390 px, en una copia aislada de la base de desarrollo: otra base, su
@@ -45,6 +46,10 @@ dispositivo de Chrome, porque el desarrollo solo escucha en el propio equipo). C
 seis, y dejaron dos tickets: B129, porque los números bajo los pliegos de la tirada no le sirven
 a quien navega, y B130, porque las palabras grandes de los sellos del cierre no caben y se
 cortan.
+
+**Los cinco de B131** se recorrieron frase por frase con el mismo navegador automático, a 951 px
+y a 390 px, sobre los datos de desarrollo; «Libro de prueba», el libro de §5.5, dentro de una
+transacción que se deshizo.
 
 | Bloque | Estado |
 |---|---|
