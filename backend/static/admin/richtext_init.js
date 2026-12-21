@@ -25,6 +25,13 @@ window.addEventListener("load", () => {
         "undo redo | h2 h3 | bold italic | bullist numlist | blockquote link | removeformat",
       height: 480,
       branding: false,
+      // Sus textos están en richtext_es.js.
+      language: "es",
+      // El cuadro del enlace pide solo lo que se guarda. Abrirlo en otra ventana necesita el
+      // atributo target, y enlazar a un título del texto, un id en ese título: validElements no
+      // admite ninguno de los dos.
+      link_target_list: false,
+      typeahead_urls: false,
       // Sin clave de licencia, TinyMCE pide un complemento de licencias que no viene en el
       // paquete y deja el editor deshabilitado. «gpl» declara el uso bajo la GPL v2 o posterior
       // (NOTICE.md), y el editor la acepta sin consultar la red.

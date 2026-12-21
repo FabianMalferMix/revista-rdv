@@ -540,6 +540,23 @@ recuerde si abriste o cerraste el menú:
       lado** de la tabla, como antes.
 - [x] En el teléfono, como siempre: sin menú y con el filtro bajo la tabla.
 
+### 5.7 El editor de los artículos y las páginas
+
+Con `editora`, abre un artículo y ve a «Cuerpo». Al terminar, sal sin guardar.
+
+- [x] Pasa el ratón por los botones. Cada uno dice qué hace y, si lo tiene, su atajo: «Deshacer
+      (Ctrl+Z)», «Título 2 (Shift+Alt+2)», «Negrita (Ctrl+B)», «Lista con viñetas», «Cita»,
+      «Insertar o editar un enlace (Ctrl+K)», «Quitar el formato».
+- [x] Selecciona una palabra y pulsa el botón del enlace. El cuadro «Insertar o editar un enlace»
+      pide «Dirección», «Texto del enlace» y «Texto al pasar el cursor». Escribe `www.ejemplo.cl`
+      en «Dirección» y pulsa **Aceptar**: pregunta si le añade «https://» al principio. Pulsa **Sí**.
+- [x] Botón derecho sobre ese enlace: «Enlace…», «Quitar el enlace» y «Abrir el enlace». Pulsa
+      **Enlace…**: la dirección es `https://www.ejemplo.cl`.
+- [x] Arrastra un archivo de tu equipo hasta los botones: «Aquí no se puede soltar un archivo. Las
+      fotos se suben en Recursos.»
+- [x] Estrecha la ventana hasta que los botones no quepan: los que sobran quedan tras el de los
+      tres puntos, «Más botones».
+
 ---
 
 ## 6. Medios

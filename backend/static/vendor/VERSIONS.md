@@ -43,7 +43,9 @@ publicado en npm.
   (`DOMPurify.version` y su aviso `@license`), y la misma que nombran la cabecera de
   `tinymce.min.js` y su `notices.txt`. Al actualizarlo, comprobar que su `license.md` sigue
   ofreciendo la GPL (la prueba lo exige), que el editor abre habilitado y sin avisos en la
-  consola, y poner aquí la versión de DOMPurify que trae (la prueba la compara con el código).
+  consola, y poner aquí la versión de DOMPurify que trae (la prueba la compara con el código). Sus
+  textos en castellano están en `static/admin/richtext_es.js`: si la versión nueva añade, cambia o
+  deja de usar alguno, la prueba de humo del panel (`tools/ux/browser-smoke.js`) dice cuál.
 
 ## Licencias
 
