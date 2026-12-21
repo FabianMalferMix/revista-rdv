@@ -72,3 +72,9 @@ repositorio que se declara propietario: está documentado allí.
   de seguridad de la 8.11.1 (un XSS guardado con un `iframe` cuya dirección lleva un `data:`, y
   `iframe` y medios que se saltaban `sandbox_iframes`) y DOMPurify 3.5.0, que esta vez también
   nombran la cabecera y `notices.txt`.
+- **2026-12-21** — TinyMCE 8.11.1 → 8.12.0, con `update.py`. Los 14 archivos conservan sus
+  rutas, y su `license.md` y su `notices.txt` no cambian: sigue ofreciendo la GPL v2 o posterior y
+  trae la misma DOMPurify 3.5.0. Según su lista de cambios, no trae arreglos de seguridad, sino
+  correcciones y mejoras para lectores de pantalla (el diálogo del enlace dice ahora cuántas
+  direcciones sugiere). «Deshacer» separa lo escrito de lo borrado. Los menús y la barra lateral
+  que suma no salen en el editor del panel, que va sin menú y con su propia barra de botones.

@@ -11,8 +11,8 @@
   },
   "tinymce": {
     "package": "tinymce",
-    "version": "8.11.1",
-    "integrity": "sha512-R4OgKA0GPBNK9ct6jNamgjeexs8BV/MTdwJnO/+0KT9zNBQ2+HS+KjM6NWihge4TMuLd3YEBq+nlVOK5EK6gCA==",
+    "version": "8.12.0",
+    "integrity": "sha512-BKCi9fov+5Vy1pqxI90VMrLfLBugfb+ESm6RNuT3grfytp6A80ztrNpej29Ul1rjkCNbFMwbkgpiNJ1B2hnwDg==",
     "source": "",
     "target": "tinymce-{version}/",
     "files": {
@@ -22,14 +22,14 @@
       "notices.txt": "faaa1db24b2ff3052fb2c3a763629a6e1aba80dfd9a9cab264e656b7cd5b3bfe",
       "plugins/autolink/plugin.min.js": "e8e83eb921703b6fdc888e891b03d6edfa6226c93b2bfa2bb5a36a55bdbecffc",
       "plugins/link/plugin.min.js": "c70a100bfad19fe02cbcf2ce016cd858c606920fd2d9d30df58fe2d3b9c76437",
-      "plugins/lists/plugin.min.js": "8de4c83a76279de8a50833c6c0d8e2f55e057e33159a9b511994f7af8acbca97",
+      "plugins/lists/plugin.min.js": "7274569154e5f946c2527390f088a93781ffcb2419559fec52251500982bade3",
       "skins/content/default/content.min.css": "8fbc7f18efefe59b8b7d692d25e0c4283aa4100eaba292e1cdda0cd32e20fc88",
-      "skins/ui/oxide/content.inline.min.css": "17de5083cf3b487d0eee1e9533af381d03ba6bb712f9d6643083dbe8fc869304",
-      "skins/ui/oxide/content.min.css": "eae99a867b594161b3974966772d04191abde5800111f8b69944f9ea72e9374c",
-      "skins/ui/oxide/skin.min.css": "3f6e1604c5c4fd78c908f1045a8c20d2e527244386b341871dce90a8627766cc",
-      "skins/ui/oxide/skin.shadowdom.css": "059129c8669b433ed627232748a76f8187ada00c84fb07f29c772fbe2190c848",
-      "themes/silver/theme.min.js": "4b8b90ba8a50bb90c1e821b87289c38cd006584a542589a71d395d7b107132e2",
-      "tinymce.min.js": "7749b2e651e6945869541dc1deb456ac91a74c6430ec8494cbe8f60a0fc8adc8"
+      "skins/ui/oxide/content.inline.min.css": "01421414490a5e0153f7f3351938655c4d29610387c93def609d973b4794935c",
+      "skins/ui/oxide/content.min.css": "d55c3e6b26ee221d6e7fc8f21068e18655697703bcfd74739f7d8022110b1347",
+      "skins/ui/oxide/skin.min.css": "22048a8108445ec1b8458c98669100b048c1c02367dbd190eb061a443e28e1f5",
+      "skins/ui/oxide/skin.shadowdom.css": "2a88f29263e3036a471d41fc9c91b850a41cc1faf78a3c7cac21036b210a2c44",
+      "themes/silver/theme.min.js": "a2528c86f2d832a741eeacd6d6764d0126f792cf1b1b763063d2125ede5cadda",
+      "tinymce.min.js": "beee6721197ae2534190158cb0ea1e7872f46b8025cd9b47cffe2783f3d4cba5"
     }
   }
 }
