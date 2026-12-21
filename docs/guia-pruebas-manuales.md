@@ -548,12 +548,22 @@ Con `editora`, abre un artículo y ve a «Cuerpo». Al terminar, sal sin guardar
       (Ctrl+Z)», «Título 2 (Shift+Alt+2)», «Negrita (Ctrl+B)», «Lista con viñetas», «Cita»,
       «Insertar o editar un enlace (Ctrl+K)», «Quitar el formato».
 - [x] Selecciona una palabra y pulsa el botón del enlace. El cuadro «Insertar o editar un enlace»
-      pide «Dirección», «Texto del enlace» y «Texto al pasar el cursor». Escribe `www.ejemplo.cl`
-      en «Dirección» y pulsa **Aceptar**: pregunta si le añade «https://» al principio. Pulsa **Sí**.
+      pide «Dirección», «Texto del enlace» y «Texto al pasar el cursor». Escribe `ejemplo.cl/poema`
+      en «Dirección» y pulsa **Aceptar**.
 - [x] Botón derecho sobre ese enlace: «Enlace…», «Quitar el enlace» y «Abrir el enlace». Pulsa
-      **Enlace…**: la dirección es `https://www.ejemplo.cl`.
-- [x] Arrastra un archivo de tu equipo hasta los botones: «Aquí no se puede soltar un archivo. Las
-      fotos se suben en Recursos.»
+      **Enlace…**: la dirección es `https://ejemplo.cl/poema`. Cámbiala por `/textos/` y pulsa
+      **Aceptar**: si lo abres otra vez, sigue en `/textos/`.
+- [x] Escribe un correo en «Dirección», por ejemplo `revista@ejemplo.cl`, y pulsa **Aceptar**:
+      pregunta si le añade «mailto:» al principio. Pulsa **Sí**.
+- [x] Arrastra una foto de tu equipo hasta el texto. No entra: «Aquí no se puede soltar un archivo.
+      Las fotos se suben en Recursos.» Cierra el aviso y arrastra un PDF hasta los botones: el mismo
+      aviso.
+- [x] Copia una captura de pantalla y pégala en el texto (Ctrl+V). No entra: «Las fotos no se pueden
+      pegar aquí: se suben en Recursos.»
+- [x] Escribe una falta, por ejemplo «vuelbe», y un espacio: el navegador la subraya. En Chrome, el
+      español tiene que estar en los idiomas de `chrome://settings/languages` y encendido, en la misma
+      página, en la lista del corrector. Si no está entre los idiomas, el editor no subraya nada.
+- [ ] Botón derecho sobre esa palabra: el menú del navegador, con las sugerencias, copiar y pegar.
 - [x] Estrecha la ventana hasta que los botones no quepan: los que sobran quedan tras el de los
       tres puntos, «Más botones».
 
