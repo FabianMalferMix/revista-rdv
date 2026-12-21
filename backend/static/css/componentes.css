@@ -10,7 +10,7 @@ a:hover{text-decoration-thickness:2px}
 .brand,
 .index-head h1, .article h1, .poem h1, .dossier-head h1, .dossier-doc h3, .ficha-texto h1, .lectura-firmas a, .pie-entidad a,
 .lectura-firmas .sin-enlace, .pie-entidad .sin-enlace,
-.fila-titulo, .featured h2, .next-event h2, .libro-de-persona-titulo,
+.fila-titulo, .featured h2, .next-event h2, .pub-abierta-titulo, .pieza > a, .parte-nombre,
 .recording-card h2, .collection-list h2, .event-card h2,
 .member-name, .pub-title, .album-title, .year-mark, .rec-caratula-titulo, .subhead, .nav a, .subnav a{
   font-family:var(--display); letter-spacing:var(--tr-titulo);
@@ -250,7 +250,7 @@ html{scroll-padding-top:calc(var(--alto-cabecera) + var(--s2))}
 /* En la rejilla del lienzo los márgenes no se funden: cuando el título de una sección sigue a
    la cabecera de la ficha o al aviso de una lista vacía, entre los dos queda solo el aire del
    título, el mismo que en las demás secciones. */
-.index-head:has(+ .subhead), .vacio:has(+ .subhead){margin-bottom:0}
+.index-head:has(+ .subhead, + section > .subhead), .vacio:has(+ .subhead){margin-bottom:0}
 /* Datos: autoría, fecha, lugar, rol. En caja baja, que se lee de corrido. */
 .meta, .muted{font-family:var(--mono); font-size:var(--t-1); letter-spacing:var(--tr-meta);
   color:var(--muted)}
@@ -335,18 +335,10 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 }
 .kicker a{color:var(--accent); text-decoration:none}
 .kicker a:hover{text-decoration:underline}
-/* Los libros en la ficha de una persona: cada uno en su bloque, con su título, que lleva a su
-   índice, su clase y su año, y lo que la persona firma en él, en filas y bajo su parte. Las
-   filas no llevan fecha ni nombran el libro: lo dice el bloque. */
-.libro-de-persona + .libro-de-persona{margin-top:var(--s4)}
-.libro-de-persona-titulo{margin:0; font-size:var(--t4); font-weight:700; line-height:var(--lh-titulo)}
-.libro-de-persona-titulo a{color:var(--ink); text-decoration:none}
-.libro-de-persona > .meta{margin:4px 0 var(--s2)}
-.libro-de-persona-parte{margin:var(--s3) 0 8px}
 /* Títulos que son enlaces. En reposo no se subrayan: ya se leen como título. Al pasar
    el puntero, el mismo subrayado magenta que el resto de los enlaces. */
 .fila-titulo a:hover, .pie-entidad a:hover, .collection-list h2 a:hover, .event-card h2 a:hover,
-.libro-de-persona-titulo a:hover,
+.pub-abierta-titulo a:hover, .pieza > a:hover, .parte > summary:hover .parte-nombre,
 .next-event h2 a:hover, .recording-card h2 a:hover, .featured h2 a:hover,
 .member-card a:hover .member-name, .pub-card a:hover .pub-title, .album-card a:hover .album-title,
 .dossier-doc h3 a:hover, .cronologia-titulo a:hover{
@@ -675,7 +667,8 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    título de una sola palabra larga («Correspondencias») ensancharía su columna hasta
    salirse del carril. */
 .pub-card{min-width:0}
-.pub-card a{display:flex; flex-direction:column; gap:8px; text-decoration:none; color:var(--ink)}
+.pub-card > a{display:flex; flex-direction:column; gap:8px; text-decoration:none; color:var(--ink)}
+.pub-card > .meta{margin:0}
 /* La cubierta como objeto: sin esquinas redondeadas y con una sombra plana, la de un
    libro apoyado sobre el papel. Al señalarla, la sombra pasa a magenta. */
 .pub-card img, .pub-cover-fallback{width:100%; height:auto; aspect-ratio:5/7; object-fit:cover;
@@ -1478,6 +1471,8 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .ficha .poetics{margin:var(--s4) 0 0}
 .ficha-cubierta{display:block; width:100%; height:auto; aspect-ratio:5/7; object-fit:cover;
   border:1px solid var(--line); box-shadow:8px 8px 0 var(--line)}
+/* La de una publicación sin cubierta, con su título impreso, conserva su filete. */
+.ficha-cubierta.pub-cover-fallback{border-top:6px solid var(--accent)}
 /* El afiche como objeto, con la sombra plana de las cubiertas: un cartel apoyado en la página. */
 .ficha-afiche{display:block; width:100%; height:auto; border:1px solid var(--line);
   box-shadow:8px 8px 0 var(--line)}
@@ -1511,6 +1506,108 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .libro-parte h3{margin:0 0 8px}
 .libro-parte .libro-epigrafe{margin:0 0 var(--s2); font-size:var(--t1); color:var(--muted)}
 .libro-colofon{margin:var(--s4) 0 0; max-width:var(--medida)}
+
+/* ── Las publicaciones, en la ficha de una persona ──
+   Abierta, la que se lee en el sitio: la cubierta a un lado y, al otro, qué es y lo que la
+   persona firma en ella. En el teléfono, el índice va debajo, a todo el ancho. La cubierta va
+   arriba y no acompaña a la lectura: con el índice, que se abre y se cierra, se movería. */
+.pub-abierta{--cubierta:104px; display:grid; grid-template-columns:var(--cubierta) minmax(0,1fr);
+  gap:var(--s3) 22px; align-items:start}
+.pub-abierta--anterior{--cubierta:76px}
+.pub-abierta + .pub-abierta{margin-top:var(--s4)}
+.pub-abierta-tapa{text-decoration:none}
+.pub-abierta-tapa .ficha-cubierta{transition:box-shadow var(--dur-base) var(--ease)}
+.pub-abierta-tapa:hover .ficha-cubierta{box-shadow:8px 8px 0 var(--accent)}
+/* El título impreso de la que no tiene cubierta, a la escala de una pequeña. */
+.pub-abierta-tapa .pub-cover-fallback{padding:10px 8px; font-size:var(--t-2)}
+.pub-abierta-texto > .meta{margin:0}
+.pub-abierta-titulo{margin:6px 0; font-size:var(--t3); font-weight:700}
+.pub-abierta-titulo a{color:var(--ink); text-decoration:none}
+.pub-abierta-sinopsis{margin:12px 0 0; max-width:var(--medida)}
+.pub-abierta-indice{grid-column:1 / -1}
+@media (min-width:720px){
+  .pub-abierta{--cubierta:260px; grid-template-rows:auto 1fr; column-gap:clamp(24px,5vw,80px)}
+  .pub-abierta--sin-indice{--cubierta:200px}
+  .pub-abierta--anterior{--cubierta:120px}
+  .pub-abierta-tapa{grid-row:1 / span 2}
+  .pub-abierta:not(.pub-abierta--anterior) .pub-cover-fallback{padding:16px 14px; font-size:var(--t3)}
+  .pub-abierta-titulo{font-size:var(--t4)}
+  .pub-abierta--sin-indice .pub-abierta-sinopsis{font-size:var(--t2); line-height:1.45}
+  .pub-abierta-indice{grid-column:2}
+}
+/* Lo que la persona firma en un libro. Cada pieza es una línea que se pulsa entera, con su
+   título y su primer verso, que cede el sitio a los demás. Lo que se despliega lleva relleno y
+   no márgenes: un margen se saldría de la caja al abrirla y correría la página. */
+.indice-aqui{margin:0 0 4px}
+.indice-parte{margin:0; padding:14px 0 2px; font-weight:400}
+.indice-aqui + .indice-parte{padding-top:10px}
+.piezas, .partes{list-style:none; margin:0; padding:0}
+.pieza{display:flex; align-items:baseline; gap:12px; padding-block:8px; border-top:1px solid var(--line)}
+.piezas > .pieza:last-child{border-bottom:1px solid var(--line)}
+.pieza > a{flex:none; min-width:1.9rem; max-width:60%; font-weight:700; font-size:var(--t1); line-height:1.25;
+  color:var(--ink); text-decoration:none}
+.pieza-verso{flex:0 1000 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-style:italic; font-size:var(--t1); color:var(--muted)}
+.pieza-con{margin-left:auto; text-align:right}
+/* Un libro con partes: una línea cerrada por parte y, entre ellas, las piezas que no van en
+   ninguna, alineadas con los nombres. */
+.partes{border-bottom:1px solid var(--line)}
+.partes > .pieza{min-height:48px; padding:12px 0 12px 22px}
+.parte > summary, .mas-piezas > summary{list-style:none}
+.parte > summary::-webkit-details-marker, .mas-piezas > summary::-webkit-details-marker{display:none}
+.parte > summary{display:flex; align-items:baseline; gap:12px; min-height:48px; padding-block:12px;
+  border-top:1px solid var(--line); cursor:pointer}
+.parte > summary::before{content:""; flex:none; width:8px; height:8px; border:solid var(--accent); border-width:0 2px 2px 0;
+  rotate:-45deg; translate:2px -1px; transition:rotate var(--dur-fast) var(--ease)}
+.parte[open] > summary::before{rotate:45deg; translate:2px -3px}
+.parte-nombre{flex:1; font-weight:700; font-size:var(--t1)}
+.parte > .piezas{padding:0 0 var(--s2) 22px}
+/* Un libro sin partes, y «En otros libros»: las primeras piezas y un botón que despliega las demás.
+   Abierto, el botón ocupa el mismo sitio y dice cómo volver, más discreto que lo que acaba de
+   abrir. */
+.mas-piezas{margin-top:var(--s2)}
+.mas-piezas:first-child{margin-top:0}
+.mas-piezas[open] > summary .si-cerrado, .mas-piezas:not([open]) > summary .si-abierto{display:none}
+.mas-piezas > summary + :is(.piezas, .filas){padding-top:8px}
+.mas-piezas[open] > summary{display:flex; justify-content:flex-start; padding:0; border-color:transparent;
+  color:var(--muted); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:4px}
+.mas-piezas[open] > summary:hover{background:none; color:var(--ink); text-decoration-thickness:2px}
+/* Las demás publicaciones, en cubiertas pequeñas: en el teléfono, una tira que se desliza, y la
+   siguiente asoma. El relleno de arriba deja sitio al anillo de foco, que la tira recortaría. */
+.pubs-chicas{list-style:none; display:grid; margin:var(--s4) 0 0; padding:0; gap:var(--s3) 24px}
+.pubs-chicas :is(.pub-title, .pub-cover-fallback){font-size:var(--t1)}
+.pubs-chicas .muted{display:block}
+.pubs-chicas :is(img, .pub-cover-fallback){box-shadow:6px 6px 0 var(--line)}
+.pubs-chicas a:is(:hover, :focus-visible) :is(img, .pub-cover-fallback){box-shadow:6px 6px 0 var(--accent)}
+@media (max-width:719px){
+  .pubs-chicas{grid-auto-flow:column; grid-auto-columns:144px; gap:18px; margin:calc(var(--s4) - 4px) calc(-1 * var(--gutter)) 0;
+    padding:4px var(--gutter) 12px; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:var(--gutter);
+    scrollbar-width:thin; scrollbar-color:var(--edge) transparent}
+  .pubs-chicas > li{scroll-snap-align:start}
+}
+@media (min-width:720px){
+  .pubs-chicas{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (min-width:900px){
+  .lienzo--ancho .pubs-chicas{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+/* Con más sitio, en el carril ancho, la cubierta abierta crece lo que el retrato de la cabecera
+   (`.ficha-cabecera`), y su texto empieza en la vertical del nombre; las demás, una más por fila:
+   la que se lee sigue siendo la grande. */
+@media (min-width:1100px){
+  .lienzo--ancho .pub-abierta{--cubierta:320px}
+  .lienzo--ancho .pub-abierta--sin-indice{--cubierta:260px}
+  .lienzo--ancho .pub-abierta--anterior{--cubierta:120px}
+  .lienzo--ancho .pubs-chicas{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+/* Una pieza en el libro de otra persona: a la derecha, la cubierta de ese libro, en su
+   proporción. */
+.fila .dek a{color:inherit}
+.fila--con-tapa .fila-miniatura{width:56px}
+.fila--con-tapa .fila-miniatura img{height:auto; aspect-ratio:5/7; border:1px solid var(--line)}
+@container filas (min-width:700px){
+  .fila--con-tapa{grid-template-columns:6.5rem minmax(0,1fr) fit-content(17rem) 56px}
+}
 
 /* ── Pie de entidad: adónde ir después de una ficha ──
    Cada celda se pulsa entera; las celdas se reparten el ancho y caen a una por fila en

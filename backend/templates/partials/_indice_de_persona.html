@@ -1,0 +1,55 @@
+{% load piece_words %}
+{% comment %}
+   Lo que una persona firma en un libro, en el orden del libro, sin que un libro largo alargue su
+   ficha: cada tramo plegado es un `<details>`, que se abre sin JavaScript. Ninguno lleva `name`:
+   abrir uno cerraría otro, y la línea que se acaba de pulsar saltaría de sitio.
+
+   Parámetros (se incluye con `only`):
+     index    un `SignedIndex` (obligatorio), que decide qué va a la vista y qué va plegado
+              (apps/site/person_publications.py)
+     person   la persona de la ficha (obligatorio): las líneas nombran a quien firma con ella
+{% endcomment %}
+{% if index.by_parts or index.in_sight %}<p class="rotulo indice-aqui">Se lee aquí</p>{% endif %}
+{% if index.by_parts %}
+  <ul class="partes">
+    {% for stretch in index.stretches %}
+      {% if stretch.folded %}
+        <li>
+          <details class="parte">
+            <summary>
+              {% if stretch.part %}
+                <span class="parte-nombre">{{ stretch.part.title }}</span>
+                <span class="meta">{{ stretch.pieces|pieces_in_words }}</span>
+              {% else %}
+                <span class="parte-nombre">{{ stretch.pieces|pieces_in_words }} más</span>
+              {% endif %}
+            </summary>
+            <ul class="piezas">
+              {% include "partials/_lineas_de_piezas.html" with pieces=stretch.pieces person=person only %}
+            </ul>
+          </details>
+        </li>
+      {% else %}
+        {% include "partials/_lineas_de_piezas.html" with pieces=stretch.pieces person=person only %}
+      {% endif %}
+    {% endfor %}
+  </ul>
+{% else %}
+  {% for stretch in index.in_sight %}
+    {% if stretch.part %}<h4 class="rotulo rotulo--acento indice-parte">{{ stretch.part.title }}</h4>{% endif %}
+    <ul class="piezas">
+      {% include "partials/_lineas_de_piezas.html" with pieces=stretch.pieces person=person only %}
+    </ul>
+  {% endfor %}
+  {% if index.folded %}
+    <details class="mas-piezas">
+      {% include "partials/_boton_de_piezas.html" with pieces=index.pieces only %}
+      {% for stretch in index.folded %}
+        {% if stretch.part %}<h4 class="rotulo rotulo--acento indice-parte">{{ stretch.part.title }}</h4>{% endif %}
+        <ul class="piezas">
+          {% include "partials/_lineas_de_piezas.html" with pieces=stretch.pieces person=person only %}
+        </ul>
+      {% endfor %}
+    </details>
+  {% endif %}
+{% endif %}

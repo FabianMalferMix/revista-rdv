@@ -1,6 +1,15 @@
+import re
+
 from django import template
+from django.utils.html import format_html, format_html_join
 
 register = template.Library()
+
+# Cuántas personas nombra una frase antes de contar a las demás.
+NAMED = 3
+# Una palabra que empieza con el sonido «i»: delante de ella, «y» pasa a «e» («Ana e Inés»). Si la
+# «i» forma diptongo, como en «Iago», no cambia.
+STARTS_WITH_I = re.compile(r"(h?[ií]|y)(?![aeiouáéíóú])", re.IGNORECASE)
 
 
 @register.filter
@@ -29,6 +38,33 @@ def firmas_sin(personas, persona):
     if not persona:
         return list(personas)
     return [p for p in personas if p.pk != getattr(persona, "pk", None)]
+
+
+@register.simple_tag
+def people_names(people, link=True):
+    """Los nombres de `people` en una frase: «Ana Rojas, Beto Soto e Inés Paz». De más de cuatro
+    personas nombra a tres y cuenta a las demás: en una antología pueden ser veinte.
+
+    Con `link`, cada nombre lleva a la ficha de quien la tiene; las personas llegan entonces con
+    `has_page` (`Contributor.objects.with_page()`)."""
+    people = list(people)
+    # Contar a una sola costaría lo mismo que nombrarla.
+    named = people if len(people) <= NAMED + 1 else people[:NAMED]
+    names = [
+        format_html('<a href="{}">{}</a>', person.get_absolute_url(), person.display_name)
+        if link and person.has_page
+        else person.display_name
+        for person in named
+    ]
+    if len(named) < len(people):
+        names.append(f"{len(people) - len(named)} más")
+        conjunction = "y"
+    else:
+        conjunction = "e" if named and STARTS_WITH_I.match(named[-1].display_name) else "y"
+    if len(names) < 2:
+        return format_html_join("", "{}", ((name,) for name in names))
+    first = format_html_join(", ", "{}", ((name,) for name in names[:-1]))
+    return format_html("{} {} {}", first, conjunction, names[-1])
 
 
 @register.inclusion_tag("partials/_retrato.html")

@@ -1,0 +1,22 @@
+{% load personas piece_words versos %}
+{% comment %}
+   Unas piezas de un libro, una por línea, dentro de la lista de quien incluye: el título, que
+   lleva a su página y se pulsa en toda la línea, y a su lado el primer verso, que permite
+   reconocer un poema sin abrirlo, o cuánto toma leer un texto.
+
+   Parámetros (se incluye con `only`):
+     pieces   los poemas y los textos (obligatorio), con sus firmas (`bylines_prefetch()`)
+     person   la persona de la ficha (obligatorio): su firma no se repite en cada línea; la de
+              quien firma con ella, sí
+{% endcomment %}
+{% for piece in pieces %}
+  <li class="pieza">
+    <a class="enlace-total" href="{{ piece.get_absolute_url }}">{{ piece.title }}</a>
+    {% if piece|is_poem %}
+      {% with verso=piece.body|primer_verso %}{% if verso %}<span class="pieza-verso">{{ verso|truncatechars:90 }}</span>{% endif %}{% endwith %}
+    {% elif piece.reading_time %}
+      <span class="meta">{{ piece.reading_time }}&nbsp;min</span>
+    {% endif %}
+    {% firmas_sin piece.bylines person as others %}{% if others %}<span class="meta pieza-con">con {% people_names others link=False %}</span>{% endif %}
+  </li>
+{% endfor %}

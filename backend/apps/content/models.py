@@ -238,9 +238,9 @@ class SignedItemQuerySet(EditorialItemQuerySet):
         return self.filter(edition__isnull=True)
 
     def in_books(self):
-        """Lo que va en un libro, con su parte: la ficha de una persona enseña cada libro aparte,
-        con sus piezas en su orden y bajo su parte (`by_book`)."""
-        return self.filter(edition__isnull=False).select_related("part")
+        """Lo que va en un libro, con su parte, su libro y la publicación de su libro, en la misma
+        consulta: es lo que la ficha de una persona enseña dentro de cada libro."""
+        return self.filter(edition__isnull=False).with_book().select_related("part")
 
     def for_index(self):
         """Lo que pintan el índice de un libro, en el sitio y en el panel, y las puertas a las
@@ -682,23 +682,6 @@ def reading_place(piece):
     """El lugar de una pieza en el orden de lectura de su libro: su posición y, a igual posición,
     su fecha de alta."""
     return (piece.position, piece.created_at)
-
-
-def by_book(poems, articles):
-    """Los poemas y los textos de varios libros juntos, como los pinta la ficha de una persona
-    (`partials/_libros_de_persona.html`): por libro, del año más reciente al más antiguo y, en un
-    mismo año, por título, y en cada libro, en su orden de lectura. Cada pieza va con su clase,
-    «poem» o «article», que la plantilla no lee del objeto.
-
-    Las piezas llegan con su libro, su publicación y su parte (`with_book()` e `in_books()`)."""
-
-    def place(item):
-        book = item["object"].edition
-        return (-(book.publication.year or 0), book.title, book.pk, *reading_place(item["object"]))
-
-    items = [{"kind": "poem", "object": poem} for poem in poems]
-    items += [{"kind": "article", "object": article} for article in articles]
-    return sorted(items, key=place)
 
 
 class EditionQuerySet(EditorialItemQuerySet):

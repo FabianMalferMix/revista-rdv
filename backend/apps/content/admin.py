@@ -1,5 +1,3 @@
-from collections import Counter
-
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
@@ -15,7 +13,6 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.http import urlencode
-from django.utils.text import get_text_list
 
 from apps.people.roles import is_editor
 from config.content_policy import ALLOWED_ATTRIBUTES, ALLOWED_TAGS
@@ -48,6 +45,7 @@ from .models import (
     reading_place,
 )
 from .permissions import EDITABLE_BY_OWNER, can_edit_item
+from .templatetags.piece_words import pieces_in_words
 
 
 def tinymce_valid_elements():
@@ -824,22 +822,6 @@ class EditionArticleInline(BookPieceInline):
     model = Article
     verbose_name = "texto del libro"
     verbose_name_plural = "textos del libro"
-
-
-# El orden en que los avisos cuentan las piezas de un libro: los poemas y los textos, como el
-# índice del libro.
-PIECE_MODELS = (Poem, Article)
-
-
-def pieces_in_words(pieces):
-    """Cuántas piezas hay de cada clase, en palabras: «38 poemas y 1 texto»."""
-    counts = Counter(type(piece) for piece in pieces)
-    words = []
-    for model in PIECE_MODELS:
-        if count := counts[model]:
-            singular, plural = model.piece_names
-            words.append(f"{count} {singular if count == 1 else plural}")
-    return get_text_list(words, "y")
 
 
 def kept_in_words(pieces):

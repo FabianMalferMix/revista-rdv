@@ -141,6 +141,23 @@ no una plantilla vacía.
 ### 1.3 El colectivo
 
 - [x] **`/integrantes/`** y **`/integrante/<slug>/`**
+- [x] **`/integrante/fernanda-soto/`** — Un libro con partes, abierto en «Publicaciones»:
+      «Cartografía del eco», con la cubierta a la izquierda y, a su lado, «Libro · 2025 ·
+      Ediciones Ceniza», el título, la sinopsis y, bajo «Se lee aquí», el poema suelto «Leyenda» y
+      tres líneas cerradas: «I. Curvas de nivel», con «4 poemas»; «II. Aguas», con «3 poemas», y
+      «III. Escala», con «4 poemas». **Pulsa una parte**: sus poemas salen debajo, y ni la cubierta
+      ni la línea que pulsaste cambian de sitio. Pulsa otra: la primera sigue abierta. Más abajo van
+      otras cinco publicaciones en cubiertas pequeñas, cada una con quién la hizo. En el teléfono,
+      el índice va bajo la cubierta, a todo el ancho, y las cinco, en una tira que se desliza.
+- [x] **`/integrante/paula-miranda/`** — Un libro sin partes: de «Hilo de cobre» se ven los cinco
+      primeros poemas, cada uno con su primer verso, y el botón «Ver los 12 poemas». Púlsalo: salen
+      los otros siete, y el botón pasa a «Mostrar menos» sin cambiar de sitio. Al final, bajo «En
+      otros libros», «Prólogo», «de Lengua de sal, de Andrés Cáceres», que no es un libro de Paula y
+      por eso no está en «Publicaciones».
+- [x] **`/integrante/andres-caceres/`** — Un libro de ocho poemas o menos se ve entero: de «Lengua
+      de sal», los cinco que se leen, bajo «I. La sal» y «II. La red», y nada que abrir.
+- [x] **`/colaborador/diego-salinas/`** — La misma sección, en la ficha de quien colabora sin ser
+      integrante: «En otros libros», con su «Epílogo», «de Cartografía del eco, de Fernanda Soto».
 - [x] **`/publicaciones/`** y **`/publicacion/<slug>/`** — Catálogo. **No hay pagos**: los
       enlaces llevan a puntos de venta externos.
 - [x] **`/publicacion/demo-lengua-de-sal/`** — Un libro que se lee en el sitio. Bajo la ficha,
@@ -499,11 +516,11 @@ Sin sesión:
 
 - [x] Busca una palabra del verso de un poema del libro: el resultado lo nombra con su libro, por
       ejemplo «I · Libro de prueba», y debajo del título dice su parte, «I».
-- [x] La firma de un poema del libro lleva a la ficha de la persona de `autor1`. Bajo «Libros», el
-      bloque «Libro de prueba» enlaza al índice del libro y dice la clase y el año de la
-      publicación, por ejemplo «Libro · 2026». Debajo van las partes «I» y «II», cada una con sus
-      poemas en el orden del libro, sin fecha y sin el libro al lado. Ninguno sale en «Poemas», ni
-      siquiera el «I», que sale en las listas.
+- [x] La firma de un poema del libro lleva a la ficha de la persona de `autor1`. En
+      «Publicaciones» va abierto «Libro de prueba»: su clase y su año, por ejemplo «Libro · 2026»,
+      su título, que lleva a su página, y, bajo «Se lee aquí», los cinco poemas en el orden del
+      libro, bajo las partes «I» y «II», sin fecha y sin el libro al lado. Ninguno sale en
+      «Poemas», ni siquiera el «I», que sale en las listas.
 
 ### 5.6 Las listas, a 951 px
 

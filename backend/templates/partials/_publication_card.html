@@ -1,17 +1,21 @@
-{% load images joined publications %}
+{% load images joined personas publications %}
 {% comment %}
    Una publicación del colectivo en el catálogo: su tapa o, sin ella, su título impreso en la
-   caja, y debajo qué es, de qué año y de qué editorial. Toda la tapa es el enlace.
+   caja, y debajo qué es, de qué año y de qué editorial o, en la ficha de una persona, con
+   quién la hizo. Toda la tapa es el enlace.
 
    Parámetros (se incluye con `only`):
      pub     la publicación (obligatorio)
      piezas  cuántas publicaciones tiene su lista (obligatorio): con pocas, `.pub-grid`
              tiene columnas más anchas
      tapas   el nombre de lo que mide la tapa en `{% sizes %}`, si no es el índice del catálogo
+     person  la persona de la ficha: en vez de la editorial, la tarjeta nombra a los demás que
+             participan (la publicación trae la precarga de `participants_prefetch()`)
 {% endcomment %}<li class="pub-card">
   <a href="{{ pub.get_absolute_url }}">
     {% firstof tapas "tapa-catalogo" as tapa %}{% sizes tapa piezas as sizes %}{% cover pub sizes %}
     <span class="pub-title">{{ pub.title }}</span>
   </a>
-  <span class="muted">{% joined %}{{ pub.get_kind_display }}{% part %}{% if pub.year %}{{ pub.year }}{% endif %}{% part %}{% if pub.publisher %}{{ pub.publisher.name }}{% endif %}{% endjoined %}</span>
+  <span class="muted">{% joined %}{{ pub.get_kind_display }}{% part %}{% if pub.year %}{{ pub.year }}{% endif %}{% part %}{% if pub.publisher and not person %}{{ pub.publisher.name }}{% endif %}{% endjoined %}</span>
+  {% if person %}{% firmas_sin pub.participants.all person as companions %}{% if companions %}<p class="meta">con {% people_names companions %}</p>{% endif %}{% endif %}
 </li>

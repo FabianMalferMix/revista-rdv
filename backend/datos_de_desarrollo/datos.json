@@ -2309,6 +2309,33 @@
    }
   },
   {
+   "model": "content.article",
+   "pk": 101,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.130Z",
+    "updated_at": "2026-12-16T22:07:00.130Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": null,
+    "position": 130,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-epilogo",
+    "title": "Epílogo",
+    "subtitle": "",
+    "body": "<p>Un eco no es una copia: es lo que el lugar hace con lo que le dijimos. Fernanda Soto lleva años volviendo a las mismas quebradas, y en este libro las deja contestar.</p><p>Quien busque aquí un mapa para llegar a alguna parte se va a perder, y está bien. Estos caminos sirven para volver: a la escalera, al pozo, a la casa donde todavía parece que conversan. Al cerrarlo, conviene decir algo en voz alta y esperar.</p>",
+    "excerpt": "",
+    "type": "ensayo",
+    "section": null,
+    "cover_image": null,
+    "og_image": null,
+    "reading_time": 1,
+    "seo_title": "",
+    "seo_description": "",
+    "tags": []
+   }
+  },
+  {
    "model": "content.articlecontributor",
    "pk": 1,
    "fields": {
@@ -2476,6 +2503,15 @@
    "fields": {
     "article": 67,
     "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.articlecontributor",
+   "pk": 83,
+   "fields": {
+    "article": 101,
+    "contributor": 4,
     "position": 0
    }
   },
@@ -2860,6 +2896,534 @@
    }
   },
   {
+   "model": "content.poem",
+   "pk": 159,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.010Z",
+    "updated_at": "2026-12-16T22:07:00.010Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 10,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-bobina",
+    "title": "Bobina",
+    "epigraph": "",
+    "body": "Vine a aprender el oficio\nde dar vueltas\nsin volver al mismo sitio.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 160,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.020Z",
+    "updated_at": "2026-12-16T22:07:00.020Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 20,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-alicate",
+    "title": "Alicate",
+    "epigraph": "",
+    "body": "Dos mitades que solo se entienden\ncuando algo queda en medio.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 161,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.030Z",
+    "updated_at": "2026-12-16T22:07:00.030Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 30,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-empalme",
+    "title": "Empalme",
+    "epigraph": "",
+    "body": "Pelar las puntas,\ntorcerlas juntas,\ncubrir la herida:\n\nasí también nos presentaron.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 162,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.040Z",
+    "updated_at": "2026-12-16T22:07:00.040Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 40,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-turno-de-noche",
+    "title": "Turno de noche",
+    "epigraph": "",
+    "body": "A las cuatro la fábrica respira.\nSomos lo que le suena por dentro.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 163,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.050Z",
+    "updated_at": "2026-12-16T22:07:00.050Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 50,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-las-unas-de-mi-padre",
+    "title": "Las uñas de mi padre",
+    "epigraph": "",
+    "body": "Guardaban una luna negra\nque no salía con jabón.\n\nCon ellas me contaba\nlos días de la semana.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 164,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.060Z",
+    "updated_at": "2026-12-16T22:07:00.060Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 60,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-dedal",
+    "title": "Dedal",
+    "epigraph": "",
+    "body": "La única armadura\nque cupo en la familia.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 165,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.070Z",
+    "updated_at": "2026-12-16T22:07:00.070Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 70,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-soldadura",
+    "title": "Soldadura",
+    "epigraph": "",
+    "body": "Una gota de sol\ny se callan las piezas.\n\nLo que une\ntambién quema.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 166,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.080Z",
+    "updated_at": "2026-12-16T22:07:00.080Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 80,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-callos",
+    "title": "Callos",
+    "epigraph": "",
+    "body": "La mano escribe primero\nen la mano.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 167,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.090Z",
+    "updated_at": "2026-12-16T22:07:00.090Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 90,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-lo-que-se-afloja",
+    "title": "Lo que se afloja",
+    "epigraph": "",
+    "body": "Un tornillo,\nla tarde,\nla voz del capataz\ncuando nadie lo escucha.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 168,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.100Z",
+    "updated_at": "2026-12-16T22:07:00.100Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 100,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-cinta-aislante",
+    "title": "Cinta aislante",
+    "epigraph": "",
+    "body": "Negra para lo que no se toca.\nBlanca para lo que se promete.\nRoja para acordarse.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 169,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.110Z",
+    "updated_at": "2026-12-16T22:07:00.110Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 110,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-colacion",
+    "title": "Colación",
+    "epigraph": "",
+    "body": "Media marraqueta\npartida a la sombra del generador.\n\nEl pan también conduce.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 170,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.120Z",
+    "updated_at": "2026-12-16T22:07:00.120Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 35,
+    "part": null,
+    "position": 120,
+    "in_listings": false,
+    "slug": "demo-hilo-de-cobre-hilo-a-tierra",
+    "title": "Hilo a tierra",
+    "epigraph": "",
+    "body": "Que todo lo que me atraviese\nencuentre por dónde bajar.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 171,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.010Z",
+    "updated_at": "2026-12-16T22:07:00.010Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": null,
+    "position": 10,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-leyenda",
+    "title": "Leyenda",
+    "epigraph": "",
+    "body": "Donde diga silencio,\nléase: aquí hubo alguien.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 172,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.020Z",
+    "updated_at": "2026-12-16T22:07:00.020Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 58,
+    "position": 20,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-quebrada",
+    "title": "Quebrada",
+    "epigraph": "",
+    "body": "Grité mi nombre\ny volvió con otro acento.\n\nDesde entonces contesto\npor los dos.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 173,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.030Z",
+    "updated_at": "2026-12-16T22:07:00.030Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 58,
+    "position": 30,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-la-loma",
+    "title": "La loma",
+    "epigraph": "",
+    "body": "Subir es repetir el paso\nhasta que el paso\nya no es tuyo.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 174,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.040Z",
+    "updated_at": "2026-12-16T22:07:00.040Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 58,
+    "position": 40,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-eco-de-la-escalera",
+    "title": "Eco de la escalera",
+    "epigraph": "",
+    "body": "Cada peldaño dice\nlo que dijo el anterior,\nun poco más cansado.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 175,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.050Z",
+    "updated_at": "2026-12-16T22:07:00.050Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 58,
+    "position": 50,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-mirador",
+    "title": "Mirador",
+    "epigraph": "",
+    "body": "Desde aquí se ve la casa\ndonde dejamos de hablarnos.\n\nDe lejos parece\nque todavía conversan.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 176,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.060Z",
+    "updated_at": "2026-12-16T22:07:00.060Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 59,
+    "position": 60,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-pozo",
+    "title": "Pozo",
+    "epigraph": "",
+    "body": "Tiré una piedra\npara saber qué tan hondo.\n\nSigo contando.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 177,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.070Z",
+    "updated_at": "2026-12-16T22:07:00.070Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 59,
+    "position": 70,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-acequia",
+    "title": "Acequia",
+    "epigraph": "",
+    "body": "El agua aprendió\na decir siempre lo mismo\nsin repetirse.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 178,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.080Z",
+    "updated_at": "2026-12-16T22:07:00.080Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 59,
+    "position": 80,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-desembocadura",
+    "title": "Desembocadura",
+    "epigraph": "",
+    "body": "Llegar al mar\nes perder la costumbre\nde llamarse.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 179,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.090Z",
+    "updated_at": "2026-12-16T22:07:00.090Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 60,
+    "position": 90,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-uno-a-cien-mil",
+    "title": "Uno a cien mil",
+    "epigraph": "",
+    "body": "En este mapa\ncabemos los dos\ndebajo de una uña.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 180,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.100Z",
+    "updated_at": "2026-12-16T22:07:00.100Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 60,
+    "position": 100,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-caminos-secundarios",
+    "title": "Caminos secundarios",
+    "epigraph": "",
+    "body": "Los que nadie dibuja\nson los que saben volver.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 181,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.110Z",
+    "updated_at": "2026-12-16T22:07:00.110Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 60,
+    "position": 110,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-estacion-abandonada",
+    "title": "Estación abandonada",
+    "epigraph": "",
+    "body": "El tren todavía pasa\npor la manera en que la gente\nse hace a un lado.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
+   "model": "content.poem",
+   "pk": 182,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.120Z",
+    "updated_at": "2026-12-16T22:07:00.120Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "edition": 36,
+    "part": 60,
+    "position": 120,
+    "in_listings": false,
+    "slug": "demo-cartografia-del-eco-lo-que-falta",
+    "title": "Lo que falta",
+    "epigraph": "",
+    "body": "El borde del papel\ntambién es una frontera.\n\nDel otro lado\nalguien dobla el mismo mapa.",
+    "recording": null,
+    "og_image": null,
+    "seo_title": "",
+    "seo_description": ""
+   }
+  },
+  {
    "model": "content.poemcontributor",
    "pk": 1,
    "fields": {
@@ -2995,6 +3559,222 @@
    }
   },
   {
+   "model": "content.poemcontributor",
+   "pk": 102,
+   "fields": {
+    "poem": 159,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 103,
+   "fields": {
+    "poem": 160,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 104,
+   "fields": {
+    "poem": 161,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 105,
+   "fields": {
+    "poem": 162,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 106,
+   "fields": {
+    "poem": 163,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 107,
+   "fields": {
+    "poem": 164,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 108,
+   "fields": {
+    "poem": 165,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 109,
+   "fields": {
+    "poem": 166,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 110,
+   "fields": {
+    "poem": 167,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 111,
+   "fields": {
+    "poem": 168,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 112,
+   "fields": {
+    "poem": 169,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 113,
+   "fields": {
+    "poem": 170,
+    "contributor": 3,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 114,
+   "fields": {
+    "poem": 171,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 115,
+   "fields": {
+    "poem": 172,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 116,
+   "fields": {
+    "poem": 173,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 117,
+   "fields": {
+    "poem": 174,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 118,
+   "fields": {
+    "poem": 175,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 119,
+   "fields": {
+    "poem": 176,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 120,
+   "fields": {
+    "poem": 177,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 121,
+   "fields": {
+    "poem": 178,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 122,
+   "fields": {
+    "poem": 179,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 123,
+   "fields": {
+    "poem": 180,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 124,
+   "fields": {
+    "poem": 181,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
+   "model": "content.poemcontributor",
+   "pk": 125,
+   "fields": {
+    "poem": 182,
+    "contributor": 1,
+    "position": 0
+   }
+  },
+  {
    "model": "content.collection",
    "pk": 1,
    "fields": {
@@ -3057,6 +3837,32 @@
    }
   },
   {
+   "model": "content.edition",
+   "pk": 35,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00Z",
+    "updated_at": "2026-12-16T22:07:00Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "publication": 5,
+    "dedication": "",
+    "colophon": "Se cosieron cien ejemplares a mano, con hilo de cobre, en el otoño de 2024."
+   }
+  },
+  {
+   "model": "content.edition",
+   "pk": 36,
+   "fields": {
+    "created_at": "2026-12-16T22:07:00.500Z",
+    "updated_at": "2026-12-16T22:07:00.500Z",
+    "status": "published",
+    "published_at": "2026-12-12T15:00:00Z",
+    "publication": 4,
+    "dedication": "A quienes contestan.",
+    "colophon": ""
+   }
+  },
+  {
    "model": "content.editionepigraph",
    "pk": 4,
    "fields": {
@@ -3094,6 +3900,36 @@
     "title": "II. La red",
     "epigraph": "Se remienda lo que todavía sirve.",
     "epigraph_source": "Copla anónima"
+   }
+  },
+  {
+   "model": "content.editionpart",
+   "pk": 58,
+   "fields": {
+    "edition": 36,
+    "title": "I. Curvas de nivel",
+    "epigraph": "",
+    "epigraph_source": ""
+   }
+  },
+  {
+   "model": "content.editionpart",
+   "pk": 59,
+   "fields": {
+    "edition": 36,
+    "title": "II. Aguas",
+    "epigraph": "",
+    "epigraph_source": ""
+   }
+  },
+  {
+   "model": "content.editionpart",
+   "pk": 60,
+   "fields": {
+    "edition": 36,
+    "title": "III. Escala",
+    "epigraph": "",
+    "epigraph_source": ""
    }
   },
   {
