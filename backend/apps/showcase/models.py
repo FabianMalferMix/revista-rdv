@@ -268,6 +268,10 @@ class Publication(publishing.WasPublishedModel, TimestampedModel):
         blank=True,
         related_name="publications",
         verbose_name="participantes",
+        help_text=(
+            "Quienes la hicieron. La publicación sale en la ficha de cada una. Quien solo firma una "
+            "pieza, como un prólogo, no va aquí: esa pieza sale en su ficha, bajo «En otros libros»."
+        ),
     )
     is_own = models.BooleanField(
         default=True,

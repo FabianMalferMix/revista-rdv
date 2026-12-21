@@ -12,6 +12,7 @@ navegador la prueba de humo (tools/ux/browser-smoke.js).
 import re
 
 import pytest
+from django.urls import reverse
 
 from apps.content.models import EditionPart, EditorialStatus
 from apps.people.models import Contributor
@@ -390,6 +391,16 @@ def test_a_long_list_of_pieces_in_other_books_folds_like_an_index(client, ana, b
     assert _text(fold.select_one(".si-cerrado")) == "Ver los 9 poemas"
     assert [_text(title) for title in fold.select("h3")] == _poems(6, 9)
     assert [_text(title) for title in section.select("h3")] == _poems(1, 9)
+
+
+def test_the_panel_sends_to_that_section_by_its_name(client, editor, ana, beto):
+    """La ayuda de «participantes» dice dónde sale una pieza en un libro ajeno. Con otro nombre,
+    mandaría a buscar una sección que no existe."""
+    _in_the_book_of(beto, ana)
+    client.force_login(editor)
+    form = soup(client, reverse("admin:showcase_publication_add"))
+    (name,) = re.findall("«(.+?)»", _text(form.select_one("#id_participants_helptext")))
+    assert [_text(title) for title in _section(client, ana, name).select("h3")] == ["Prólogo"]
 
 
 # ── Lo que no se ve, y lo suelto ───────────────────────────────────────────────────────────
