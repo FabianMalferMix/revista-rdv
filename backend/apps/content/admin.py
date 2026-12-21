@@ -62,7 +62,8 @@ class RichTextWidget(forms.Textarea):
 
     TinyMCE va auto-hospedado en `static/vendor/tinymce-<versión>/` (sin CDN): su cargador
     perezoso resuelve tema/modelo/iconos/skin/plugins relativos a este archivo,
-    por eso ese subárbol se sirve sin hash (ver config.staticfiles).
+    por eso ese subárbol se sirve sin hash (ver config.staticfiles). Sus textos en castellano van
+    en `admin/richtext_es.js`, que se carga después de él.
 
     Las etiquetas y atributos que admite el editor viajan en `data-valid-elements`, desde la
     misma lista que aplica nh3 al guardar: lo que el editor deja escribir es lo que se publica.
@@ -71,6 +72,7 @@ class RichTextWidget(forms.Textarea):
     class Media:
         js = (
             f"{TINYMCE_DIR}tinymce.min.js",
+            "admin/richtext_es.js",
             "admin/richtext_init.js",
         )
 

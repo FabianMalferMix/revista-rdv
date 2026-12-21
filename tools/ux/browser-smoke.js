@@ -156,6 +156,59 @@ const swipe = (locator, dx, { pointerType = 'touch', dy = 0 } = {}) =>
     element.dispatchEvent(new PointerEvent('pointerup', at(middle + distance / 2, middleY + drop / 2)));
   }, [dx, dy, pointerType]);
 
+// La ficha del primer texto que lista el panel, con el editor de su cuerpo iniciado. Devuelve su
+// título.
+async function openEditor(page) {
+  await enterPanel(page, BASE, '/admin/content/article/');
+  const links = page.locator('#result_list tbody th a');
+  expect(await links.count(), 'el panel no lista ningún texto con el que abrir el editor');
+  const title = (await links.first().textContent()).trim();
+  await visit(page, await links.first().getAttribute('href'));
+  const ready = await page
+    .waitForFunction(() => window.tinymce && window.tinymce.get('id_body')?.initialized, null, { timeout: 10000 })
+    .then(() => true, () => false);
+  expect(ready, `el editor del cuerpo de «${title}» no se inició`);
+  return title;
+}
+
+// Escribe en el editor un párrafo con un enlace.
+const writeLink = (page) =>
+  page.evaluate(() =>
+    window.tinymce.get('id_body').setContent('<h2>Un título</h2><p>Uno, dos y <a href="/textos/">tres</a>.</p>')
+  );
+
+// El cuadro del enlace que ya tiene el texto, abierto con el teclado.
+async function openLinkDialog(page) {
+  await page.frameLocator('iframe.tox-edit-area__iframe').locator('a').first().click();
+  await page.keyboard.press('Control+k');
+  await page.locator('.tox-dialog').waitFor();
+  return page.locator('.tox-dialog__body').locator('input, textarea, select, .tox-listbox');
+}
+
+// Pulsa el botón principal del cuadro o de la pregunta que está delante.
+const accept = (page) => page.locator('.tox-dialog__footer button').last().click();
+
+// En la página: los textos que enseña el editor del panel y los que lee un lector de pantalla
+// (TinyMCE lo pinta todo dentro de `.tox`). Quedan fuera las etiquetas HTML del pie, los atajos de
+// teclado, los botones «H2» y «H3» y el nombre de la zona de los avisos («Notifications»), que
+// TinyMCE no pasa por sus traducciones.
+function editorTexts() {
+  const codes = '.tox-statusbar__path-item, .tox-statusbar__path-divider, .tox-collection__item-accessory';
+  const texts = new Set();
+  const add = (text) => {
+    // «Negrita (Ctrl+B)», sin el atajo.
+    const words = (text || '').trim().replace(/ \([^)]*\+[^)]*\)$/, '');
+    if (words && !/^H\d$/.test(words)) texts.add(words);
+  };
+  for (const node of document.querySelectorAll('.tox, .tox :not(.tox-notifications-container)')) {
+    if (!node.checkVisibility()) continue;
+    for (const name of ['aria-label', 'aria-valuetext', 'title']) add(node.getAttribute(name));
+    if (node.closest(codes)) continue;
+    for (const child of node.childNodes) if (child.nodeType === Node.TEXT_NODE) add(child.data);
+  }
+  return [...texts];
+}
+
 // El estante montado: cada lomo es un botón que dice una sola vez «Sacar al frente», y Enter sobre
 // uno saca ese libro al frente.
 async function expectMountedShelf(page, label) {
@@ -1839,15 +1892,7 @@ const CHECKS = [
     widths: [951, 375],
     async run({ page }) {
       // Lo que se escribe en el editor no se guarda.
-      await enterPanel(page, BASE, '/admin/content/article/');
-      const links = page.locator('#result_list tbody th a');
-      expect(await links.count(), 'el panel no lista ningún texto con el que abrir el editor');
-      const title = (await links.first().textContent()).trim();
-      await visit(page, await links.first().getAttribute('href'));
-      const ready = await page
-        .waitForFunction(() => window.tinymce && window.tinymce.get('id_body')?.initialized, null, { timeout: 10000 })
-        .then(() => true, () => false);
-      expect(ready, `el editor del cuerpo de «${title}» no se inició`);
+      const title = await openEditor(page);
       const editor = await page.evaluate(() => {
         const instance = window.tinymce.get('id_body');
         const saved = new DOMParser().parseFromString(document.getElementById('id_body').value, 'text/html');
@@ -1906,6 +1951,110 @@ const CHECKS = [
         saved.join(' ') === `${image} /textos/ ${image}`,
         `el editor de «${title}» guardaría ${saved.join(', ')}, y no desde la raíz: ${image}, /textos/, ${image}`
       );
+    },
+  },
+  {
+    name: 'En el panel, el cuadro del enlace pide solo lo que el enlace guarda (la dirección, el texto y lo que sale al pasar el ratón) y no sugiere direcciones que no llevan a nada',
+    widths: [951],
+    async run({ page }) {
+      // Lo que se escribe en el editor no se guarda.
+      await openEditor(page);
+      await writeLink(page);
+      const fields = await openLinkDialog(page);
+      const typed = ['www.ejemplo.cl/poema', 'el texto del enlace', 'lo que sale al pasar el ratón'];
+      expect(
+        (await fields.count()) === typed.length,
+        `el cuadro del enlace pide ${await fields.count()} cosas, y el enlace guarda ${typed.length}`
+      );
+      // Un título del texto no se puede enlazar: se publica sin el id al que apuntaría el enlace.
+      await fields.first().fill('');
+      await fields.first().pressSequentially('#');
+      await page.waitForTimeout(300);
+      expect(!(await page.locator('.tox-menu').count()), 'al escribir la dirección, el cuadro sugiere los títulos del texto');
+      for (const [index, text] of typed.entries()) await fields.nth(index).fill(text);
+      await accept(page);
+      // A la dirección que empieza por «www.» le falta el protocolo: el editor pregunta si se lo pone.
+      await page.locator('.tox-confirm-dialog').waitFor();
+      await accept(page);
+      await page.locator('.tox-dialog').first().waitFor({ state: 'detached' });
+      const saved = await page.evaluate(() => {
+        window.tinymce.get('id_body').save();
+        const sent = new DOMParser().parseFromString(document.getElementById('id_body').value, 'text/html');
+        const link = sent.querySelector('a');
+        return [link.getAttribute('href'), link.textContent, link.getAttribute('title')];
+      });
+      expect(
+        saved.join(' · ') === `https://${typed.join(' · ')}`,
+        `el enlace guardaría «${saved.join(' · ')}», y en el cuadro se escribió «${typed.join(' · ')}»`
+      );
+    },
+  },
+  {
+    name: 'En el panel, el editor habla castellano: los botones, el pie, el cuadro del enlace y sus preguntas, el menú del botón derecho y el aviso al soltar un archivo',
+    widths: [951],
+    async run({ page }) {
+      // Lo que se escribe en el editor no se guarda.
+      await openEditor(page);
+      await writeLink(page);
+      const said = new Set();
+      const listen = async () => (await page.evaluate(editorTexts)).forEach((text) => said.add(text));
+      const link = page.frameLocator('iframe.tox-edit-area__iframe').locator('a').first();
+      await link.click();
+      await listen();
+      // Los rótulos que solo salen al pasar el ratón: los del pie. El de un botón es el nombre que
+      // lee un lector de pantalla.
+      for (const place of ['.tox-statusbar__path-item', '.tox-statusbar__resize-handle']) {
+        await page.locator(place).first().hover();
+        await page.locator('.tox-tooltip').waitFor();
+        await listen();
+        await page.mouse.move(0, 0);
+        await page.locator('.tox-tooltip').waitFor({ state: 'detached' });
+      }
+      // En una ventana angosta, los botones que no caben quedan tras uno más.
+      await page.setViewportSize(WINDOWS[390].viewport);
+      await page.locator('.tox-toolbar__primary [aria-expanded]').waitFor();
+      await listen();
+      await page.setViewportSize(WINDOWS[951].viewport);
+      // El cuadro del enlace y lo que pregunta si a la dirección le falta el principio.
+      for (const address of ['www.ejemplo.cl', 'revista@ejemplo.cl']) {
+        const fields = await openLinkDialog(page);
+        await fields.first().fill(address);
+        await listen();
+        await accept(page);
+        await page.locator('.tox-confirm-dialog').waitFor();
+        await listen();
+        await accept(page);
+        await page.locator('.tox-dialog').first().waitFor({ state: 'detached' });
+      }
+      await link.click({ button: 'right' });
+      await page.locator('.tox-menu').waitFor();
+      await listen();
+      await page.keyboard.press('Escape');
+      await page.locator('.tox-toolbar__primary').evaluate((toolbar) => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(['x'], 'poema.pdf', { type: 'application/pdf' }));
+        for (const type of ['dragover', 'drop']) {
+          toolbar.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+        }
+      });
+      await page.locator('.tox-notification').waitFor();
+      await listen();
+
+      // Lo que dice el editor es lo que hay en richtext_es.js, en los dos sentidos: un texto que
+      // TinyMCE añade o cambia sale en inglés, y el que deja de usar no sale nunca.
+      const known = await page.evaluate(() =>
+        Object.values(window.tinymce.util.I18n.getData().es || {}).map((text) => ({
+          text,
+          // «Alto del editor: {0} píxeles» vale con cualquier número.
+          pattern: text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d+\}/g, '.+'),
+        }))
+      );
+      expect(known.length, 'el editor no tiene sus textos en castellano (richtext_es.js)');
+      const says = ({ pattern }, text) => new RegExp(`^${pattern}$`).test(text);
+      const foreign = [...said].filter((text) => !known.some((entry) => says(entry, text)));
+      expect(!foreign.length, `el editor dice, y no está en richtext_es.js: «${foreign.join('», «')}»`);
+      const unused = known.filter((entry) => ![...said].some((text) => says(entry, text)));
+      expect(!unused.length, `está en richtext_es.js, y el editor no lo dice: «${unused.map((u) => u.text).join('», «')}»`);
     },
   },
   {
