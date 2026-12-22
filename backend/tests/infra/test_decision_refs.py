@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.repo_root import load
+from tests.repo_root import load, locate
 
 CODE = "backend/apps/content/views.py"
 
@@ -116,6 +116,8 @@ def test_a_new_file_counts_before_git_add_unless_git_ignores_it(tmp_path):
     script = repo / "tools" / "ci" / "decision_refs.py"
     script.parent.mkdir(parents=True)
     shutil.copy(locate("tools/ci/decision_refs.py"), script)
+    # Importa a su vecina, la que escribe las anotaciones del CI, como cuando corre en el repositorio.
+    shutil.copy(locate("tools/ci/annotations.py"), script.with_name("annotations.py"))
     script.with_name("decision_refs_baseline.json").write_text("{}\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     (repo / "nuevo.py").write_text("# Como se decidió en D18.\n", encoding="utf-8")
