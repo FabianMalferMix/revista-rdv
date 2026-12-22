@@ -344,6 +344,27 @@ def test_a_moderate_npm_advisory_is_listed_without_stopping_the_ci(npm_audit, ca
     assert "con un aviso moderado" in out and "No detiene el CI" in out
 
 
+def test_in_the_ci_each_npm_advisory_is_an_annotation_on_the_run(npm_audit, monkeypatch, capsys):
+    """En el CI, el aviso que detiene el paso va como error y el moderado como aviso, en la portada
+    del run y con la sintaxis de los demás pasos."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert npm_audit() == 1
+    assert capsys.readouterr().out.startswith(
+        "::error title=npm audit::tools/ux/package-lock.json fija cross-spawn==7.0.6, con un "
+        f"aviso crítico: {NPM_ADVISORY}"
+    )
+    assert npm_audit(severity="moderate") == 0
+    assert capsys.readouterr().out.startswith(
+        "::warning title=npm audit::tools/ux/package-lock.json fija cross-spawn==7.0.6, con un "
+        "aviso moderado"
+    )
+    # Control: fuera del CI, el mismo aviso sin la sintaxis de GitHub.
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert npm_audit() == 1
+    out = capsys.readouterr().out
+    assert out.startswith("tools/ux/package-lock.json fija") and "::error" not in out
+
+
 # Un fallo de un paso del CI que solo queda en el registro del job.
 BARE_FAILURE = re.compile(r"""\b(?:echo|printf)\s+["']?FALLO""")
 

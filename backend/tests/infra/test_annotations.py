@@ -13,12 +13,13 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from django.conf import settings
 
 from tests import github_annotations
-from tests.repo_root import load, locate
+from tests.repo_root import ROOT, load, locate
 
 # La sintaxis de la documentación de GitHub («Workflow commands»): en el mensaje se escapan `%`,
 # el retorno y el salto de línea; en las propiedades, también `:` y `,`. Las vacías no se escriben.
@@ -285,6 +286,40 @@ def test_a_bash_script_writes_its_annotation_with_the_python_source():
             check=True,
         ).stdout
         assert written == expected + "\n"
+
+
+# El escape del `%` de una anotación, en Python, en JavaScript, con sed o en bash.
+OWN_ESCAPE = re.compile(
+    r"""replace(?:All)?\(\s*(?:["']%["']|/%/g)\s*,\s*["']%25["']|s/%/%25/|//%/%25\}"""
+)
+COPIES = {"tools/ci/annotations.py", "backend/tests/github_annotations.py", "tools/ux/common.js"}
+
+
+def test_only_the_source_and_its_two_copies_escape_an_annotation():
+    """Un guion que escapa por su cuenta escribe otra cosa el día que la sintaxis cambie en una
+    fuente y no en él. Los del CI piden la línea a tools/ci/annotations.py, o a la copia que les
+    llega."""
+    locate("tools/ci/annotations.py")
+    scripts = [
+        path
+        for pattern in ("tools/ci/*.py", "tools/ci/*.sh", "tools/ux/*.js", "tools/ux/*.mjs")
+        for path in ROOT.glob(pattern)
+    ]
+    scripts += [*(ROOT / "backend").rglob("*.py"), *(ROOT / ".github").rglob("*.yml")]
+    # Este archivo lleva los patrones de muestra.
+    escaping = {
+        path.relative_to(ROOT).as_posix()
+        for path in scripts
+        if path.resolve() != Path(__file__).resolve()
+        and OWN_ESCAPE.search(path.read_text(encoding="utf-8"))
+    }
+    assert escaping == COPIES, (
+        f"Escapan una anotación por su cuenta: {sorted(escaping - COPIES) or 'ninguno'}. "
+        f"Copias que ya no escapan: {sorted(COPIES - escaping) or 'ninguna'}. La sintaxis de "
+        "GitHub tiene una fuente, tools/ci/annotations.py: un guion de Python la importa, uno de "
+        "bash llama a su orden y uno de tools/ux usa la de common.js. Si una copia se fue, sácala "
+        "de COPIES."
+    )
 
 
 HEADERS = (
