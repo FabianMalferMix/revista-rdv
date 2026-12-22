@@ -91,10 +91,11 @@ def test_the_ci_runs_the_backup_scripts_with_their_production_options():
     script = re.sub(r"\\\n", " ", job.group(1))
     assert re.search(
         r"SEGURIDAD=\$\(docker compose -f docker-compose.yml -f docker-compose.prod.yml +"
-        r"--profile backup config .*\| jq -r '.services.backup$",
+        r"--profile backup config .*\| python3 -c '$",
         script,
         re.M,
     )
+    assert 'json.load(sys.stdin)["services"]["backup"]' in script
     for name in ("BK", "RESTORE"):
         assert re.search(rf'^ *{name}="docker run [^"]*\$SEGURIDAD\s', script, re.M), name
     launches = re.findall(r"^.*/scripts/(?:backup|restore)\.sh.*$", script, re.M)

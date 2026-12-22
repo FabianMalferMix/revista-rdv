@@ -43,7 +43,7 @@ def _versions():
 
 
 def _jobs():
-    """{job: su bloque} de cada workflow, por la sangría: la imagen no trae PyYAML."""
+    """{job: su bloque} de cada workflow, por la sangría: PyYAML solo llega a la imagen de rebote."""
     folder = RAIZ / ".github" / "workflows"
     texts = (path.read_text(encoding="utf-8") for path in sorted(folder.glob("*.yml")))
     blocks = (re.search(r"^jobs:\n((?:(?:  .*)?\n)+)", text, re.M).group(1) for text in texts)

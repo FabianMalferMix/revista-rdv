@@ -2,10 +2,11 @@
 
 Los compose, la plantilla del entorno de producción y las herramientas del CI viven en la raíz,
 fuera de la imagen: en el contenedor de desarrollo, que monta solo backend/, las pruebas que los
-leen se saltan, y corren en el CI y con el repositorio entero montado. La imagen no trae PyYAML,
-así que los servicios se separan por la sangría: cada uno empieza con dos espacios y su nombre, y
-su bloque son las líneas que lo siguen con cuatro espacios o más, o en blanco. Las anclas de YAML
-no se resuelven: una prueba que las mire busca el `*ancla` en el bloque.
+leen se saltan, y corren en el CI y con el repositorio entero montado. PyYAML solo llega a la
+imagen de rebote, porque la pide bandit, y no se cuenta con ella. Los servicios se separan por la
+sangría: cada uno empieza con dos espacios y su nombre, y su bloque son las líneas que lo siguen
+con cuatro espacios o más, o en blanco. Las anclas de YAML no se resuelven: una prueba que las
+mire busca el `*ancla` en el bloque.
 """
 
 import importlib.util

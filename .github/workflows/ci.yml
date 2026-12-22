@@ -451,21 +451,21 @@ jobs:
           # cache va aparte: web no espera por ella ni /readyz/ la mira, así que una caché que
           # no arranca solo se ve aquí.
           for servicio in web worker beat cache; do
-            sano "$servicio" || { echo "::error title=Producción con su compose::$servicio no pasó su healthcheck en cinco minutos. Arriba, docker compose ps. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; docker compose ps; exit 1; }
+            sano "$servicio" || { echo "::error title=Producción con su compose::$servicio no pasó su healthcheck en cinco minutos. Arriba, docker compose ps. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Levantar producción con su compose\"."; docker compose ps; exit 1; }
           done
           echo "OK: web, worker, beat y cache pasan los healthchecks del compose"
 
           RELEASE=$(docker compose ps -aq release)
           [ "$(docker inspect -f '{{.State.ExitCode}}' "$RELEASE")" = "0" ] \
-            || { echo "::error title=Producción con su compose::El release (las migraciones y collectstatic) no terminó bien, y sin él no arranca nada. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
+            || { echo "::error title=Producción con su compose::El release (las migraciones y collectstatic) no terminó bien, y sin él no arranca nada. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Levantar producción con su compose\"."; exit 1; }
           FIN=$(docker inspect -f '{{.State.FinishedAt}}' "$RELEASE")
           INICIO=$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q web)")
           [[ "$FIN" < "$INICIO" ]] \
-            || { echo "::error title=Producción con su compose::web arrancó ($INICIO) antes de que terminara el release ($FIN), y serviría con la base a medio migrar. Lo ordena el depends_on de web en docker-compose.yml, con service_completed_successfully."; exit 1; }
+            || { echo "::error title=Producción con su compose::web arrancó ($INICIO) antes de que terminara el release ($FIN), y serviría con la base a medio migrar. Lo ordena el depends_on de web en docker-compose.yml, con service_completed_successfully.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Levantar producción con su compose\"."; exit 1; }
           echo "OK: el release migra antes de que arranque web"
 
           docker compose logs web | grep -q "Using worker: gthread" \
-            || { echo "::error title=Producción con su compose::gunicorn no arrancó con hilos (gthread), así que no leyó backend/gunicorn.conf.py. Revisa la orden de web en el compose de producción. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
+            || { echo "::error title=Producción con su compose::gunicorn no arrancó con hilos (gthread), así que no leyó backend/gunicorn.conf.py. Revisa la orden de web en el compose de producción. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Levantar producción con su compose\"."; exit 1; }
           echo "OK: gunicorn arranca con gunicorn.conf.py"
 
       - name: El sitio, a través de Caddy
@@ -474,37 +474,37 @@ jobs:
           curl -fsS "$P/healthz/" | grep -qx ok
           H=$(curl -fsS -D - -o /dev/null "$P/")
           for cabecera in Content-Security-Policy X-Frame-Options X-Content-Type-Options Permissions-Policy; do
-            echo "$H" | grep -qi "^$cabecera:" || { echo "::error title=El sitio a través de Caddy::/ se sirve sin la cabecera $cabecera, que protege del contenido inyectado o embebido. Las ponen Django (SecurityMiddleware y XFrameOptionsMiddleware) y backend/config/csp.py."; exit 1; }
+            echo "$H" | grep -qi "^$cabecera:" || { echo "::error title=El sitio a través de Caddy::/ se sirve sin la cabecera $cabecera, que protege del contenido inyectado o embebido. Las ponen Django (SecurityMiddleware y XFrameOptionsMiddleware) y backend/config/csp.py.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; exit 1; }
           done
           echo "OK: / con las cabeceras de seguridad (DEBUG=0)"
           # Cada hoja del sitio (STYLESHEETS, de config/staticfiles.py), por su nombre hasheado. Lo
           # hasheado se cachea como inmutable; TinyMCE, que va sin hash, se revalida.
           HOJAS=$(docker compose exec -T web python -c "import json; from config.staticfiles import STYLESHEETS; m = json.load(open('/app/staticfiles/staticfiles.json'))['paths']; print(*(m[h] for h in STYLESHEETS))")
-          [ -n "$HOJAS" ] || { echo "::error title=El sitio a través de Caddy::No salió ninguna hoja de STYLESHEETS (backend/config/staticfiles.py) del manifiesto de collectstatic, y sin ellas este paso no vigila nada. Revisa que el release corra collectstatic."; exit 1; }
+          [ -n "$HOJAS" ] || { echo "::error title=El sitio a través de Caddy::No salió ninguna hoja de STYLESHEETS (backend/config/staticfiles.py) del manifiesto de collectstatic, y sin ellas este paso no vigila nada. Revisa que el release corra collectstatic.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; exit 1; }
           for CSS in $HOJAS; do
             [ "$(curl -s -o /dev/null -w '%{http_code}' "$P/static/$CSS")" = 200 ] \
-              || { echo "::error title=El sitio a través de Caddy::Caddy no sirve la hoja hasheada $CSS: el sitio saldría sin estilos. Revisa handle_path /static/ en infra/caddy/Caddyfile y el volumen de los estáticos."; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::Caddy no sirve la hoja hasheada $CSS: el sitio saldría sin estilos. Revisa handle_path /static/ en infra/caddy/Caddyfile y el volumen de los estáticos.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; exit 1; }
             curl -fsS -D - -o /dev/null "$P/static/$CSS" | grep -qi '^cache-control: public, max-age=31536000, immutable' \
-              || { echo "::error title=El sitio a través de Caddy::La hoja hasheada $CSS llega sin Cache-Control inmutable de un año, y cada visita la volvería a pedir. Lo pone infra/caddy/Caddyfile para lo que lleva hash en el nombre."; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::La hoja hasheada $CSS llega sin Cache-Control inmutable de un año, y cada visita la volvería a pedir. Lo pone infra/caddy/Caddyfile para lo que lleva hash en el nombre.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; exit 1; }
             # Con gzip llega, byte a byte, el .gz que escribió collectstatic: Caddy no la comprime.
             curl -fsS -H 'Accept-Encoding: gzip' -D gz-cabeceras.txt -o gz-servida "$P/static/$CSS"
             grep -qi '^content-encoding: gzip' gz-cabeceras.txt \
-              || { echo "::error title=El sitio a través de Caddy::La hoja $CSS no llega con gzip a quien lo acepta. Caddy sirve el .gz de collectstatic (precompressed gzip, en infra/caddy/Caddyfile); arriba, sus cabeceras."; cat gz-cabeceras.txt; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::La hoja $CSS no llega con gzip a quien lo acepta. Caddy sirve el .gz de collectstatic (precompressed gzip, en infra/caddy/Caddyfile); arriba, sus cabeceras.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; cat gz-cabeceras.txt; exit 1; }
             [ "$(sha256sum < gz-servida)" = "$(docker compose exec -T web sh -c "sha256sum < /app/staticfiles/$CSS.gz")" ] \
-              || { echo "::error title=El sitio a través de Caddy::La hoja $CSS con gzip no es el .gz que escribió collectstatic: Caddy la comprimió por su cuenta. Revisa precompressed gzip en infra/caddy/Caddyfile."; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::La hoja $CSS con gzip no es el .gz que escribió collectstatic: Caddy la comprimió por su cuenta. Revisa precompressed gzip en infra/caddy/Caddyfile.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; exit 1; }
           done
           echo "OK: Caddy sirve cada hoja hasheada, con caché inmutable y su .gz a quien acepta gzip: $HOJAS"
           TINY="$(docker compose exec -T web python -c 'from config.staticfiles import TINYMCE_DIR; print(TINYMCE_DIR)')tinymce.min.js"
           HT=$(curl -fsS -D - -o /dev/null "$P/static/$TINY")
           if echo "$HT" | grep -qi immutable || ! echo "$HT" | grep -qi '^cache-control: no-cache'; then
-            echo "::error title=El sitio a través de Caddy::$TINY llega como inmutable o sin no-cache. TinyMCE va sin hash en el nombre: con caché inmutable, el panel seguiría con el editor viejo tras subir su versión. Arriba, sus cabeceras; las pone infra/caddy/Caddyfile."; echo "$HT"; exit 1
+            echo "::error title=El sitio a través de Caddy::$TINY llega como inmutable o sin no-cache. TinyMCE va sin hash en el nombre: con caché inmutable, el panel seguiría con el editor viejo tras subir su versión. Arriba, sus cabeceras; las pone infra/caddy/Caddyfile.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; echo "$HT"; exit 1
           fi
           echo "OK: TinyMCE ($TINY) se revalida, sin caché inmutable"
           # /readyz/ exige el latido de las tareas: beat despacha la publicación programada
           # al minuto de arrancar y el worker la ejecuta. Se espera hasta tres minutos.
           listo() { curl -fsS "$P/readyz/" | python3 -c "import json,sys; sys.exit(json.load(sys.stdin)['status'] != 'ready')"; }
           for i in $(seq 1 36); do listo 2>/dev/null && break; sleep 5; done
-          listo || { curl -s "$P/readyz/"; exit 1; }
+          listo || { echo "::error title=El sitio a través de Caddy::/readyz/ no dio ready en tres minutos: falta la base, el broker, el latido de las tareas (beat y el worker), una migración o disco. Abajo, lo que respondió; los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"El sitio, a través de Caddy\"."; curl -s "$P/readyz/"; exit 1; }
           echo "OK: /readyz/ = ready (BD, broker, latido, migraciones, disco)"
 
       # Caddy sirve /media/ fuera de Django: ni SecurityMiddleware ni config.csp tocan esas
@@ -514,7 +514,7 @@ jobs:
         run: |
           docker compose exec -T web sh -c "printf '<script>alert(document.domain)</script>' > /app/mediafiles/evil.html"
           curl -fsS -D - -o /dev/null http://127.0.0.1:8080/media/evil.html \
-            | tools/ci/defensive_headers.sh "/media/evil.html"
+            | tools/ci/defensive_headers.sh "/media/evil.html" "Cabeceras defensivas de /media/"
 
       - name: Lo despublicado deja de servirse
         run: |
@@ -537,18 +537,18 @@ jobs:
           P=http://127.0.0.1:8080
           codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           [ "$(codigo "$P$PUB_URL")" = 200 ] \
-            || { echo "::error title=Lo despublicado deja de servirse::El audio de un registro publicado no se sirve a través de Caddy. Lo entrega Django con X-Accel-Redirect (backend/config/protected_media.py) y lo lee Caddy del volumen de medios. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El audio de un registro publicado no se sirve a través de Caddy. Lo entrega Django con X-Accel-Redirect (backend/config/protected_media.py) y lo lee Caddy del volumen de medios. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Lo despublicado deja de servirse\"."; exit 1; }
           [ "$(codigo -H 'Range: bytes=0-9' "$P$PUB_URL")" = 206 ] \
-            || { echo "::error title=Lo despublicado deja de servirse::El audio publicado no responde 206 a una petición con Range: el reproductor no podría saltar a mitad del audio. Lo da el file_server de Caddy tras X-Accel-Redirect (infra/caddy/Caddyfile)."; exit 1; }
-          curl -fsS -D - -o /dev/null "$P$PUB_URL" | tools/ci/defensive_headers.sh "el audio publicado"
+            || { echo "::error title=Lo despublicado deja de servirse::El audio publicado no responde 206 a una petición con Range: el reproductor no podría saltar a mitad del audio. Lo da el file_server de Caddy tras X-Accel-Redirect (infra/caddy/Caddyfile).%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Lo despublicado deja de servirse\"."; exit 1; }
+          curl -fsS -D - -o /dev/null "$P$PUB_URL" | tools/ci/defensive_headers.sh "el audio publicado" "Lo despublicado deja de servirse"
           [ "$(codigo "$P$DES_URL")" = 404 ] \
-            || { echo "::error title=Lo despublicado deja de servirse::El audio de un registro despublicado se sigue sirviendo, y tiene que dar 404. Lo decide backend/config/protected_media.py con lo publicado del modelo."; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El audio de un registro despublicado se sigue sirviendo, y tiene que dar 404. Lo decide backend/config/protected_media.py con lo publicado del modelo.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Lo despublicado deja de servirse\"."; exit 1; }
           for archivo in "$PUB_FILE" "$DES_FILE"; do
             [ "$(codigo "$P/media/$archivo")" = 404 ] \
-              || { echo "::error title=Lo despublicado deja de servirse::/media/$archivo se sirve sin pasar por Django, y con él cualquier archivo despublicado. handle_path /media/ en infra/caddy/Caddyfile responde 404 a /recordings/ y /publications/."; exit 1; }
+              || { echo "::error title=Lo despublicado deja de servirse::/media/$archivo se sirve sin pasar por Django, y con él cualquier archivo despublicado. handle_path /media/ en infra/caddy/Caddyfile responde 404 a /recordings/ y /publications/.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Lo despublicado deja de servirse\"."; exit 1; }
           done
           curl -s "$P/feed/registros/" | grep -q "$PUB_URL" \
-            || { echo "::error title=Lo despublicado deja de servirse::El feed de pódcast, /feed/registros/, no trae el audio del registro publicado."; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El feed de pódcast, /feed/registros/, no trae el audio del registro publicado.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Lo despublicado deja de servirse\"."; exit 1; }
           echo "OK: lo publicado se sirve con Range, lo despublicado da 404 y /media/ no lo entrega"
 
       # El PDF de una publicación, en su dirección fija: tras reemplazarlo por otro que se llama
@@ -567,14 +567,14 @@ jobs:
           }
           P=http://127.0.0.1:8080
           URL=$(sube primera)
-          H=$(curl -fsS -D - -o /tmp/pdf-primera "$P$URL")
-          grep -q primera /tmp/pdf-primera || { echo "::error title=Los PDF en su dirección fija::$URL no da el PDF de la publicación. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
+          H=$(curl -fsS -D - -o "$RUNNER_TEMP/pdf-primera" "$P$URL")
+          grep -q primera "$RUNNER_TEMP/pdf-primera" || { echo "::error title=Los PDF en su dirección fija::$URL no da el PDF de la publicación. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Los PDF, en su dirección fija\"."; exit 1; }
           echo "$H" | grep -qi '^cache-control: no-cache' \
-            || { echo "::error title=Los PDF en su dirección fija::$URL llega sin Cache-Control no-cache: tras reemplazar el PDF, quien lo tenga en caché seguiría con el viejo. Arriba, sus cabeceras; Caddy copia la de Django (copy_response_headers, en infra/caddy/Caddyfile)."; echo "$H"; exit 1; }
-          echo "$H" | tools/ci/defensive_headers.sh "el PDF de una publicación"
-          [ "$(sube segunda)" = "$URL" ] || { echo "::error title=Los PDF en su dirección fija::Al reemplazar el PDF cambió su dirección, que es fija: los enlaces de afuera se romperían."; exit 1; }
+            || { echo "::error title=Los PDF en su dirección fija::$URL llega sin Cache-Control no-cache: tras reemplazar el PDF, quien lo tenga en caché seguiría con el viejo. Arriba, sus cabeceras; Caddy copia la de Django (copy_response_headers, en infra/caddy/Caddyfile).%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Los PDF, en su dirección fija\"."; echo "$H"; exit 1; }
+          echo "$H" | tools/ci/defensive_headers.sh "el PDF de una publicación" "Los PDF, en su dirección fija"
+          [ "$(sube segunda)" = "$URL" ] || { echo "::error title=Los PDF en su dirección fija::Al reemplazar el PDF cambió su dirección, que es fija: los enlaces de afuera se romperían.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Los PDF, en su dirección fija\"."; exit 1; }
           curl -fsS "$P$URL" | grep -q segunda \
-            || { echo "::error title=Los PDF en su dirección fija::Tras reemplazar el PDF, $URL sigue dando el viejo."; exit 1; }
+            || { echo "::error title=Los PDF en su dirección fija::Tras reemplazar el PDF, $URL sigue dando el viejo.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Los PDF, en su dirección fija\"."; exit 1; }
           echo "OK: $URL da el PDF vigente tras un reemplazo y pide revalidar"
 
       # Subidas desde el panel, con el Caddy de producción delante: el límite de /admin/ deja
@@ -597,16 +597,16 @@ jobs:
           print(s.session_key)" | tail -1)
           CSRF=abcdefghijklmnopqrstuvwxyz012345
           sube() {
-            curl -s -o "/tmp/subida-$1.html" -w '%{http_code}' \
+            curl -s -o "$RUNNER_TEMP/subida-$1.html" -w '%{http_code}' \
               -b "sessionid=$SESSION; csrftoken=$CSRF" -F csrfmiddlewaretoken=$CSRF \
               -F title="Lectura $1" -F slug="lectura-$1" -F kind=audio -F position=0 \
-              -F "file=@/tmp/audio-$1.mp3;type=audio/mpeg" \
+              -F "file=@$RUNNER_TEMP/audio-$1.mp3;type=audio/mpeg" \
               http://127.0.0.1:8080/admin/media/recording/add/ || true
           }
-          for megas in 40 55 70; do head -c "${megas}000000" /dev/zero > "/tmp/audio-$megas.mp3"; done
-          [ "$(sube 40)" = 302 ] || { echo "::error title=Subidas por el panel::El panel no guardó un audio de 40 MB, bajo su tope de 50 MB. Revisa request_body de /admin/ en infra/caddy/Caddyfile. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
-          [ "$(sube 55)" = 200 ] && grep -q "el máximo es 50 MB" /tmp/subida-55.html \
-            || { echo "::error title=Subidas por el panel::Un audio de 55 MB no volvió con el error del formulario («el máximo es 50 MB»). El límite de /admin/ en infra/caddy/Caddyfile tiene que dejar llegar a Django lo que pasa del tope de un campo, para que se vea el mensaje y no un 413 sin cuerpo."; exit 1; }
+          for megas in 40 55 70; do head -c "${megas}000000" /dev/zero > "$RUNNER_TEMP/audio-$megas.mp3"; done
+          [ "$(sube 40)" = 302 ] || { echo "::error title=Subidas por el panel::El panel no guardó un audio de 40 MB, bajo su tope de 50 MB. Revisa request_body de /admin/ en infra/caddy/Caddyfile. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Subidas por el panel, a través de Caddy\"."; exit 1; }
+          [ "$(sube 55)" = 200 ] && grep -q "el máximo es 50 MB" "$RUNNER_TEMP/subida-55.html" \
+            || { echo "::error title=Subidas por el panel::Un audio de 55 MB no volvió con el error del formulario («el máximo es 50 MB»). El límite de /admin/ en infra/caddy/Caddyfile tiene que dejar llegar a Django lo que pasa del tope de un campo, para que se vea el mensaje y no un 413 sin cuerpo.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Subidas por el panel, a través de Caddy\"."; exit 1; }
           sube 70 > /dev/null
           docker compose exec -T web python -c "
           import os, django
@@ -629,11 +629,11 @@ jobs:
               || true
           }
           CODIGOS=$(for i in $(seq 1 125); do busca "$i"; done)
-          [ "$(head -1 <<< "$CODIGOS")" = 200 ] || { echo "::error title=La IP del cliente::La primera búsqueda no respondió 200: el sitio no contesta a través de Caddy. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
+          [ "$(head -1 <<< "$CODIGOS")" = 200 ] || { echo "::error title=La IP del cliente::La primera búsqueda no respondió 200: el sitio no contesta a través de Caddy. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"La IP del cliente, la que escribe Caddy\"."; exit 1; }
           OTROS=$(grep -vxE '200|429' <<< "$CODIGOS" | sort | uniq -c || true)
-          [ -z "$OTROS" ] || { echo "::error title=La IP del cliente::La búsqueda respondió códigos que no son 200 ni 429: $OTROS. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
+          [ -z "$OTROS" ] || { echo "::error title=La IP del cliente::La búsqueda respondió códigos que no son 200 ni 429: $OTROS. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"La IP del cliente, la que escribe Caddy\"."; exit 1; }
           grep -qx 429 <<< "$CODIGOS" \
-            || { echo "::error title=La IP del cliente::125 búsquedas, cada una con una IP inventada en X-Forwarded-For, Client-IP y X-Real-IP, y ninguna dio 429: inventar la IP da otro cupo del límite de peticiones. La IP del cliente es la que escribe Caddy al final de X-Forwarded-For (backend/config/clientip.py)."; exit 1; }
+            || { echo "::error title=La IP del cliente::125 búsquedas, cada una con una IP inventada en X-Forwarded-For, Client-IP y X-Real-IP, y ninguna dio 429: inventar la IP da otro cupo del límite de peticiones. La IP del cliente es la que escribe Caddy al final de X-Forwarded-For (backend/config/clientip.py).%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"La IP del cliente, la que escribe Caddy\"."; exit 1; }
           echo "OK: inventar la IP no da otro cupo: $(grep -cx 429 <<< "$CODIGOS") de 125 búsquedas dieron 429"
 
       - name: Si el release falla, no arranca nada
@@ -643,11 +643,11 @@ jobs:
           docker compose up -d --wait db
           docker compose exec -T db psql -U resenas -d resenas -qc "CREATE TABLE content_article (id int);"
           if docker compose up -d --no-build web worker beat; then
-            echo "::error title=Si el release falla no arranca nada::Con el release fallido, compose arrancó web, worker y beat, que servirían con la base sin migrar. Su depends_on en docker-compose.yml espera a que el release termine bien."; exit 1
+            echo "::error title=Si el release falla no arranca nada::Con el release fallido, compose arrancó web, worker y beat, que servirían con la base sin migrar. Su depends_on en docker-compose.yml espera a que el release termine bien.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Si el release falla, no arranca nada\"."; exit 1
           fi
           ARRANCADOS=$(docker compose ps --status running --services | grep -c -E '^(web|worker|beat)$' || true)
           [ "$ARRANCADOS" = "0" ] \
-            || { echo "::error title=Si el release falla no arranca nada::Con el release fallido arrancaron $ARRANCADOS de web, worker y beat, que servirían con la base sin migrar. Su depends_on en docker-compose.yml espera a que el release termine bien."; exit 1; }
+            || { echo "::error title=Si el release falla no arranca nada::Con el release fallido arrancaron $ARRANCADOS de web, worker y beat, que servirían con la base sin migrar. Su depends_on en docker-compose.yml espera a que el release termine bien.%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Si el release falla, no arranca nada\"."; exit 1; }
           echo "OK: si el release falla, web, worker y beat no arrancan"
 
       - name: Registro de producción, si algo falló
@@ -660,41 +660,50 @@ jobs:
   # corre el sidecar.
   backup-restore:
     runs-on: ubuntu-latest
+    env:
+      # Lo que el job crea fuera de Compose, por su nombre. tools/ci/run_step.py, que lo ensaya
+      # en local, les pone delante el nombre de su proyecto.
+      PROD_IMAGE: resenas-prod
+      BACKUP_IMAGE: resenas-backup
+      BK_NET: bknet
+      BK_DB: bk-db
+      BK_PING: bk-ping
     steps:
       - uses: actions/checkout@v7
 
       - name: Construir imagen de producción
-        run: docker build --target prod -t resenas-prod ./backend
+        run: docker build --target prod -t "$PROD_IMAGE" ./backend
 
       - name: Roundtrip de respaldo/restauración (pg_dump → pg_restore)
         run: |
           # La imagen de la base del compose, fijada por digest: la misma que la del sidecar de
           # respaldos (tests/infra/test_image_pinning.py). Sirve también para leer los artefactos.
           touch .env
-          PG_IMAGE=$(docker compose -f docker-compose.yml config --format json | jq -r .services.db.image)
+          PG_IMAGE=$(docker compose -f docker-compose.yml config --format json \
+            | python3 -c "import json, sys; print(json.load(sys.stdin)['services']['db']['image'])")
           echo "imagen de la base: $PG_IMAGE"
-          docker network create bknet
-          docker run -d --name bk-db --network bknet \
+          docker network create "$BK_NET"
+          docker run -d --name "$BK_DB" --network "$BK_NET" \
             -e POSTGRES_DB=resenas -e POSTGRES_USER=resenas \
             -e POSTGRES_PASSWORD=ci-strong-db-password "$PG_IMAGE"
           for i in $(seq 1 30); do
-            docker exec bk-db pg_isready -U resenas >/dev/null 2>&1 && break
+            docker exec "$BK_DB" pg_isready -U resenas >/dev/null 2>&1 && break
             sleep 2
           done
           # Migra el esquema REAL con la imagen prod (vector de búsqueda generado, extensión
           # unaccent, páginas legales de migración).
-          docker run --rm --network bknet \
+          docker run --rm --network "$BK_NET" \
             -e DJANGO_DEBUG=0 \
             -e DJANGO_SECRET_KEY=ci-prod-secret-Kx7mQ9vLpZ4wR8nT3bY6cF1jH5dG0sA2eU7oI4aN9qW \
-            -e POSTGRES_HOST=bk-db -e POSTGRES_DB=resenas -e POSTGRES_USER=resenas \
+            -e POSTGRES_HOST="$BK_DB" -e POSTGRES_DB=resenas -e POSTGRES_USER=resenas \
             -e POSTGRES_PASSWORD=ci-strong-db-password \
             -e REDIS_PASSWORD=ci-strong-redis-password \
             -e DJANGO_ALLOWED_HOSTS=localhost -e DJANGO_CSRF_TRUSTED_ORIGINS=https://localhost \
             -e SITE_URL=https://localhost -e SITE_ADDRESS=localhost \
             -e DJANGO_ALLOW_WEAKENED=SENTRY_DSN \
             -e DEFAULT_FROM_EMAIL=no-reply@ci.example.com \
-            --entrypoint python resenas-prod manage.py migrate
-          PG="docker exec -e PGPASSWORD=ci-strong-db-password bk-db"
+            --entrypoint python "$PROD_IMAGE" manage.py migrate
+          PG="docker exec -e PGPASSWORD=ci-strong-db-password $BK_DB"
           ORIG=$($PG psql -U resenas -d resenas -tAc "SELECT count(*) FROM content_page;")
           # Respaldo: pg_dump --format=custom (igual que backup.sh).
           $PG pg_dump -U resenas -d resenas --format=custom --file=/tmp/db.dump
@@ -709,17 +718,17 @@ jobs:
           # Comprobaciones explícitas: con `set -e`, en `test A && test B` el fallo de A no
           # aborta el paso; por eso el `|| { …; exit 1; }`.
           [ "$ORIG" = "$REST" ] && [ "$ORIG" -gt 0 ] && [ "$FTS" = "2" ] && [ "$CFG" = "1" ] && [ "$EXT" = "1" ] \
-            || { echo "::error title=Respaldo y restauración::La base restaurada no coincide con la original (la línea de arriba compara las filas, los vectores de búsqueda, la configuración y la extensión): un respaldo así no sirve para volver."; exit 1; }
+            || { echo "::error title=Respaldo y restauración::La base restaurada no coincide con la original (la línea de arriba compara las filas, los vectores de búsqueda, la configuración y la extensión): un respaldo así no sirve para volver.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           echo "OK: respaldo restaurado íntegro (datos + vectores de búsqueda + configuración + extensión)"
 
           # ── backup.sh REAL, con la imagen del sidecar (trae curl para el ping) ──
           # Los artefactos llevan la BD completa y los manuscritos privados: deben quedar
           # cerrados. Un receptor de pings registra cada aviso de éxito o de fallo.
-          docker build -q -t resenas-backup ./infra/backup >/dev/null
-          docker run -d --name bk-ping --network bknet --entrypoint python resenas-prod \
+          docker build -q -t "$BACKUP_IMAGE" ./infra/backup >/dev/null
+          docker run -d --name "$BK_PING" --network "$BK_NET" --entrypoint python "$PROD_IMAGE" \
             -m http.server 8000 >/dev/null
           for i in $(seq 1 30); do
-            docker exec bk-ping python -c "import urllib.request as u; u.urlopen('http://localhost:8000/')" 2>/dev/null && break
+            docker exec "$BK_PING" python -c "import urllib.request as u; u.urlopen('http://localhost:8000/')" 2>/dev/null && break
             sleep 1
           done
           # backup.sh y restore.sh corren con las opciones de seguridad que el respaldo lleva en
@@ -727,137 +736,140 @@ jobs:
           # las que añade, y no-new-privileges. Si no saliera ninguna, el job los probaría con las
           # de Docker por defecto.
           SEGURIDAD=$(docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-            --profile backup config --no-interpolate --format json | jq -r '.services.backup
-            | [(.cap_drop // [])[] | "--cap-drop=\(.)"] + [(.cap_add // [])[] | "--cap-add=\(.)"]
-            + [(.security_opt // [])[] | "--security-opt=\(.)"] | join(" ")')
+            --profile backup config --no-interpolate --format json | python3 -c '
+          import json, sys
+          backup = json.load(sys.stdin)["services"]["backup"]
+          print(" ".join([f"--cap-drop={c}" for c in backup.get("cap_drop", [])]
+                         + [f"--cap-add={c}" for c in backup.get("cap_add", [])]
+                         + [f"--security-opt={o}" for o in backup.get("security_opt", [])]))')
           echo "opciones de seguridad del respaldo: $SEGURIDAD"
           case " $SEGURIDAD " in
             *" --cap-drop=ALL "*) ;;
-            *) echo "::error title=Respaldo y restauración::El servicio backup del compose de producción no lleva cap_drop ALL, y el respaldo, que lee la base y los manuscritos privados, correría con más permisos de los que necesita."; exit 1 ;;
+            *) echo "::error title=Respaldo y restauración::El servicio backup del compose de producción no lleva cap_drop ALL, y el respaldo, que lee la base y los manuscritos privados, correría con más permisos de los que necesita.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1 ;;
           esac
-          BK="docker run --rm --network bknet $SEGURIDAD -e POSTGRES_HOST=bk-db -e POSTGRES_DB=resenas
+          BK="docker run --rm --network $BK_NET $SEGURIDAD -e POSTGRES_HOST=$BK_DB -e POSTGRES_DB=resenas
             -e POSTGRES_USER=resenas -e POSTGRES_PASSWORD=ci-strong-db-password
-            -e BACKUP_PING_URL=http://bk-ping:8000/ping -v $PWD/infra/backup:/scripts:ro
+            -e BACKUP_PING_URL=http://$BK_PING:8000/ping -v $PWD/infra/backup:/scripts:ro
             --entrypoint sh"
-          mkdir -p /tmp/bk /tmp/bkmedia /tmp/bkpriv /tmp/vacio /tmp/bkgrande
-          echo "foto" > /tmp/bkmedia/foto.jpg
-          echo "manuscrito" > /tmp/bkpriv/privado.txt
-          $BK -v /tmp/bk:/backups -v /tmp/bkmedia:/volumes/media \
-            -v /tmp/bkpriv:/volumes/private_media resenas-backup /scripts/backup.sh
+          mkdir -p "$RUNNER_TEMP"/{bk,bkmedia,bkpriv,vacio,bkgrande}
+          echo "foto" > "$RUNNER_TEMP/bkmedia/foto.jpg"
+          echo "manuscrito" > "$RUNNER_TEMP/bkpriv/privado.txt"
+          $BK -v "$RUNNER_TEMP/bk:/backups" -v "$RUNNER_TEMP/bkmedia:/volumes/media" \
+            -v "$RUNNER_TEMP/bkpriv:/volumes/private_media" "$BACKUP_IMAGE" /scripts/backup.sh
 
           # Los artefactos los crea root dentro del contenedor: se leen desde otro
           # contenedor en vez de con sudo (portable y sin depender del runner).
-          docker run --rm -v /tmp/bk:/backups "$PG_IMAGE" sh -c '
+          docker run --rm -v "$RUNNER_TEMP/bk:/backups" "$PG_IMAGE" sh -c '
             set -eu
             D=$(find /backups -name db.dump | head -1)
-            test -n "$D" || { echo "::error title=Respaldo y restauración::infra/backup/backup.sh no generó el dump de la base. Arriba, su salida."; exit 1; }
+            test -n "$D" || { echo "::error title=Respaldo y restauración::infra/backup/backup.sh no generó el dump de la base. Arriba, su salida.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
             DIR=$(dirname "$D")
             echo "permisos → dir=$(stat -c %a "$DIR") dump=$(stat -c %a "$D") priv=$(stat -c %a "$DIR/private_media.tar.gz")"
-            test "$(stat -c %a "$DIR")" = "700" || { echo "::error title=Respaldo y restauración::El directorio del respaldo no tiene permisos 700, y otros usuarios del servidor podrían leer la base y los manuscritos. Los fija infra/backup/backup.sh."; exit 1; }
-            test "$(stat -c %a "$D")" = "600" || { echo "::error title=Respaldo y restauración::El dump de la base no tiene permisos 600, y otros usuarios del servidor podrían leerlo. Los fija infra/backup/backup.sh."; exit 1; }
-            test "$(stat -c %a "$DIR/private_media.tar.gz")" = "600" || { echo "::error title=Respaldo y restauración::El tar de los manuscritos privados no tiene permisos 600, y otros usuarios del servidor podrían leerlo. Los fija infra/backup/backup.sh."; exit 1; }
-            test -f "$DIR/OK" || { echo "::error title=Respaldo y restauración::El respaldo completo no tiene su archivo OK, y restore.sh latest no lo elegiría. Lo escribe infra/backup/backup.sh al terminar bien."; exit 1; }
+            test "$(stat -c %a "$DIR")" = "700" || { echo "::error title=Respaldo y restauración::El directorio del respaldo no tiene permisos 700, y otros usuarios del servidor podrían leer la base y los manuscritos. Los fija infra/backup/backup.sh.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+            test "$(stat -c %a "$D")" = "600" || { echo "::error title=Respaldo y restauración::El dump de la base no tiene permisos 600, y otros usuarios del servidor podrían leerlo. Los fija infra/backup/backup.sh.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+            test "$(stat -c %a "$DIR/private_media.tar.gz")" = "600" || { echo "::error title=Respaldo y restauración::El tar de los manuscritos privados no tiene permisos 600, y otros usuarios del servidor podrían leerlo. Los fija infra/backup/backup.sh.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+            test -f "$DIR/OK" || { echo "::error title=Respaldo y restauración::El respaldo completo no tiene su archivo OK, y restore.sh latest no lo elegiría. Lo escribe infra/backup/backup.sh al terminar bien.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           '
           echo "OK: los respaldos no son legibles por otros usuarios del host y llevan OK"
 
           # ── Un respaldo que no se pudo hacer entero falla en voz alta ──
           # Medios sin montar (un volumen vacío), un volumen que no es un directorio y un
           # destino donde cabe el dump pero no el tar de los medios.
-          touch /tmp/no-es-dir
-          head -c 4000000 /dev/urandom > /tmp/bkgrande/grande.bin
-          for caso in "vacio:-v /tmp/vacio:/volumes/media -v /tmp/bk:/backups" \
-                      "no-es-dir:-v /tmp/no-es-dir:/volumes/media -v /tmp/bk:/backups" \
-                      "sin-espacio:-v /tmp/bkgrande:/volumes/media --tmpfs /backups:size=2m"; do
-            if $BK ${caso#*:} -v /tmp/bkpriv:/volumes/private_media resenas-backup /scripts/backup.sh; then
-              echo "::error title=Respaldo y restauración::backup.sh dio por bueno el caso ${caso%%:*}, un respaldo que no se pudo hacer entero: tiene que fallar y avisar."; exit 1
+          touch "$RUNNER_TEMP/no-es-dir"
+          head -c 4000000 /dev/urandom > "$RUNNER_TEMP/bkgrande/grande.bin"
+          for caso in "vacio:-v $RUNNER_TEMP/vacio:/volumes/media -v $RUNNER_TEMP/bk:/backups" \
+                      "no-es-dir:-v $RUNNER_TEMP/no-es-dir:/volumes/media -v $RUNNER_TEMP/bk:/backups" \
+                      "sin-espacio:-v $RUNNER_TEMP/bkgrande:/volumes/media --tmpfs /backups:size=2m"; do
+            if $BK ${caso#*:} -v "$RUNNER_TEMP/bkpriv:/volumes/private_media" "$BACKUP_IMAGE" /scripts/backup.sh; then
+              echo "::error title=Respaldo y restauración::backup.sh dio por bueno el caso ${caso%%:*}, un respaldo que no se pudo hacer entero: tiene que fallar y avisar.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1
             fi
             echo "OK: el caso ${caso%%:*} hace fallar el respaldo"
           done
-          EXITOS=$(docker logs bk-ping 2>&1 | grep -c 'GET /ping HTTP' || true)
-          FALLOS=$(docker logs bk-ping 2>&1 | grep -c 'GET /ping/fail' || true)
+          EXITOS=$(docker logs "$BK_PING" 2>&1 | grep -c 'GET /ping HTTP' || true)
+          FALLOS=$(docker logs "$BK_PING" 2>&1 | grep -c 'GET /ping/fail' || true)
           echo "pings → éxito=$EXITOS fallo=$FALLOS"
           [ "$EXITOS" = "1" ] && [ "$FALLOS" = "3" ] \
-            || { echo "::error title=Respaldo y restauración::El receptor de avisos recibió $EXITOS de éxito y $FALLOS de fallo, y se esperaban 1 y 3: algún respaldo no avisó como debía (BACKUP_PING_URL, en infra/backup/backup.sh)."; exit 1; }
-          docker run --rm -v /tmp/bk:/backups "$PG_IMAGE" sh -c \
+            || { echo "::error title=Respaldo y restauración::El receptor de avisos recibió $EXITOS de éxito y $FALLOS de fallo, y se esperaban 1 y 3: algún respaldo no avisó como debía (BACKUP_PING_URL, en infra/backup/backup.sh).%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+          docker run --rm -v "$RUNNER_TEMP/bk:/backups" "$PG_IMAGE" sh -c \
             'test "$(find /backups -name OK | wc -l)" = "1"' \
-            || { echo "::error title=Respaldo y restauración::Un respaldo fallido quedó con su archivo OK, como completo, y restore.sh latest podría elegirlo."; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Un respaldo fallido quedó con su archivo OK, como completo, y restore.sh latest podría elegirlo.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           echo "OK: cada fallo avisa, y ninguno queda como respaldo completo"
 
           # ── restore.sh exige confirmación explícita ──
-          RESTORE="docker run --rm --network bknet $SEGURIDAD -e POSTGRES_HOST=bk-db -e POSTGRES_DB=resenas
+          RESTORE="docker run --rm --network $BK_NET $SEGURIDAD -e POSTGRES_HOST=$BK_DB -e POSTGRES_DB=resenas
             -e POSTGRES_USER=resenas -e POSTGRES_PASSWORD=ci-strong-db-password
-            -v $PWD/infra/backup:/scripts:ro -v /tmp/bk:/backups
-            -v /tmp/bkmedia:/volumes/media -v /tmp/bkpriv:/volumes/private_media"
+            -v $PWD/infra/backup:/scripts:ro -v $RUNNER_TEMP/bk:/backups
+            -v $RUNNER_TEMP/bkmedia:/volumes/media -v $RUNNER_TEMP/bkpriv:/volumes/private_media"
           if $RESTORE "$PG_IMAGE" sh /scripts/restore.sh latest; then
-            echo "::error title=Respaldo y restauración::restore.sh restauró sin RESTORE_CONFIRM: tiene que negarse a destruir la base sin la confirmación explícita."; exit 1
+            echo "::error title=Respaldo y restauración::restore.sh restauró sin RESTORE_CONFIRM: tiene que negarse a destruir la base sin la confirmación explícita.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1
           fi
           echo "OK: restore.sh se niega a destruir sin RESTORE_CONFIRM"
 
           # ── restore.sh latest elige el respaldo completo más reciente ──
           # Un directorio más nuevo pero sin OK (a medias) no se restaura nunca.
-          docker run --rm -v /tmp/bk:/backups "$PG_IMAGE" sh -c \
+          docker run --rm -v "$RUNNER_TEMP/bk:/backups" "$PG_IMAGE" sh -c \
             'D=$(dirname "$(find /backups -name OK | head -1)"); mkdir /backups/20991231-235959 && cp "$D/db.dump" /backups/20991231-235959/'
           SALIDA=$($RESTORE -e RESTORE_CONFIRM=SI-DESTRUIR-resenas "$PG_IMAGE" sh /scripts/restore.sh latest)
           echo "$SALIDA"
           if echo "$SALIDA" | grep -q "20991231-235959"; then
-            echo "::error title=Respaldo y restauración::restore.sh latest eligió un respaldo sin OK, a medias: tiene que elegir el último completo."; exit 1
+            echo "::error title=Respaldo y restauración::restore.sh latest eligió un respaldo sin OK, a medias: tiene que elegir el último completo.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1
           fi
           echo "$SALIDA" | grep -q "✓ restauración completa"
           echo "OK: restore.sh latest restaura el último respaldo completo"
 
           # ── Off-site: respaldo a un repositorio restic y restauración desde él ──
           # Lo que cambia después del respaldo (los títulos y un archivo) vuelve al restaurar.
-          mkdir -p /tmp/restic
+          mkdir -p "$RUNNER_TEMP/restic"
           RESTIC_ENV="-e RESTIC_REPOSITORY=/restic -e RESTIC_PASSWORD=ci-restic-password
-            -v /tmp/restic:/restic"
+            -v $RUNNER_TEMP/restic:/restic"
           CAMBIADAS="SELECT count(*) FROM content_page WHERE title = 'cambiado';"
-          $BK $RESTIC_ENV -v /tmp/bk:/backups -v /tmp/bkmedia:/volumes/media \
-            -v /tmp/bkpriv:/volumes/private_media resenas-backup /scripts/backup.sh
+          $BK $RESTIC_ENV -v "$RUNNER_TEMP/bk:/backups" -v "$RUNNER_TEMP/bkmedia:/volumes/media" \
+            -v "$RUNNER_TEMP/bkpriv:/volumes/private_media" "$BACKUP_IMAGE" /scripts/backup.sh
           $PG psql -U resenas -d resenas -qc "UPDATE content_page SET title = 'cambiado';"
-          docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" rm /m/foto.jpg
+          docker run --rm -v "$RUNNER_TEMP/bkmedia:/m" "$PG_IMAGE" rm /m/foto.jpg
           $RESTORE $RESTIC_ENV -e RESTORE_CONFIRM=SI-DESTRUIR-resenas --entrypoint sh \
-            resenas-backup /scripts/restore.sh --from-restic latest
+            "$BACKUP_IMAGE" /scripts/restore.sh --from-restic latest
           [ "$($PG psql -U resenas -d resenas -tAc "$CAMBIADAS")" = "0" ] \
-            || { echo "::error title=Respaldo y restauración::Restaurar desde restic no devolvió la base del respaldo: los títulos cambiados después siguen ahí."; exit 1; }
-          docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" test -f /m/foto.jpg \
-            || { echo "::error title=Respaldo y restauración::Restaurar desde restic no devolvió el archivo de medios que se borró después del respaldo."; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Restaurar desde restic no devolvió la base del respaldo: los títulos cambiados después siguen ahí.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+          docker run --rm -v "$RUNNER_TEMP/bkmedia:/m" "$PG_IMAGE" test -f /m/foto.jpg \
+            || { echo "::error title=Respaldo y restauración::Restaurar desde restic no devolvió el archivo de medios que se borró después del respaldo.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           echo "OK: la base y los medios vuelven desde restic"
 
           # La retención agrupa las instantáneas y poda: con un solo diario por política, dos
           # respaldos dejan una (si cada instantánea formara su propio grupo, quedarían las dos).
           $BK $RESTIC_ENV -e RESTIC_KEEP_DAILY=1 -e RESTIC_KEEP_WEEKLY=0 -e RESTIC_KEEP_MONTHLY=0 \
-            -v /tmp/bk:/backups -v /tmp/bkmedia:/volumes/media \
-            -v /tmp/bkpriv:/volumes/private_media resenas-backup /scripts/backup.sh
-          INSTANTANEAS=$(docker run --rm $RESTIC_ENV --entrypoint restic resenas-backup \
+            -v "$RUNNER_TEMP/bk:/backups" -v "$RUNNER_TEMP/bkmedia:/volumes/media" \
+            -v "$RUNNER_TEMP/bkpriv:/volumes/private_media" "$BACKUP_IMAGE" /scripts/backup.sh
+          INSTANTANEAS=$(docker run --rm $RESTIC_ENV --entrypoint restic "$BACKUP_IMAGE" \
             snapshots --json | grep -o '"short_id"' | wc -l)
           [ "$INSTANTANEAS" = "1" ] \
-            || { echo "::error title=Respaldo y restauración::La retención de restic dejó $INSTANTANEAS instantáneas, y con un diario por política debía dejar 1: no agrupa o no poda (infra/backup/backup.sh)."; exit 1; }
+            || { echo "::error title=Respaldo y restauración::La retención de restic dejó $INSTANTANEAS instantáneas, y con un diario por política debía dejar 1: no agrupa o no poda (infra/backup/backup.sh).%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           echo "OK: la retención de restic agrupa y poda"
 
           # ── Un fallo a mitad deja la base y los medios como estaban ──
           # Una vista que depende de content_page hace fallar el DROP de pg_restore a mitad.
           $PG psql -U resenas -d resenas -qc "UPDATE content_page SET title = 'cambiado';"
           $PG psql -U resenas -d resenas -qc "CREATE VIEW bloqueo AS SELECT * FROM content_page;"
-          docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" sh -c 'echo marca > /m/marca.txt'
+          docker run --rm -v "$RUNNER_TEMP/bkmedia:/m" "$PG_IMAGE" sh -c 'echo marca > /m/marca.txt'
           if $RESTORE -e RESTORE_CONFIRM=SI-DESTRUIR-resenas "$PG_IMAGE" sh /scripts/restore.sh latest; then
-            echo "::error title=Respaldo y restauración::La restauración tenía que fallar a mitad (una vista bloquea el DROP de pg_restore) y terminó bien: esta comprobación ya no prueba lo que dice."; exit 1
+            echo "::error title=Respaldo y restauración::La restauración tenía que fallar a mitad (una vista bloquea el DROP de pg_restore) y terminó bien: esta comprobación ya no prueba lo que dice.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1
           fi
           [ "$($PG psql -U resenas -d resenas -tAc "$CAMBIADAS")" = "$ORIG" ] \
-            || { echo "::error title=Respaldo y restauración::Tras una restauración que falló a mitad, la base no quedó como estaba: restore.sh tiene que dejarla como la encontró."; exit 1; }
-          docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" sh -c 'test -f /m/marca.txt && test ! -e /m/.restaurando' \
-            || { echo "::error title=Respaldo y restauración::Tras una restauración que falló a mitad, los medios no quedaron como estaban: restore.sh tiene que dejarlos como los encontró."; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Tras una restauración que falló a mitad, la base no quedó como estaba: restore.sh tiene que dejarla como la encontró.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+          docker run --rm -v "$RUNNER_TEMP/bkmedia:/m" "$PG_IMAGE" sh -c 'test -f /m/marca.txt && test ! -e /m/.restaurando' \
+            || { echo "::error title=Respaldo y restauración::Tras una restauración que falló a mitad, los medios no quedaron como estaban: restore.sh tiene que dejarlos como los encontró.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           $PG psql -U resenas -d resenas -qc "DROP VIEW bloqueo;"
           echo "OK: un fallo a mitad deja la base y los medios como estaban"
 
           # ── --media-only no toca la base ──
-          docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" rm /m/foto.jpg
+          docker run --rm -v "$RUNNER_TEMP/bkmedia:/m" "$PG_IMAGE" rm /m/foto.jpg
           $RESTORE -e RESTORE_CONFIRM=SI-DESTRUIR-resenas "$PG_IMAGE" \
             sh /scripts/restore.sh --media-only latest
           [ "$($PG psql -U resenas -d resenas -tAc "$CAMBIADAS")" = "$ORIG" ] \
-            || { echo "::error title=Respaldo y restauración::restore.sh --media-only cambió la base, y solo debía restaurar los medios."; exit 1; }
-          docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" sh -c 'test -f /m/foto.jpg && test ! -e /m/marca.txt' \
-            || { echo "::error title=Respaldo y restauración::restore.sh --media-only no restauró los medios."; exit 1; }
+            || { echo "::error title=Respaldo y restauración::restore.sh --media-only cambió la base, y solo debía restaurar los medios.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
+          docker run --rm -v "$RUNNER_TEMP/bkmedia:/m" "$PG_IMAGE" sh -c 'test -f /m/foto.jpg && test ! -e /m/marca.txt' \
+            || { echo "::error title=Respaldo y restauración::restore.sh --media-only no restauró los medios.%0AEn local lo repite python3 tools/ci/run_step.py backup-restore \"Roundtrip de respaldo/restauración (pg_dump → pg_restore)\"."; exit 1; }
           echo "OK: --media-only restaura los medios y deja la base"
 
-          docker rm -f bk-ping >/dev/null
-          docker rm -f bk-db >/dev/null && docker network rm bknet >/dev/null
+          docker rm -f "$BK_PING" >/dev/null
+          docker rm -f "$BK_DB" >/dev/null && docker network rm "$BK_NET" >/dev/null
