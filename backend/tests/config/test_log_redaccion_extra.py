@@ -98,4 +98,8 @@ def test_ambas_rutas_del_boletin(nombre):
     de baja una suscripción ajena."""
     ruta = reverse(nombre, args=["abc123"])
     salida = _formatea(request=type("R", (), {"__repr__": lambda s: f"<R: GET '{ruta}'>"})())
-    assert "<redactado>" in salida["request"]
+    # La ruta sale entera, con el token tapado, y del token no queda nada: una redacción que
+    # tapara solo una parte también dejaría el marcador.
+    redactada = ruta.replace("abc123", "<redactado>")
+    assert salida["request"] == f"<R: GET '{redactada}'>"
+    assert "abc123" not in json.dumps(salida)

@@ -45,6 +45,13 @@ def _recording(embed_url=YOUTUBE, **extra):
     return Recording.objects.create(**datos)
 
 
+def _aviso(html):
+    """El texto del aviso que acompaña al botón, sin el enlace de `<noscript>`, que nombra al
+    proveedor por su cuenta."""
+    aviso = BeautifulSoup(html, "html.parser").select_one(".embed-note > span")
+    return aviso.get_text(" ", strip=True)
+
+
 def _iframes(html):
     """Iframes REALES del documento. No basta buscar la URL como subcadena: viaja en un
     atributo `data-`, que el navegador nunca descarga por su cuenta."""
@@ -66,14 +73,14 @@ def test_el_reproductor_ofrece_el_boton_y_avisa_del_tercero():
     html = _render(_recording())
     assert "embed-play" in html
     assert "data-embed-src" in html
-    assert "YouTube" in html, "no se avisa a qué proveedor se conectará"
+    assert "YouTube" in _aviso(html), "el aviso no dice a qué proveedor se conectará"
 
 
 def test_reconoce_vimeo_como_proveedor():
     """Un registro de Vimeo también avisa a quién se conectará: la placa nombra a Vimeo, y el
     reproductor no trae ningún iframe que lo contacte antes del clic."""
     html = _render(_recording(embed_url=VIMEO))
-    assert "Vimeo" in html
+    assert "Vimeo" in _aviso(html), "el aviso no dice a qué proveedor se conectará"
     assert "<iframe" not in html
 
 
@@ -207,6 +214,16 @@ def test_sin_poster_la_placa_lleva_su_caratula():
     anio = timezone.localtime(evento.starts_at).year
     assert caratula.select_one(".rotulo").get_text() == f"Video · Recital · {anio}"
     assert caratula["aria-hidden"] == "true", "el título ya se lee en la página"
+    # Sin póster, la placa tampoco pide la miniatura del proveedor, que conectaría con él antes
+    # del clic.
+    propias = (settings.MEDIA_URL, settings.STATIC_URL)
+    ajenas = [
+        img.get("src")
+        for img in placa.find_all("img")
+        if not img.get("src", "").startswith(propias)
+    ]
+    assert ajenas == [], "la placa sin póster pide una imagen de fuera del sitio"
+    assert "ytimg" not in str(placa) and "vimeocdn" not in str(placa)
 
 
 def test_el_boton_de_reproducir_se_llama_como_el_registro():

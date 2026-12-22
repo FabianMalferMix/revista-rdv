@@ -8,15 +8,23 @@ vuelve después tiene que confirmar otra vez.
 from datetime import timedelta
 
 import pytest
+from django.contrib.messages import get_messages
 from django.core import mail
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.community import services
 from apps.community.models import NewsletterSubscriber
+from apps.community.views import ALTA_NEUTRA
 
 pytestmark = pytest.mark.django_db
 S = NewsletterSubscriber.Status
+
+
+def _notices(response):
+    """Los avisos que la respuesta deja para la página siguiente."""
+    return [str(message) for message in get_messages(response.wsgi_request)]
 
 
 def test_two_signups_with_different_case_leave_one_row(client):
@@ -29,23 +37,27 @@ def test_two_signups_with_different_case_leave_one_row(client):
     assert list(NewsletterSubscriber.objects.values_list("email", flat=True)) == ["ana@correo.cl"]
 
 
-def test_the_confirmation_is_not_resent_within_ten_minutes(
-    client, django_capture_on_commit_callbacks
-):
-    """Repetir el alta antes de diez minutos no manda otro correo, aunque responde con una
-    redirección como la primera vez; pasado ese plazo, sí lo manda. Así el formulario no sirve para
-    llenar de correos de confirmación el buzón de otra persona."""
+def test_the_confirmation_is_not_resent_within_ten_minutes(django_capture_on_commit_callbacks):
+    """Repetir el alta antes de diez minutos no manda otro correo, aunque responde lo mismo que la
+    primera vez; pasado ese plazo, sí lo manda. Así el formulario no sirve para llenar de correos
+    de confirmación el buzón de otra persona."""
 
     def signup():
+        # Cada alta llega sin las cookies de la anterior, como la de otra persona: se compara lo
+        # que responde el sitio, y no los avisos que arrastra el navegador.
         with django_capture_on_commit_callbacks(execute=True):
-            response = client.post(
+            response = Client().post(
                 reverse("community:subscribe"), {"email": "z@example.com", "apodo": ""}
             )
         return response
 
     first, second = signup(), signup()
     assert len(mail.outbox) == 1
-    assert first.status_code == second.status_code == 302  # la misma respuesta
+    # La misma respuesta: la misma redirección, con el mismo aviso. Si cambiara para quien ya
+    # está pendiente, cualquiera sabría qué direcciones están en la lista.
+    assert first.status_code == second.status_code == 302
+    assert first["Location"] == second["Location"]
+    assert _notices(first) == _notices(second) == [ALTA_NEUTRA]
     NewsletterSubscriber.objects.update(confirm_token_at=timezone.now() - timedelta(minutes=11))
     signup()
     assert len(mail.outbox) == 2

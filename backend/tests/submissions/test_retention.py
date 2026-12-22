@@ -9,6 +9,7 @@ que no responde, sale con ese mismo error, y la tarea la reintenta, hasta tres v
 
 import logging
 from datetime import timedelta
+from io import StringIO
 
 import pytest
 from axes.models import AccessAttempt, AccessFailureLog, AccessLog
@@ -102,11 +103,18 @@ def test_la_purga_borra_los_intentos_de_acceso_caducados(model, fields):
 
 def test_purge_dry_run_deletes_nothing():
     """Con `--dry-run`, la purga no borra: un suscriptor pendiente de hace 300 días sigue en la
-    base. Es el modo de revisar qué se llevaría una corrida sin perder ningún dato."""
+    base, y la salida dice que se lo llevaría. Es el modo de revisar qué se llevaría una corrida
+    sin perder ningún dato."""
     old = NewsletterSubscriber.objects.create(email="dry@x.cl", status=NS.PENDING)
     _age(old, 300)
-    call_command("purge_stale_data", days=180, dry_run=True)
+    salida = StringIO()
+    call_command("purge_stale_data", days=180, dry_run=True, stdout=salida)
     assert NewsletterSubscriber.objects.filter(pk=old.pk).exists()
+    # Control: la corrida en seco lo cuenta, y la real, después, lo borra. Una purga que no
+    # seleccionara nada también lo dejaría en la base.
+    assert "se borrarían 1 suscriptores PENDING" in salida.getvalue()
+    call_command("purge_stale_data", days=180, stdout=StringIO())
+    assert not NewsletterSubscriber.objects.filter(pk=old.pk).exists()
 
 
 def test_purge_task_wraps_command():
