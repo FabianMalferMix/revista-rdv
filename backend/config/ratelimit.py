@@ -60,7 +60,7 @@ def rate_limited(rate, *, notice, limited, method=ALL):
             else:
                 text, status, retry_after = SERVICE_UNAVAILABLE, 503, UNAVAILABLE_RETRY_AFTER
                 if _report_due():
-                    logger.error(UNAVAILABLE_REPORT)
+                    logger.error(UNAVAILABLE_REPORT, extra={"event": "ratelimit.cache_unavailable"})
             response = limited(request, text, *args, **kwargs)
             patch_vary_headers(response, ["HX-Request"])
             if request.headers.get("HX-Request") != "true":

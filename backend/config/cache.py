@@ -57,9 +57,18 @@ _error_due = OncePerInterval(ERROR_INTERVAL)
 
 def _degraded(operation):
     if _error_due():
-        logger.error("Caché Redis no disponible en %s(); se degrada", operation, exc_info=True)
+        logger.error(
+            "Caché Redis no disponible en %s(); se degrada",
+            operation,
+            exc_info=True,
+            extra={"event": "cache.unavailable"},
+        )
     else:
-        logger.warning("Caché Redis no disponible en %s(); se degrada", operation)
+        logger.warning(
+            "Caché Redis no disponible en %s(); se degrada",
+            operation,
+            extra={"event": "cache.unavailable"},
+        )
 
 
 # Lo que devuelve cada método de RedisCache cuando Redis no responde: lo mismo que una caché

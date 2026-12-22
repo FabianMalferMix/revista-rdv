@@ -35,7 +35,13 @@ def _borrar(storage, names, label, pk):
             storage.delete(name)
         except Exception:  # noqa: BLE001 - nunca debe impedir el borrado de la fila
             # Un archivo que queda huérfano: el ERROR dice de qué fila era para poder borrarlo.
-            logger.exception("No se pudo borrar el archivo %r de %s pk=%s", name, label, pk)
+            logger.exception(
+                "No se pudo borrar el archivo %r de %s pk=%s",
+                name,
+                label,
+                pk,
+                extra={"event": "media.file_not_deleted"},
+            )
 
 
 def _delete_on_commit(storage, names, instance, using):

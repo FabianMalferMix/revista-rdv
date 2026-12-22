@@ -86,7 +86,9 @@ class Command(BaseCommand):
             try:
                 queryset.delete()
             except Exception as exc:
-                logger.exception("La purga de %s falló", label)
+                logger.exception(
+                    "La purga de %s falló", label, extra={"event": "submissions.purge_failed"}
+                )
                 errors.append((label, exc))
             else:
                 if queryset is resolved:

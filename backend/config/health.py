@@ -46,7 +46,11 @@ def record_heartbeat():
     except redis.RedisError as exc:
         # Sin broker la tarea tampoco habría llegado al worker: el latido envejece solo y
         # /readyz/ lo dirá.
-        logger.warning("No se pudo guardar el latido de las tareas: %s", exc)
+        logger.warning(
+            "No se pudo guardar el latido de las tareas: %s",
+            exc,
+            extra={"event": "health.heartbeat_not_saved"},
+        )
 
 
 def check_database():
@@ -148,10 +152,14 @@ def readiness():
         try:
             reason = check()
         except Exception:
-            logger.exception("readyz: la comprobación %s falló de forma inesperada", name)
+            logger.exception(
+                "readyz: la comprobación %s falló de forma inesperada",
+                name,
+                extra={"event": "readyz.check_crashed"},
+            )
             results[name] = False
             continue
         if reason:
-            logger.warning("readyz: %s", reason)
+            logger.warning("readyz: %s", reason, extra={"event": f"readyz.{name}"})
         results[name] = reason is None
     return results

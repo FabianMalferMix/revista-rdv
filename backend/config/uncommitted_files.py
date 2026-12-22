@@ -82,11 +82,16 @@ def _discard_uncommitted(written):
         try:
             entry.storage.delete(entry.name)
         except Exception:
-            logger.exception("No se pudo borrar un archivo de un guardado que se deshizo")
+            logger.exception(
+                "No se pudo borrar un archivo de un guardado que se deshizo",
+                extra={"event": "files.rollback_cleanup_failed"},
+            )
         else:
             discarded += 1
     if discarded:
         # Sin los nombres: el de un adjunto lo puso quien envió la propuesta.
         logger.warning(
-            "Se borraron los archivos que escribió un guardado que se deshizo (%d)", discarded
+            "Se borraron los archivos que escribió un guardado que se deshizo (%d)",
+            discarded,
+            extra={"event": "files.rollback_cleaned"},
         )

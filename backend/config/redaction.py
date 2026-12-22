@@ -21,6 +21,8 @@ rutas.
 
 import re
 
+from config.events import EVENTS
+
 _REDACTADO = r"\1/<redactado>/"
 # Lo que se escribe en lugar del texto si el patrón no se puede construir con Django ya
 # en marcha: sin patrón no se sabe qué redactar, y se falla cerrado.
@@ -178,7 +180,8 @@ def sentry_before_send(event, hint):
 
     Quita el cuerpo de la petición y las cabeceras que repiten la URL de la página, y
     redacta los tokens y las direcciones de correo del resto: mensaje, excepciones,
-    transacción, migas y extras.
+    transacción, migas y extras. El código del aviso o del error (`extra={"event": …}`), si es
+    uno de config/events.py, pasa a la etiqueta `event`, que es por donde Sentry filtra.
     """
     try:
         request = event.get("request")
@@ -188,7 +191,11 @@ def sentry_before_send(event, hint):
             if isinstance(headers, dict):
                 for name in [n for n in headers if str(n).lower() in _URL_HEADERS]:
                     del headers[name]
-        return _scrub(event)
+        event = _scrub(event)
+        code = (event.get("extra") or {}).get("event")
+        if code in EVENTS:
+            event.setdefault("tags", {})["event"] = code
+        return event
     except Exception:  # noqa: BLE001 - un evento que no se pudo limpiar no sale
         return None
 

@@ -100,7 +100,11 @@ def process_image(asset_id):
             img.load()
     except IMAGE_ERRORS as exc:
         logger.warning(
-            "No se pudo leer la imagen %s (recurso %s): %s", asset.file.name, asset.pk, exc
+            "No se pudo leer la imagen %s (recurso %s): %s",
+            asset.file.name,
+            asset.pk,
+            exc,
+            extra={"event": "media.image_unreadable"},
         )
         _save_registry(asset, registry)
         return False
@@ -154,7 +158,13 @@ def _write(asset, name, img, output):
         img.save(buf, format=fmt, **options)
     except (KeyError, OSError) as exc:
         # Un Pillow sin codificador de AVIF deja al menos el WebP.
-        logger.warning("No se pudo codificar %s en %s: %s", name, fmt, exc)
+        logger.warning(
+            "No se pudo codificar %s en %s: %s",
+            name,
+            fmt,
+            exc,
+            extra={"event": "media.derivative_not_encoded"},
+        )
         return None
     # El nombre con que quedó: el almacenamiento le añade un sufijo si otra tarea escribió la
     # misma copia a la vez, y el registro tiene que apuntar al archivo que existe.

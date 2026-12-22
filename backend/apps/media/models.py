@@ -235,13 +235,18 @@ class MediaAsset(models.Model):
                     "La imagen recién subida %s (recurso %s) no se pudo limpiar: no se publica",
                     self.file.name,
                     self.pk,
+                    extra={"event": "media.upload_not_cleaned"},
                 )
                 self.file.storage.delete(self.file.name)
                 raise ImageCleanupError(self.file.name) from exc
             if not isinstance(exc, (*IMAGE_ERRORS, ImageCleanupError)):
                 raise
             logger.warning(
-                "La imagen %s (recurso %s) no se pudo limpiar: %s", self.file.name, self.pk, exc
+                "La imagen %s (recurso %s) no se pudo limpiar: %s",
+                self.file.name,
+                self.pk,
+                exc,
+                extra={"event": "media.image_not_cleaned"},
             )
             return False
 

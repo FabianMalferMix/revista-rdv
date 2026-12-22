@@ -260,7 +260,9 @@ def search(request):
             # Una conexión caída o una consulta cancelada por su plazo: «sin resultados» en
             # vez de un 500, y un ERROR para que llegue a Sentry. Un error de programación no
             # se captura: tiene que verse.
-            logger.exception("La búsqueda no pudo consultar la base")
+            logger.exception(
+                "La búsqueda no pudo consultar la base", extra={"event": "site.search_failed"}
+            )
             por_tipo = {}
         grupos = [
             {"titulo": titulo, "resultados": por_tipo[tipo]}

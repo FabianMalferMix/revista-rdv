@@ -1,9 +1,11 @@
-"""Formateador de logs a JSON (una línea por registro), sin dependencias externas.
+"""Formateadores de logs, sin dependencias externas.
 
-Se usa en producción para que los logs sean agregables/consultables por un colector
-(Loki, CloudWatch, etc.). En desarrollo se mantiene el texto plano legible.
+En producción, JSON, una línea por registro, para que un colector (Loki, CloudWatch, etc.) los
+agregue y los consulte; el código de un aviso o de un error (config/events.py) sale como campo
+`event`. En desarrollo, texto plano legible, con ese código entre corchetes.
 """
 
+import copy
 import json
 import logging
 
@@ -41,6 +43,19 @@ def _serializa_redactado(obj):
     los campos extra.
     """
     return redact_text(str(obj))
+
+
+class PlainFormatter(logging.Formatter):
+    """El texto de desarrollo: el código de un aviso o de un error, si lo lleva, va entre
+    corchetes delante del mensaje."""
+
+    def formatMessage(self, record):
+        event = getattr(record, "event", None)
+        if event:
+            # Una copia: los demás handlers reciben el registro tal cual.
+            record = copy.copy(record)
+            record.message = f"[{event}] {record.message}"
+        return super().formatMessage(record)
 
 
 class JsonFormatter(logging.Formatter):

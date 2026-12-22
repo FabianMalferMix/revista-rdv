@@ -104,7 +104,11 @@ def _send_confirmation(sub):
         # rompemos la suscripción con un 500. Se registra (sube a Sentry) para que la
         # operación lo atienda; el usuario puede reintentar el alta si no llega el correo.
         # Sin la dirección en el mensaje: el log no es sitio para datos personales.
-        logger.exception("No se pudo encolar el correo de confirmación (suscriptor id=%s)", sub.pk)
+        logger.exception(
+            "No se pudo encolar el correo de confirmación (suscriptor id=%s)",
+            sub.pk,
+            extra={"event": "community.confirmation_not_queued"},
+        )
 
 
 def _no_referrer(view):

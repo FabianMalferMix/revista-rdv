@@ -64,10 +64,19 @@ def copy_remote_images(body, user):
                         deadline=min(time.monotonic() + IMAGE_SECONDS, budget),
                     )
             except ImageNotCopied as exc:
-                logger.warning("No se copió una imagen de %s: %s", host, exc)
+                logger.warning(
+                    "No se copió una imagen de %s: %s",
+                    host,
+                    exc,
+                    extra={"event": "content.image_not_copied"},
+                )
                 failures.append((host, str(exc)))
             except Exception:
-                logger.exception("Falló la copia de una imagen de %s", host)
+                logger.exception(
+                    "Falló la copia de una imagen de %s",
+                    host,
+                    extra={"event": "content.image_copy_failed"},
+                )
                 failures.append((host, "un error inesperado, que quedó en el registro"))
 
     def shown(src):

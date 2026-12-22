@@ -225,6 +225,14 @@ vigente más cercano y no se agrava la deuda.
    `tar … 2>/dev/null || echo "(media vacío)"` convierte cualquier fallo en «vacío», y el respaldo
    informa éxito.
 
+   Cada aviso o error lleva un código estable en `extra={"event": …}`, registrado en
+   `config/events.py` con su nivel y una línea que dice qué pasó: el texto del mensaje puede
+   cambiar sin romper una búsqueda en el registro o en Sentry. El registro de desarrollo lo enseña
+   entre corchetes, el JSON como campo `event`, y Sentry como etiqueta. Bien: en
+   `apps/site/views.py`, `logger.exception("La búsqueda no pudo consultar la base",
+   extra={"event": "site.search_failed"})`. `tests/config/test_events.py` rechaza una llamada sin
+   código, o con uno que no está registrado.
+
    Un mensaje de error que escribe el proyecto (un chequeo de Django, un guion, una guarda del CI,
    el mensaje de una prueba) dice qué falló y dónde, qué protege y cómo se arregla. Si el arreglo
    afloja una guarda (una línea base, una excepción, un `nosec`, el valor esperado de una prueba),
