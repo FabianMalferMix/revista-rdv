@@ -448,8 +448,8 @@ jobs:
             sano web && sano worker && sano beat && sano cache && break
             sleep 5
           done
-          # cache va aparte: web no espera por ella ni /readyz/ la mira, así que una caché que
-          # no arranca solo se ve aquí.
+          # cache va aparte: web no espera por ella (no está en su depends_on), así que una caché
+          # que no arranca no detiene el arranque, y este paso la mira por su healthcheck.
           for servicio in web worker beat cache; do
             sano "$servicio" || { echo "::error title=Producción con su compose::$servicio no pasó su healthcheck en cinco minutos. Arriba, docker compose ps. Los registros de los servicios, en el paso «Registro de producción, si algo falló».%0AEn local lo repite python3 tools/ci/run_step.py prod-runtime \"Levantar producción con su compose\"."; docker compose ps; exit 1; }
           done
