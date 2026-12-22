@@ -122,10 +122,16 @@ tampoco podrá subirla a mano.
 
 ## `community.confirmation_not_queued`
 
-**Qué significa.** Alguien se suscribió al boletín y el correo de confirmación no se pudo encolar,
-porque el broker (el servicio `redis`) no respondió. La suscripción quedó guardada como
-«Pendiente», y la persona vio el mensaje de siempre, pero el correo no salió. El mensaje da el
-número del suscriptor, no su correo.
+**Qué significa.** El correo de confirmación de una suscripción al boletín no se pudo encolar,
+porque el broker (el servicio `redis`) no respondió. Pasa al suscribirse alguien desde el sitio, y
+al dar de alta o reenviar la confirmación desde el panel. La suscripción quedó guardada como
+«Pendiente», pero el correo no salió. En el sitio, la persona vio el mensaje de siempre. En el
+panel, quien lo hacía vio en rojo «No se pudo enviar la confirmación a `<correo>`…» o «No se pudo
+reenviar la confirmación a `<n>` suscripciones…». El mensaje del log da el número del suscriptor,
+no su correo.
+
+Ese intento no cuenta para el tope de diez minutos entre dos correos de confirmación: si la
+persona repite el alta, el correo se vuelve a pedir en el acto.
 
 **Causa probable.** El broker caído, reiniciándose o inalcanzable en ese momento. `/readyz/` lo
 dice con `"broker": false`.
@@ -137,12 +143,24 @@ curl -s https://<dominio>/readyz/
 docker compose $COMPOSE ps -a redis
 ```
 
-Si no responde, sigue `readyz.broker`. Cuando responda, reenvía la confirmación desde el panel:
-en «Comunidad › Suscriptores», filtra por estado «Pendiente», marca los que no tienen fecha en
-«Confirmación enviada» y elige la acción «Reenviar la confirmación». Cambia estado: envía un
-correo a cada suscripción marcada. Con el broker todavía caído, la acción también falla.
+Si no responde, sigue `readyz.broker`. Cuando responda, con `"broker": true`, el correo sale si la
+persona repite el alta. Para no esperar a que lo haga, reenvía la confirmación desde el panel a las
+suscripciones que nombra el log. Sus números, separados por comas, de las últimas 24 horas:
 
-**Urgencia:** en el día. La persona espera un correo que no le va a llegar.
+```bash
+docker compose $COMPOSE logs --since 24h web | grep -F community.confirmation_not_queued \
+  | grep -o 'suscriptor id=[0-9][0-9]*' | cut -d= -f2 | sort -un | paste -sd, -
+```
+
+Abre la lista con ellos en lugar de `<números>`:
+`https://<dominio>/admin/community/newslettersubscriber/?id__in=<números>`. Márcalas todas y elige
+la acción «Reenviar la confirmación», que solo envía a las que siguen «Pendiente». Cambia estado:
+envía un correo a cada una. No las busques por «Confirmación enviada» vacía: esa columna guarda el
+último correo que salió, y quien ya había recibido uno antes la tiene llena. Si el broker vuelve a
+fallar, la acción no envía nada más: el aviso dice a cuántas no les llegó, y las que no alcanzó a
+intentar quedan como estaban. Repítela cuando `/readyz/` vuelva a dar `"broker": true`.
+
+**Urgencia:** en el día. La persona espera un correo que no le llegará si no repite el alta.
 
 ## `media.file_not_deleted`
 

@@ -1,10 +1,12 @@
+from functools import partial
+
 from django.contrib import admin, messages
+from django.db import transaction
 
 from config.panel import PanelWordingMixin
 
 from . import services
 from .models import NewsletterSubscriber
-from .tasks import send_confirmation_email
 
 
 @admin.register(NewsletterSubscriber)
@@ -13,7 +15,8 @@ class NewsletterSubscriberAdmin(PanelWordingMixin, admin.ModelAdmin):
 
     El estado y sus fechas son de solo lectura y los tokens no se muestran. Dar de alta a
     alguien a mano le envía la confirmación, como el formulario del sitio, y la baja es una
-    acción que deja constancia en el historial.
+    acción que deja constancia en el historial. Si el broker no toma un correo de confirmación,
+    el panel dice a cuántas suscripciones no se les envió y cuándo repetirlo.
     """
 
     list_display = [
@@ -53,21 +56,50 @@ class NewsletterSubscriberAdmin(PanelWordingMixin, admin.ModelAdmin):
         # El formulario ya rechazó un correo que existe: el alta es nueva y lleva su confirmación.
         sub = services.subscribe(obj.email)
         obj.pk = sub.pk
-        send_confirmation_email.delay_on_commit(sub.pk)
-        self.message_user(request, f"Se envió la confirmación a {sub.email}.")
+        # El panel guarda dentro de una transacción: el correo se encola cuando se confirma, y solo
+        # entonces se sabe si el broker lo tomó (services.send_confirmation).
+        transaction.on_commit(partial(self._send_confirmation, request, sub))
+
+    def _send_confirmation(self, request, sub):
+        if services.send_confirmation(sub):
+            self.message_user(request, f"Se envió la confirmación a {sub.email}.")
+            return
+        self.message_user(
+            request,
+            f"No se pudo enviar la confirmación a {sub.email}: el broker (Redis) no respondió. "
+            'Cuando /readyz/ dé "broker": true, márcala en la lista y elige «Reenviar la '
+            "confirmación».",
+            messages.ERROR,
+        )
 
     @admin.action(description="Reenviar la confirmación", permissions=["change"])
     def do_resend(self, request, queryset):
         # Solo a quien sigue pendiente: reenviar a quien se dio de baja lo volvería a apuntar.
+        pending = list(queryset.filter(status=NewsletterSubscriber.Status.PENDING))
         resent = 0
-        for sub in queryset.filter(status=NewsletterSubscriber.Status.PENDING):
+        for sub in pending:
             sub.request_confirmation()
-            send_confirmation_email.delay_on_commit(sub.pk)
+            if not services.send_confirmation(sub):
+                # Con el broker caído, las demás no se intentan y quedan como estaban: cada intento
+                # espera los reintentos de Celery, y con muchas la respuesta pasaría del plazo con
+                # que Caddy la espera (`write`, en infra/caddy/Caddyfile).
+                break
             self.log_change(request, sub, "Se reenvió la confirmación.")
             resent += 1
-        self.message_user(
-            request, f"Se reenvió la confirmación a {resent} suscripción(es) pendiente(s)."
-        )
+        missed = len(pending) - resent
+        if resent or not missed:
+            whom = (
+                "1 suscripción pendiente" if resent == 1 else f"{resent} suscripciones pendientes"
+            )
+            self.message_user(request, f"Se reenvió la confirmación a {whom}.")
+        if missed:
+            whom = "1 suscripción" if missed == 1 else f"{missed} suscripciones"
+            self.message_user(
+                request,
+                f"No se pudo reenviar la confirmación a {whom}: el broker (Redis) no respondió. "
+                'Cuando /readyz/ dé "broker": true, repite la acción.',
+                messages.ERROR,
+            )
 
     @admin.action(description="Dar de baja", permissions=["change"])
     def do_unsubscribe(self, request, queryset):

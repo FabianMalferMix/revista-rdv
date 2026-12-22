@@ -1,4 +1,3 @@
-import logging
 from functools import wraps
 
 from django.contrib import messages
@@ -8,16 +7,12 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
-from kombu.exceptions import OperationalError as BrokerError
 
 from config.ratelimit import rate_limited
 
 from . import services
 from .forms import SubscribeForm
 from .models import NewsletterSubscriber
-from .tasks import send_confirmation_email
-
-logger = logging.getLogger(__name__)
 
 # Respuesta única para TODAS las ramas del alta: un mensaje distinto para quien ya está en
 # la lista convertiría el formulario público en un oráculo de pertenencia, con el que
@@ -81,7 +76,9 @@ def subscribe(request):
     # la respuesta es idéntica.
     sub = services.subscribe(form.cleaned_data["email"])
     if sub is not None:
-        _send_confirmation(sub)
+        # La vista no abre una transacción: el correo se encola en el acto. Si el broker no lo
+        # toma, la respuesta tampoco cambia, y repetir el alta lo vuelve a pedir sin esperar.
+        services.send_confirmation(sub)
     messages.success(request, ALTA_NEUTRA)
     return HttpResponseRedirect(nxt)
 
@@ -92,23 +89,6 @@ def _newsletter_page(request, form, nxt):
     «Saltar al contenido» se lo saltaría. Tras corregirlo, el alta vuelve a `nxt`."""
     form.fields["email"].widget.attrs["autofocus"] = True
     return render(request, "community/newsletter.html", {"form": form, "next": nxt})
-
-
-def _send_confirmation(sub):
-    # El envío va a Celery cuando la transacción se confirma, y con el id: ni el correo ni
-    # los tokens viajan por el broker.
-    try:
-        send_confirmation_email.delay_on_commit(sub.pk)
-    except BrokerError:
-        # Broker inaccesible al encolar: el suscriptor ya quedó guardado, así que no
-        # rompemos la suscripción con un 500. Se registra (sube a Sentry) para que la
-        # operación lo atienda; el usuario puede reintentar el alta si no llega el correo.
-        # Sin la dirección en el mensaje: el log no es sitio para datos personales.
-        logger.exception(
-            "No se pudo encolar el correo de confirmación (suscriptor id=%s)",
-            sub.pk,
-            extra={"event": "community.confirmation_not_queued"},
-        )
 
 
 def _no_referrer(view):
