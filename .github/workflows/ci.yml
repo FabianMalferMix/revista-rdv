@@ -76,9 +76,17 @@ jobs:
         run: |
           pip install "pip-audit==2.10.1"  # versión fijada: resultado reproducible
           # Audita el lockfile completo (runtime + dev). Bloqueante: falla el CI
-          # ante cualquier CVE conocido en una dependencia fijada. Sin exclusiones:
-          # cada una es un punto ciego que sobrevive a su motivo si nadie la revisa.
-          pip-audit -r backend/requirements-dev.txt
+          # ante cualquier CVE conocido en una dependencia fijada. Cada excepción va
+          # atada a la versión afectada: con otra, el paso falla hasta quitarla, para
+          # que no sobreviva a su motivo.
+          # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), de Pillow 13.0.0, aún sin versión
+          # que lo corrija: está en ImageMath, que el sitio no usa y que ruff no deja
+          # importar (backend/pyproject.toml).
+          if ! grep -q '^pillow==13\.0\.0 ' backend/requirements-dev.txt; then
+            echo "::error::Pillow ya no es la 13.0.0: quita de este paso la excepción de CVE-2026-137940."
+            exit 1
+          fi
+          pip-audit -r backend/requirements-dev.txt --ignore-vuln CVE-2026-137940
 
       - name: Verificar migraciones al día
         working-directory: backend
