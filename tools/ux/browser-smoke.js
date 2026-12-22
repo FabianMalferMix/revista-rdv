@@ -11,6 +11,14 @@
 // La corre el job `navegador` del CI.
 //
 //   node tools/ux/browser-smoke.js [--base URL]
+//   node tools/ux/browser-smoke.js --lista                  # los nombres de las comprobaciones
+//   node tools/ux/browser-smoke.js --solo "tirada"          # las que tienen ese texto; se repite
+//   node tools/ux/browser-smoke.js --parte 2/3              # una de tres partes, para repartirla
+//
+// Se eligen por el nombre, no por el número, que cambia al sumar una comprobación; sin distinguir
+// mayúsculas ni tildes. Si alguna falla, el final da la orden que repite solo lo que falló: la de
+// este guion, o la que diga UX_REPEAT, si la corre otra herramienta que levanta el sitio y su
+// cuenta (tools/ci/checks.py).
 //
 // Usa playwright-core con el Chrome del sistema (variable CHROME para otra ruta) y las páginas
 // de pages.txt, las mismas que mide capture.js. Al panel entra con la cuenta que dicen
@@ -29,7 +37,8 @@ const {
   siteBase,
 } = require('./common');
 
-const BASE = siteBase(process.argv.slice(2));
+const ARGS = process.argv.slice(2);
+const BASE = siteBase(ARGS);
 const ORIGIN = new URL(BASE).origin;
 // Objetivo pulsable de WCAG 2.5.5; el margen absorbe el redondeo de los subpíxeles.
 const MIN_TARGET = 44 - 0.01;
@@ -2276,30 +2285,146 @@ const CHECKS = [
   },
 ];
 
+// Las opciones que entiende, y si llevan un valor. Otra sale con 2: un nombre mal escrito correría
+// la prueba entera sin avisar.
+const OPTIONS = { '--base': true, '--lista': false, '--solo': true, '--parte': true };
+
+function checkOptions() {
+  for (let i = 0; i < ARGS.length; i += 1) {
+    if (!(ARGS[i] in OPTIONS)) {
+      console.error(`No conozco «${ARGS[i]}». Las opciones son ${Object.keys(OPTIONS).join(', ')}.`);
+      process.exit(2);
+    }
+    if (OPTIONS[ARGS[i]]) i += 1;
+  }
+}
+
+// Los valores de una opción que se puede repetir, como --solo; sin valor, sale con 2.
+function optionValues(name, example) {
+  const values = [];
+  ARGS.forEach((arg, i) => {
+    if (arg !== name) return;
+    const value = ARGS[i + 1];
+    if (value === undefined || value.startsWith('--')) {
+      console.error(`${name} necesita un valor: ${name} ${example}`);
+      process.exit(2);
+    }
+    values.push(value);
+  });
+  return values;
+}
+
+// Un texto sin mayúsculas ni tildes, para comparar nombres como los escribe una persona.
+function folded(text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+}
+
+// Cuánto se parece `text` a `name`, de 0 a 1: para cada palabra de `text`, la parte de sus trozos
+// de tres letras que trae la palabra más parecida de `name`, en promedio. Aguanta una letra de más
+// o de menos, donde buscar el texto entero no encuentra nada.
+function likeness(text, name) {
+  const words = (value) => folded(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const pieces = (word) => {
+    const padded = ` ${word} `;
+    return new Set([...padded].slice(2).map((_, i) => padded.slice(i, i + 3)));
+  };
+  const offered = words(name).map(pieces);
+  const scores = words(text).map((word) => {
+    const wanted = pieces(word);
+    const shared = (other) => [...wanted].filter((piece) => other.has(piece)).length;
+    return Math.max(0, ...offered.map(shared)) / wanted.size;
+  });
+  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+}
+
+// Las comprobaciones cuyo nombre contiene alguno de los textos de --solo, sin distinguir
+// mayúsculas ni tildes. Un texto que no está en ningún nombre sale con 2, con los más parecidos.
+function chosenChecks() {
+  const texts = optionValues('--solo', '"<parte del nombre>"');
+  if (!texts.length) return CHECKS;
+  const has = (check, text) => folded(check.name).includes(folded(text));
+  const missing = texts.filter((text) => !CHECKS.some((check) => has(check, text)));
+  missing.forEach((text) => {
+    const close = CHECKS.map((check) => [likeness(text, check.name), check.name])
+      .filter(([score]) => score >= 0.5)
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, 3)
+      .map(([, name]) => `    ${name}`);
+    console.error(`Ninguna comprobación tiene «${text}» en su nombre.`);
+    console.error(close.length ? `Las más parecidas:\n${close.join('\n')}` : 'Ninguna se le parece.');
+  });
+  if (missing.length) {
+    console.error('Todos los nombres: node tools/ux/browser-smoke.js --lista');
+    process.exit(2);
+  }
+  return CHECKS.filter((check) => texts.some((text) => has(check, text)));
+}
+
+// --parte k/n: la k-ésima de n partes, para correr la prueba en varios procesos a la vez. Cada
+// pasada (una comprobación a un ancho) va a una parte, por turno: juntas, las n partes corren
+// todas.
+function chosenPart() {
+  const [value] = optionValues('--parte', '2/3');
+  if (value === undefined) return null;
+  const match = /^(\d+)\/(\d+)$/.exec(value);
+  const [k, n] = match ? [Number(match[1]), Number(match[2])] : [0, 0];
+  if (!(k >= 1 && k <= n)) {
+    console.error(`--parte espera k/n, con k de 1 a n, como --parte 2/3, y no «${value}».`);
+    process.exit(2);
+  }
+  return { k, n };
+}
+
+// Un texto como palabra de la terminal: tal cual si no tiene nada que ella lea distinto, y si no,
+// entre comillas simples.
+function shellWord(text) {
+  return /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`;
+}
+
+// Lo que correría, por comprobación y con sus anchos: con --lista no se mide nada.
+function list(runs) {
+  const widths = new Map();
+  runs.forEach(({ check, width }) => widths.set(check, [...(widths.get(check) || []), width]));
+  widths.forEach((sizes, check) => console.log(`${check.name} (${sizes.join(', ')} px)`));
+  console.log(`\n${widths.size} comprobaciones, ${runs.length} pasadas.`);
+}
+
 (async () => {
+  checkOptions();
+  const checks = chosenChecks();
+  const part = chosenPart();
+  const runs = checks
+    .flatMap((check) => check.widths.map((width) => ({ check, width })))
+    .filter((_, i) => !part || i % part.n === part.k - 1);
+  if (ARGS.includes('--lista')) {
+    list(runs);
+    process.exit(0);
+  }
   await requireSite(BASE);
   const browser = await chromium.launch({ executablePath: CHROME });
-  let failures = 0;
-  let total = 0;
-  for (const check of CHECKS) {
-    for (const width of check.widths) {
-      total += 1;
-      const tab = await openTab(browser, width);
-      const problems = [];
-      try {
-        await check.run(tab, width);
-        await tab.page.waitForTimeout(SETTLE_MS);
-      } catch (error) {
-        problems.push(error.message.split('\n')[0]);
-      }
-      problems.push(...tab.problems, ...tab.thirdParty.map((url) => `petición a un tercero: ${url}`));
-      await tab.context.close();
-      console.log(`${problems.length ? '✗' : '✓'} ${width} px · ${check.name}`);
-      problems.forEach((problem) => console.log(`    ${problem}`));
-      if (problems.length) failures += 1;
+  const failed = new Set();
+  for (const { check, width } of runs) {
+    const tab = await openTab(browser, width);
+    const problems = [];
+    try {
+      await check.run(tab, width);
+      await tab.page.waitForTimeout(SETTLE_MS);
+    } catch (error) {
+      problems.push(error.message.split('\n')[0]);
     }
+    problems.push(...tab.problems, ...tab.thirdParty.map((url) => `petición a un tercero: ${url}`));
+    await tab.context.close();
+    console.log(`${problems.length ? '✗' : '✓'} ${width} px · ${check.name}`);
+    problems.forEach((problem) => console.log(`    ${problem}`));
+    if (problems.length) failed.add(check.name);
   }
   await browser.close();
-  console.log(`\n${total - failures} de ${total} comprobaciones en verde.`);
-  process.exit(failures ? 1 : 0);
+  const failures = runs.filter(({ check }) => failed.has(check.name)).length;
+  console.log(`\n${runs.length - failures} de ${runs.length} comprobaciones en verde.`);
+  if (failed.size) {
+    const again = process.env.UX_REPEAT || `node tools/ux/browser-smoke.js --base ${shellWord(BASE)}`;
+    const only = [...failed].map((name) => `--solo ${shellWord(name)}`).join(' ');
+    console.log(`Para repetir solo lo que falló:\n  ${again} ${only}`);
+  }
+  process.exit(failed.size ? 1 : 0);
 })().catch(cannotRun);

@@ -7,6 +7,7 @@ protege, las primeras líneas del error, cómo se arregla y la orden que repite 
     python3 tools/ci/checks.py --full       # suma la imagen de producción y trivy
     python3 tools/ci/checks.py --fast       # en segundos, lo que se puede de los archivos cambiados
     python3 tools/ci/checks.py --only pytest --only ruff
+    python3 tools/ci/checks.py --only humo --solo "tirada"   # esas comprobaciones de la de humo
     python3 tools/ci/checks.py --stop       # baja el proyecto de Compose de los chequeos
 
 Lo de Python corre en la imagen de desarrollo (resenas-app:dev), con el árbol montado en solo
@@ -32,6 +33,7 @@ import os
 import platform
 import re
 import secrets
+import shlex
 import shutil
 import string
 import subprocess
@@ -177,6 +179,8 @@ class Result:
     seconds: float
     log: Path
     note: str = ""
+    # Lo que repite solo lo que falló, si no es la parte entera (--only <parte>).
+    repeat: str = ""
 
 
 PARTS = {
@@ -467,6 +471,8 @@ class Context:
         self.checks_env = read_env(CI / "checks.env")
         self.browser_env = {}
         self.downloads = threading.Lock()
+        self.solo = ()
+        self.repeats = {}
 
     def host(self, log, command, cwd=ROOT, env=None):
         """Corre una orden en la máquina y escribe su salida en el registro."""
@@ -801,6 +807,46 @@ def run_browser_tool(ctx, log, script):
     return ctx.host(log, ["node", script, "--base", ctx.browser_env["BASE"]], env=env)
 
 
+# La prueba de humo corre en tres procesos a la vez, cada uno con una parte de sus pasadas
+# (`--parte k/3`): juntas, todas, en la mitad de tiempo. En el CI corre entera en uno.
+SMOKE_SPLIT = 3
+# Cómo dice la prueba de humo que falló una comprobación: «✗ <ancho> px · <nombre>».
+FAILED_CHECK = re.compile(r"^✗ \d+ px · (.+)$", re.M)
+
+
+def run_smoke(ctx, log):
+    """La prueba de humo, repartida en SMOKE_SPLIT procesos; con --solo, en uno. Si algo falla,
+    deja en ctx.repeats la orden que repite solo eso."""
+    again = "--only humo"
+    env = {**os.environ, **ctx.browser_env, "UX_REPEAT": f"python3 tools/ci/checks.py {again}"}
+    command = ["node", "tools/ux/browser-smoke.js", "--base", ctx.browser_env["BASE"]]
+    command += [arg for text in ctx.solo for arg in ("--solo", text)]
+    split = 1 if ctx.solo else SMOKE_SPLIT
+    commands = [command + ["--parte", f"{k}/{split}"] for k in range(1, split + 1)]
+    if split == 1:
+        commands = [command]
+    with tempfile.TemporaryDirectory() as folder:
+        outputs = [Path(folder) / f"{k}.log" for k in range(len(commands))]
+        processes = []
+        for args, output in zip(commands, outputs, strict=True):
+            with output.open("w", encoding="utf-8") as out:
+                processes.append(
+                    subprocess.Popen(
+                        args, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT, text=True
+                    )
+                )
+        codes = [process.wait() for process in processes]
+        texts = [output.read_text(encoding="utf-8", errors="replace") for output in outputs]
+    for args, text, code in zip(commands, texts, codes, strict=True):
+        log.write(f"$ {shlex.join(args)}\n{text}[salió con {code}]\n")
+    failed = dict.fromkeys(name for text in texts for name in FAILED_CHECK.findall(text))
+    if failed:
+        ctx.repeats["humo"] = " ".join([again, *(f"--solo {shlex.quote(n)}" for n in failed)])
+    if 1 in codes:
+        return 1
+    return next((code for code in codes if code != 0), 0)
+
+
 def run_image_part(ctx, log):
     code = ctx.host(log, ["docker", "build", "--target", "prod", "-t", PROD_IMAGE, "./backend"])
     if code != 0:
@@ -863,7 +909,7 @@ RUNNERS = {
     "eslint": run_eslint,
     "npm-audit": lambda ctx, log: ctx.host(log, [sys.executable, CI / "npm_audit.py"]),
     "sitio": run_site,
-    "humo": lambda ctx, log: run_browser_tool(ctx, log, "tools/ux/browser-smoke.js"),
+    "humo": run_smoke,
     "contraste": lambda ctx, log: run_browser_tool(ctx, log, "tools/ux/contraste.js"),
     "imagen": run_image_part,
     "trivy": run_trivy,
@@ -996,7 +1042,8 @@ def execute(ctx, part, runner):
             log.write(traceback.format_exc())
             code, note = 2, "falló el propio comando: la traza está en el registro"
     status = {0: "verde", 2: "sin comprobar"}.get(code, "rojo")
-    return Result(part, status, time.monotonic() - started, log_path, note)
+    repeat = ctx.repeats.get(part.name, "")
+    return Result(part, status, time.monotonic() - started, log_path, note, repeat)
 
 
 def run_parts(ctx, parts, runners):
@@ -1073,7 +1120,10 @@ def summarize(results, logs, elapsed, changed, fast=False, only=False):
             for line in excerpt(part, result.log):
                 say(wrapped(line))
         flag = " --fast" if fast else ""
-        say(f"  Para repetirla sola: python3 tools/ci/checks.py{flag} --only {part.name}")
+        if result.repeat:
+            say(f"  Para repetir solo lo que falló: python3 tools/ci/checks.py {result.repeat}")
+        else:
+            say(f"  Para repetirla sola: python3 tools/ci/checks.py{flag} --only {part.name}")
     # Con --only se eligió qué correr, y con --fast se corre lo que se puede: lo que falta lo
     # dice la corrida entera.
     if not (fast or only):
@@ -1168,6 +1218,11 @@ def select(args):
                 chosen.append(need)
         if name not in chosen:
             chosen.append(name)
+    if args.solo and "humo" not in chosen:
+        raise CannotCheck(
+            "--solo elige comprobaciones de la prueba de humo, y esta corrida no la corre: súmala "
+            "con --browser o con --only humo."
+        )
     return [catalog[name] for name in chosen]
 
 
@@ -1192,6 +1247,12 @@ def main(argv=None):
     parser.add_argument(
         "--only", action="append", metavar="PARTE", help="solo esa parte (se repite)"
     )
+    parser.add_argument(
+        "--solo",
+        action="append",
+        metavar="TEXTO",
+        help="de la prueba de humo, solo las comprobaciones con ese texto en el nombre (se repite)",
+    )
     parser.add_argument("--stop", action="store_true", help="baja el proyecto de los chequeos")
     args = parser.parse_args(argv)
     if args.stop:
@@ -1207,6 +1268,7 @@ def main(argv=None):
         lock = hold_lock() if shared and not args.fast else None
         logs = prepare_logs()
         ctx = Context(logs)
+        ctx.solo = tuple(args.solo or ())
         runners = fast_runners(changed_files()) if args.fast else RUNNERS
         say(f"Corren: {', '.join(part.name for part in parts)}.")
         preflight(ctx, parts, fast=args.fast)

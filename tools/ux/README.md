@@ -172,14 +172,26 @@ variables, las comprobaciones del panel fallan.
 ```bash
 node tools/ux/browser-smoke.js                              # contra http://localhost:8000
 node tools/ux/browser-smoke.js --base http://127.0.0.1:8096 # otra base
+node tools/ux/browser-smoke.js --lista                      # los nombres, con sus anchos
+node tools/ux/browser-smoke.js --solo "tirada"              # solo las que tienen ese texto
+node tools/ux/browser-smoke.js --solo "tirada" --solo "sellos"  # las de los dos
+node tools/ux/browser-smoke.js --parte 2/3                  # una de tres partes
 ```
 
-`python3 tools/ci/checks.py --browser` hace lo mismo que el job: levanta su propio sitio, con los
-datos de desarrollo, la cuenta y el suscriptor, y corre esta prueba y la de contraste («Comandos
-habituales», en CONTRIBUTING.md).
+`--solo` elige por el nombre, sin distinguir mayúsculas ni tildes, y no por el número, que cambia
+cada vez que se suma una comprobación. Un texto que no está en ningún nombre sale con 2 y nombra
+las más parecidas. `--parte k/n` reparte las pasadas (una comprobación a un ancho) por turno entre
+n partes: corridas a la vez en n terminales, juntas son la prueba entera. Si algo falla, el final
+da la orden que repite solo lo que falló.
 
-Sale con 1 si falla alguna. Si una falla después de un cambio de diseño, antes de ajustarla hay
-que preguntarse qué vigilaba.
+`python3 tools/ci/checks.py --browser` hace lo mismo que el job: levanta su propio sitio, con los
+datos de desarrollo, la cuenta y el suscriptor, y corre esta prueba, en tres partes a la vez, y la
+de contraste («Comandos habituales», en CONTRIBUTING.md). Su cuenta lleva una clave al azar, así
+que la orden de repetir que da es la suya: `python3 tools/ci/checks.py --only humo --solo "…"`,
+que vuelve a levantar el sitio y corre solo eso.
+
+Sale con 1 si falla alguna, y con 2 si no pudo medir. Si una falla después de un cambio de diseño,
+antes de ajustarla hay que preguntarse qué vigilaba.
 
 ## Las listas del panel
 

@@ -240,6 +240,74 @@ def test_the_browser_runs_last_with_the_machine_quiet(docker_up, monkeypatch):
     assert events == ["migraciones terminó", "pytest terminó", "humo empezó"]
 
 
+def test_the_smoke_runs_in_three_parts_and_repeats_only_what_failed(docker_up, monkeypatch, capsys):
+    """Tres procesos a la vez, que juntos corren todas sus pasadas; si una comprobación falla, la
+    orden del final repite solo esa, con el sitio y la cuenta que levanta el comando."""
+    started = []
+
+    def popen(args, stdout, env, **kwargs):
+        started.append(args)
+        failing = "2/3" in args
+        stdout.write("✗ 951 px · La tirada «sube» al teclado\n    no sube\n" if failing else "")
+        return SimpleNamespace(wait=lambda: 1 if failing else 0, env=env)
+
+    def site(ctx, log):
+        ctx.browser_env = {"BASE": "http://127.0.0.1:8090"}
+        return 0
+
+    # Sin Docker ni node: la imagen de las pruebas no trae node.
+    monkeypatch.setattr(docker_up, "preflight", lambda ctx, parts, fast: None)
+    monkeypatch.setattr(docker_up.subprocess, "Popen", popen, raising=False)
+    monkeypatch.setitem(docker_up.RUNNERS, "sitio", site)
+    assert docker_up.main(["--only", "humo"]) == 1
+    assert [args[-2:] for args in started] == [["--parte", f"{k}/3"] for k in (1, 2, 3)]
+    out = capsys.readouterr().out
+    assert "    ✗ 951 px · La tirada «sube» al teclado" in out
+    again = "python3 tools/ci/checks.py --only humo --solo 'La tirada «sube» al teclado'"
+    assert f"Para repetir solo lo que falló: {again}" in out
+    # Control: esa orden corre solo esa, en un proceso, y queda en verde.
+    started.clear()
+    assert docker_up.main(["--only", "humo", "--solo", "La tirada «sube» al teclado"]) == 0
+    assert started == [
+        [
+            "node",
+            "tools/ux/browser-smoke.js",
+            "--base",
+            "http://127.0.0.1:8090",
+            "--solo",
+            "La tirada «sube» al teclado",
+        ]
+    ]
+    assert "Todo en verde." in capsys.readouterr().out
+
+
+def test_the_command_reads_the_failures_as_the_smoke_writes_them(checks):
+    """La orden que repite lo que falló sale de las líneas que escribe la prueba de humo."""
+    smoke = read("tools/ux/browser-smoke.js")
+    line = "console.log(`${problems.length ? '✗' : '✓'} ${width} px · ${check.name}`);"
+    assert line in smoke, (
+        "tools/ux/browser-smoke.js ya no escribe «✗ <ancho> px · <nombre>» al fallar una "
+        "comprobación, y FAILED_CHECK, en tools/ci/checks.py, lee ese formato para dar la orden "
+        "que repite solo lo que falló. Si cambiaste esa línea, cambia también FAILED_CHECK y esta "
+        "prueba."
+    )
+    assert checks.FAILED_CHECK.findall("✗ 951 px · Una, con · y «comillas»") == [
+        "Una, con · y «comillas»"
+    ]
+    assert "process.env.UX_REPEAT" in smoke, (
+        "tools/ux/browser-smoke.js ya no lee UX_REPEAT, con que tools/ci/checks.py le pide que la "
+        "orden de repetir sea la suya, que levanta el sitio y su cuenta. Si la renombraste, "
+        "renómbrala también en run_smoke."
+    )
+
+
+def test_solo_without_the_smoke_is_refused(checks, capsys):
+    assert checks.main(["--only", "ruff", "--solo", "tirada"]) == 2
+    out = capsys.readouterr().out
+    assert "--solo elige comprobaciones de la prueba de humo" in out
+    assert "súmala con --browser o con --only humo" in out
+
+
 def test_gitleaks_also_reads_what_is_not_in_a_commit_yet(checks, tmp_path, monkeypatch):
     """Un secreto se ve antes de entrar al historial, que es público: también en un archivo nuevo
     que git aún no rastrea. Solo se leen los archivos que git lista, en una copia."""
