@@ -12,10 +12,10 @@ No reescribe el archivo: uno que cambia solo obliga a releerlo antes de la sigui
 ese cambio no lo decidió nadie. Si no puede comprobar, no bloquea: se lo dice al agente, con cómo
 arreglarlo. Y anota el árbol para el hook del final del turno (before_stop.py).
 
-ruff corre en la máquina, y no en la imagen de desarrollo: un contenedor nuevo cambia la red de
-la máquina, y Chrome corta lo que carga si en ese momento corre la prueba de humo. Si no está el
-ruff de la versión del lockfile, se instala una vez en ~/.cache/resenas-checks/, verificado con
-las sumas del lockfile.
+ruff corre en la máquina, y no en la imagen de desarrollo: revisa una edición en dos décimas de
+segundo, en vez de las siete de un contenedor, y no depende de que Docker esté arriba. Si no está
+el ruff de la versión del lockfile, se instala una vez en ~/.cache/resenas-checks/, verificado
+con las sumas del lockfile.
 """
 
 import importlib.util
