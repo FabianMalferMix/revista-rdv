@@ -16,11 +16,14 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
-from PIL import Image
+from django.test import override_settings
+from django.urls import reverse
+from PIL import Image, ImageOps
 
 from apps.media.models import ImageCleanupError, MediaAsset, Recording
 from apps.submissions.models import Submission
@@ -153,6 +156,92 @@ def test_una_imagen_recien_subida_que_no_se_puede_limpiar_no_se_publica():
         )
     assert not MediaAsset.objects.filter(alt_text="Gif").exists()
     assert not [p for p in Path(settings.MEDIA_ROOT).rglob("anim*") if p.is_file()]
+
+
+def _upload_photo(client):
+    """Sube desde el panel la foto de un recital, con su ubicación en el EXIF: la respuesta."""
+    photo = SimpleUploadedFile(
+        "recital.jpg", image_bytes(size=(600, 400), gps=True), content_type="image/jpeg"
+    )
+    return client.post(
+        reverse("admin:media_mediaasset_add"),
+        {"file": photo, "alt_text": "Recital en el patio", "caption": "", "credit": ""},
+    )
+
+
+def _library_files():
+    """Los archivos que hay en la biblioteca de medios, como los nombra la fila."""
+    root = Path(settings.MEDIA_ROOT)
+    return sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
+
+
+@override_settings(FILE_UPLOAD_MAX_MEMORY_SIZE=0)
+def test_the_panel_turns_an_upload_it_cannot_clean_into_a_form_error(
+    client, autor, monkeypatch, sentry_events
+):
+    """Una autora sube una foto cuya limpieza de metadatos falla (un EXIF que Pillow no sabe
+    leer): la ficha vuelve con lo que escribió y el motivo en el campo de la imagen, sin fila ni
+    archivo, y el ERROR llega a Sentry con su código. Sin esto, quien sube recibe un error 500 y
+    no sabe qué pasó ni qué hacer. La foto llega en un archivo temporal, como una de verdad, que
+    pesa más de lo que Django guarda en memoria: la ficha que vuelve no puede leerla otra vez.
+    Control: la misma subida, con la limpieza en orden, guarda la imagen."""
+    client.force_login(autor)
+    client.raise_request_exception = False
+
+    def unreadable_exif(image):
+        raise ValueError("el bloque EXIF está dañado")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ImageOps, "exif_transpose", unreadable_exif)
+        response = _upload_photo(client)
+
+    assert response.status_code == 200, (
+        f"Una imagen que no se pudo limpiar de metadatos respondió {response.status_code}, y no "
+        "la ficha con el motivo: quien la sube no sabe qué pasó ni qué hacer. "
+        "MediaAssetAdmin.changeform_view (apps/media/admin.py) atrapa ImageCleanupError y pinta "
+        "otra vez la ficha."
+    )
+    page = BeautifulSoup(response.content, "html.parser")
+    errors = [" ".join(li.get_text().split()) for li in page.select(".field-file .errorlist li")]
+    assert errors == [
+        "No se guardó la imagen: no se le pudieron quitar los metadatos, y se publicaría con la "
+        "ubicación, la fecha y la cámara de la foto. Vuelve a exportarla en JPEG, PNG o WebP, sin "
+        "metadatos, y súbela otra vez. Si vuelve a pasar, avisa a quien administra el sitio."
+    ], (
+        f"El campo de la imagen dice {errors}, y no solo por qué no se guardó y qué hacer: quien "
+        "la sube no sabría que saldría con su ubicación ni cómo arreglarlo. El motivo lo da "
+        "UploadNotCleanedField (apps/media/admin.py), sin volver a leer lo subido."
+    )
+    assert page.select_one("input[name='alt_text']")["value"] == "Recital en el patio", (
+        "La ficha volvió sin el texto alternativo que se escribió, y quien sube tendría que "
+        "escribirlo otra vez: tiene que pintarse con lo que se mandó."
+    )
+    assert not MediaAsset.objects.exists(), (
+        "Quedó la fila de una imagen que no se pudo limpiar: la biblioteca la ofrecería sin su "
+        "archivo. El guardado entero se deshace con la transacción de la ficha."
+    )
+    assert _library_files() == [], (
+        f"Quedó {_library_files()} en la biblioteca tras una subida que no se pudo limpiar, y se "
+        "serviría en /media/ con la ubicación de la foto. MediaAsset.strip_metadata lo borra antes "
+        "de lanzar ImageCleanupError."
+    )
+    reported = [(event["level"], event.get("tags", {}).get("event")) for event in sentry_events()]
+    assert reported == [("error", "media.upload_not_cleaned")], (
+        f"A Sentry le llegó {reported}, y no un solo ERROR con el código media.upload_not_cleaned: "
+        "el equipo no sabría que una subida falla, o lo sabría dos veces. Lo registra "
+        "MediaAsset.strip_metadata, y el panel no lo vuelve a registrar."
+    )
+
+    response = _upload_photo(client)
+    assert response.status_code == 302, (
+        f"La misma subida, con la limpieza en orden, respondió {response.status_code} y no guardó "
+        "la imagen: la prueba pasaría también con un panel que rechazara toda subida."
+    )
+    asset = MediaAsset.objects.get(alt_text="Recital en el patio")
+    assert _library_files() == [asset.file.name], (
+        "La imagen guardada no está en la biblioteca donde se buscan los archivos "
+        f"({_library_files()}): la comprobación de que no queda archivo no probaría nada."
+    )
 
 
 # ── Archivos huérfanos ────────────────────────────────────
