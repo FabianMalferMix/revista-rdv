@@ -1,0 +1,83 @@
+2026-12-22T18:12:45.9619344Z apps/submissions/views.py                                          50      1     10      1    97%   74
+2026-12-22T18:12:45.9619864Z config/breakpoints.py                                              22      0      0      0   100%
+2026-12-22T18:12:45.9620279Z config/cache.py                                                    53      1      8      0    98%   129
+2026-12-22T18:12:45.9620684Z config/celery.py                                                   12      0      0      0   100%
+2026-12-22T18:12:45.9621097Z config/clientip.py                                                 27      2      6      0    94%   58-59
+2026-12-22T18:12:45.9621660Z config/content_policy.py                                           44      2      4      0    96%   170-171
+2026-12-22T18:12:45.9622104Z config/context_processors.py                                       18      0      2      0   100%
+2026-12-22T18:12:45.9622534Z config/csp.py                                                      40      0     12      1    98%   85->87
+2026-12-22T18:12:45.9622938Z config/env.py                                                      50      1     16      1    97%   75
+2026-12-22T18:12:45.9623342Z config/envguard.py                                                 84      1     46      1    98%   104
+2026-12-22T18:12:45.9623749Z config/feeds.py                                                     3      0      0      0   100%
+2026-12-22T18:12:45.9624132Z config/forms.py                                                    11      0      0      0   100%
+2026-12-22T18:12:45.9624593Z config/health.py                                                   98     14     18      0    88%   46-49, 57-58, 65-66, 73-74, 95-96, 106-107, 125-126
+2026-12-22T18:12:45.9625076Z config/listing_cache.py                                            41      0      6      0   100%
+2026-12-22T18:12:45.9625495Z config/logformat.py                                                27      2     12      0    95%   54-55
+2026-12-22T18:12:45.9625902Z config/models.py                                                    6      0      0      0   100%
+2026-12-22T18:12:45.9626296Z config/origin.py                                                   16      1      2      1    89%   28
+2026-12-22T18:12:45.9626714Z config/pagination.py                                               15      0      2      0   100%
+2026-12-22T18:12:45.9627139Z config/panel.py                                                   114      2     26      1    98%   67-68, 191->198
+2026-12-22T18:12:45.9627606Z config/panel_agreement.py                                          82      3     22      2    95%   291->295, 304-305, 307
+2026-12-22T18:12:45.9628076Z config/protected_media.py                                          28      0      6      0   100%
+2026-12-22T18:12:45.9628555Z config/publishing.py                                               91      3     28      1    97%   127-128, 202
+2026-12-22T18:12:45.9628979Z config/ratelimit.py                                                30      0      8      0   100%
+2026-12-22T18:12:45.9629625Z config/redaction.py                                                91      4     28      3    92%   65, 76, 189-190
+2026-12-22T18:12:45.9630119Z config/remote_fetch.py                                            162     10     50      2    94%   120, 164-165, 203, 215-216, 229-231, 239
+2026-12-22T18:12:45.9630565Z config/sentry.py                                                    9      0      0      0   100%
+2026-12-22T18:12:45.9630969Z config/settings_test.py                                            13      1      2      1    87%   11
+2026-12-22T18:12:45.9631381Z config/text.py                                                      3      0      0      0   100%
+2026-12-22T18:12:45.9631795Z config/uncommitted_files.py                                        49      2     10      0    97%   84-85
+2026-12-22T18:12:45.9632214Z config/views.py                                                    23      0      0      0   100%
+2026-12-22T18:12:45.9632650Z -----------------------------------------------------------------------------------------------------------
+2026-12-22T18:12:45.9633083Z TOTAL                                                            6538    123   1306     73    97%
+2026-12-22T18:12:46.0091995Z Required test coverage of 80% reached. Total coverage: 97.40%
+2026-12-22T18:12:46.0092678Z =========================== short test summary info ============================
+2026-12-22T18:12:46.0094219Z FAILED tests/config/test_rotulos_espanol.py::test_cada_app_propia_tiene_rotulo_en_espanol - AssertionError: assert {'content': [...unidad'], ...} == {'content': [...unidad'], ...}
+2026-12-22T18:12:46.0096154Z   
+2026-12-22T18:12:46.0096748Z   Omitting 7 identical items, use -vv to show
+2026-12-22T18:12:46.0097350Z   Differing items:
+2026-12-22T18:12:46.0097833Z   {'media': ['Medios']} != {'media': ['Multimedia']}
+2026-12-22T18:12:46.0098407Z   
+2026-12-22T18:12:46.0098894Z   Full diff: (-: missing in left side, +: extra in left side)
+2026-12-22T18:12:46.0099762Z     {
+2026-12-22T18:12:46.0100155Z         'content': [
+2026-12-22T18:12:46.0100583Z             'Contenido',
+2026-12-22T18:12:46.0101019Z         ],
+2026-12-22T18:12:46.0101400Z         'people': [
+2026-12-22T18:12:46.0101823Z             'Personas',
+2026-12-22T18:12:46.0102252Z         ],
+2026-12-22T18:12:46.0102624Z         'reviews': [
+2026-12-22T18:12:46.0103338Z             'Obras reseñadas',
+2026-12-22T18:12:46.0103822Z         ],
+2026-12-22T18:12:46.0104200Z         'community': [
+2026-12-22T18:12:46.0104643Z             'Comunidad',
+2026-12-22T18:12:46.0105074Z         ],
+2026-12-22T18:12:46.0105477Z         'media': [
+2026-12-22T18:12:46.0105913Z   -         'Multimedia',
+2026-12-22T18:12:46.0106390Z   ?           -----   ^
+2026-12-22T18:12:46.0106824Z   +         'Medios',
+2026-12-22T18:12:46.0107237Z   ?              ^^
+2026-12-22T18:12:46.0107642Z         ],
+2026-12-22T18:12:46.0108037Z         'submissions': [
+2026-12-22T18:12:46.0108588Z             'Envíos',
+2026-12-22T18:12:46.0108990Z         ],
+2026-12-22T18:12:46.0109540Z         'showcase': [
+2026-12-22T18:12:46.0109970Z             'Colectivo',
+2026-12-22T18:12:46.0110391Z         ],
+2026-12-22T18:12:46.0110752Z         'agenda': [
+2026-12-22T18:12:46.0111170Z             'Agenda y trayectoria',
+2026-12-22T18:12:46.0111665Z         ],
+2026-12-22T18:12:46.0112026Z     }
+2026-12-22T18:12:46.0113365Z FAILED tests/infra/test_suite_references.py::test_every_named_test_file_exists_somewhere_in_the_suite - AssertionError: archivos de prueba nombrados que no existen:
+2026-12-22T18:12:46.0115002Z   backend/tests/infra/test_annotations.py:122: test_muestra.py
+2026-12-22T18:12:46.0115904Z   backend/tests/infra/test_annotations.py:147: test_muestra.py
+2026-12-22T18:12:46.0117314Z assert not ['backend/tests/infra/test_annotations.py:122: test_muestra.py', 'backend/tests/infra/test_annotations.py:147: test_muestra.py']
+2026-12-22T18:12:46.0119383Z FAILED tests/infra/test_suite_references.py::test_every_named_test_path_exists - AssertionError: rutas de la suite que no existen:
+2026-12-22T18:12:46.0120784Z   backend/tests/infra/test_annotations.py:165: tests/test_muestra.py
+2026-12-22T18:12:46.0121664Z   backend/tests/infra/test_annotations.py:169: tests/test_muestra.py
+2026-12-22T18:12:46.0122249Z   backend/tests/infra/test_annotations.py:172: tests/test_muestra.py
+2026-12-22T18:12:46.0123508Z assert not ['backend/tests/infra/test_annotations.py:165: tests/test_muestra.py', 'backend/tests/infra/test_annotations.py:169: tests/test_muestra.py', 'backend/tests/infra/test_annotations.py:172: tests/test_muestra.py']
+2026-12-22T18:12:46.0124677Z 3 failed, 2762 passed in 525.95s (0:08:45)
+2026-12-22T18:12:46.1684251Z ##[error]Process completed with exit code 1.
+2026-12-22T18:12:46.1822846Z Post job cleanup.
+2026-12-22T18:12:46.2660838Z [command]/usr/bin/git version

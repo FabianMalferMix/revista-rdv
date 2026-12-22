@@ -1,0 +1,12 @@
+2026-12-22T18:02:34.2028492Z ##[group]Run tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs -f ./tools/ux/eslint-github.js backend/static/js backend/static/admin
+2026-12-22T18:02:34.2031844Z [36;1mtools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs -f ./tools/ux/eslint-github.js backend/static/js backend/static/admin[0m
+2026-12-22T18:02:34.2068374Z shell: /usr/bin/bash -e {0}
+2026-12-22T18:02:34.2068660Z ##[endgroup]
+2026-12-22T18:02:34.6286928Z backend/static/js/buscador.js:11:9  error  'sinUso' is assigned a value but never used.  no-unused-vars
+2026-12-22T18:02:34.6309901Z ##[error]'sinUso' is assigned a value but never used. (regla no-unused-vars)
+En local lo repite python3 tools/ci/checks.py --only eslint; tools/ux/README.md explica las dos configuraciones.
+2026-12-22T18:02:34.6318245Z 
+2026-12-22T18:02:34.6318506Z 1 error y 0 avisos de ESLint.
+2026-12-22T18:02:34.6651795Z ##[error]Process completed with exit code 1.
+2026-12-22T18:02:34.6722572Z ##[group]Run docker compose logs --no-color release web
+2026-12-22T18:02:34.6723042Z [36;1mdocker compose logs --no-color release web[0m

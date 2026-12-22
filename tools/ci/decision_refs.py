@@ -64,6 +64,7 @@ EXCLUDED = re.compile(
     r"|/migrations/"
     r"|^backend/static/vendor/"
     r"|^backend/datos_de_desarrollo/"
+    r"|^backend/tests/infra/saved_ci_run/"
     r"|^backend/apps/devtools/management/commands/textos_largos/"
     r"|^tools/ux/(?:linea-base|final)/"
     r"|^tools/ci/decision_refs"

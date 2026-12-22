@@ -1,0 +1,18 @@
+[
+ {
+  "path": ".github",
+  "start_line": 199,
+  "end_line": 199,
+  "annotation_level": "failure",
+  "title": "",
+  "message": "Process completed with exit code 1."
+ },
+ {
+  "path": "backend/apps/site/views.py",
+  "start_line": 275,
+  "end_line": 275,
+  "annotation_level": "failure",
+  "title": "bandit B324",
+  "message": "Use of weak MD5 hash for security. Consider usedforsecurity=False\nArréglalo. Si es un falso positivo, `# nosec B324` en la línea, con el motivo, afloja una guarda de seguridad: antes, pregúntale al dueño.\nEn local lo repite python3 tools/ci/checks.py --only bandit."
+ }
+]

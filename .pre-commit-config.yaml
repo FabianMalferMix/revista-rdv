@@ -13,6 +13,9 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
+        # Los registros de GitHub que lee la prueba de tools/ci/watch.py van tal cual los
+        # devolvió GitHub, con los espacios al final de algunas líneas. gitleaks sí los revisa.
+        exclude: ^backend/tests/infra/saved_ci_run/log-[0-9]+\.txt$
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-merge-conflict

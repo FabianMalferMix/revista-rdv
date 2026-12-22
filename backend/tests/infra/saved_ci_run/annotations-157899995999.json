@@ -1,0 +1,18 @@
+[
+ {
+  "path": ".github",
+  "start_line": 24,
+  "end_line": 24,
+  "annotation_level": "failure",
+  "title": "",
+  "message": "Process completed with exit code 1."
+ },
+ {
+  "path": ".github",
+  "start_line": 22,
+  "end_line": 22,
+  "annotation_level": "failure",
+  "title": "Cabeceras defensivas",
+  "message": "/media/evil.html se sirve sin «X-Content-Type-Options: nosniff».\nEstas cabeceras impiden que un archivo subido se abra como una página del sitio o dentro de un marco, y que su dirección viaje a otros sitios. Salen de infra/caddy/Caddyfile: el bloque «handle_path /media/*» y el «handle_response @archivo_publicado». Las que llegaron, en el registro del paso."
+ }
+]

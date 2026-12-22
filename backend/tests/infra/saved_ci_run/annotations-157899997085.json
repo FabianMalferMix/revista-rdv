@@ -1,0 +1,34 @@
+[
+ {
+  "path": ".github",
+  "start_line": 353,
+  "end_line": 353,
+  "annotation_level": "failure",
+  "title": "",
+  "message": "Process completed with exit code 1."
+ },
+ {
+  "path": "backend/tests/infra/test_suite_references.py",
+  "start_line": 113,
+  "end_line": 113,
+  "annotation_level": "failure",
+  "title": "test_every_named_test_path_exists",
+  "message": "AssertionError: rutas de la suite que no existen:\nPara repetirla: pytest tests/infra/test_suite_references.py::test_every_named_test_path_exists, desde backend/."
+ },
+ {
+  "path": "backend/tests/infra/test_suite_references.py",
+  "start_line": 124,
+  "end_line": 124,
+  "annotation_level": "failure",
+  "title": "test_every_named_test_file_exists_somewhere_in_the_suite",
+  "message": "AssertionError: archivos de prueba nombrados que no existen:\nPara repetirla: pytest tests/infra/test_suite_references.py::test_every_named_test_file_exists_somewhere_in_the_suite, desde backend/."
+ },
+ {
+  "path": "backend/tests/config/test_rotulos_espanol.py",
+  "start_line": 72,
+  "end_line": 72,
+  "annotation_level": "failure",
+  "title": "test_cada_app_propia_tiene_rotulo_en_espanol",
+  "message": "AssertionError: assert {'content': [...unidad'], ...} == {'content': [...unidad'], ...}\nPara repetirla: pytest tests/config/test_rotulos_espanol.py::test_cada_app_propia_tiene_rotulo_en_espanol, desde backend/."
+ }
+]

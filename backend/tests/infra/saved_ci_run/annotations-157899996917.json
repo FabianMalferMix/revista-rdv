@@ -1,0 +1,26 @@
+[
+ {
+  "path": ".github",
+  "start_line": 103,
+  "end_line": 103,
+  "annotation_level": "failure",
+  "title": "",
+  "message": "Process completed with exit code 1."
+ },
+ {
+  "path": "backend/tests/infra/test_ci_guards.py",
+  "start_line": 227,
+  "end_line": 227,
+  "annotation_level": "failure",
+  "title": "Identificador en el código",
+  "message": "«hallazgo» es un identificador de decisión, de ticket o de sesión. Esa historia va en el mensaje del commit: quítalo de la línea.\nEn local lo repite python3 tools/ci/decision_refs.py."
+ },
+ {
+  "path": "backend/config/staticfiles.py",
+  "start_line": 20,
+  "end_line": 20,
+  "annotation_level": "failure",
+  "title": "Identificador en el código",
+  "message": "«B999» es un identificador de decisión, de ticket o de sesión. Esa historia va en el mensaje del commit: quítalo de la línea.\nEn local lo repite python3 tools/ci/decision_refs.py."
+ }
+]

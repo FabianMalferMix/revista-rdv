@@ -1,0 +1,18 @@
+[
+ {
+  "path": ".github",
+  "start_line": 10,
+  "end_line": 10,
+  "annotation_level": "failure",
+  "title": "",
+  "message": "Process completed with exit code 1."
+ },
+ {
+  "path": "backend/static/js/buscador.js",
+  "start_line": 11,
+  "end_line": 11,
+  "annotation_level": "failure",
+  "title": "ESLint no-unused-vars",
+  "message": "'sinUso' is assigned a value but never used. (regla no-unused-vars)\nEn local lo repite python3 tools/ci/checks.py --only eslint; tools/ux/README.md explica las dos configuraciones."
+ }
+]
