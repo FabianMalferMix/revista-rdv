@@ -8,6 +8,7 @@
 //     de la búsqueda anterior se quita, porque ya no corresponde a lo escrito.
 (() => {
   "use strict";
+  const sinUso = 1;
 
   // `toggle` no burbujea: se escucha en la fase de captura.
   document.addEventListener(

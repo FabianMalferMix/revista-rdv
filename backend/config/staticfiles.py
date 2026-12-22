@@ -17,6 +17,7 @@ manifiesto con su nombre tal cual (así `{% static %}` sigue resolviéndolo con
 cambia y ningún navegador sigue con la copia vieja en caché.
 """
 
+# La carpeta de TinyMCE, sin hash: lo pidió B999.
 import json
 from pathlib import Path
 

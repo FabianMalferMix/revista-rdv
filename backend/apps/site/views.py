@@ -1,3 +1,4 @@
+import hashlib
 import logging
 
 from django.contrib.postgres.search import SearchQuery, SearchRank
@@ -268,3 +269,7 @@ def search(request):
             if por_tipo.get(tipo)
         ]
     return _search_response(request, q, grupos, "")
+
+
+def _huella(texto):
+    return hashlib.md5(texto.encode()).hexdigest()

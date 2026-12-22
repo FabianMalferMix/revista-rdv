@@ -51,7 +51,7 @@ ROTULOS = {
     "people": "Personas",
     "reviews": "Obras reseñadas",
     "community": "Comunidad",
-    "media": "Medios",
+    "media": "Multimedia",
     "submissions": "Envíos",
     "showcase": "Colectivo",
     "agenda": "Agenda y trayectoria",

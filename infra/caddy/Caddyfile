@@ -80,7 +80,6 @@ www.{$SITE_ADDRESS::80} {
 		root * /srv/media
 		file_server
 		header {
-			X-Content-Type-Options nosniff
 			Content-Security-Policy "default-src 'none'; sandbox"
 			Referrer-Policy no-referrer
 			X-Frame-Options DENY
