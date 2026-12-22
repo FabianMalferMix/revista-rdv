@@ -11,6 +11,9 @@ base que solo puede bajar.
 
 Si un archivo suma identificadores, la comprobación falla y los muestra. Si resta, también
 falla, para que el PR baje la línea base con --update y no quede margen para volver a subir.
+
+Cuenta los archivos que git rastrea y también los que aún no rastrea, salvo los que ignora: son lo
+que llegaría al CI con el próximo `git add`, y así un archivo nuevo falla en local igual que allí.
 """
 
 import argparse
@@ -65,11 +68,15 @@ EXCLUDED = re.compile(
 )
 
 
-def tracked_files():
+def git_files(*options):
     listing = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True
+        ["git", "ls-files", "-z", *options], cwd=ROOT, check=True, capture_output=True
     ).stdout.decode()
     return [name for name in listing.split("\0") if name and not EXCLUDED.search(name)]
+
+
+def files_to_check():
+    return git_files("--cached", "--others", "--exclude-standard")
 
 
 def find_refs(path):
@@ -89,7 +96,7 @@ def main():
     parser.add_argument("--update", action="store_true", help="baja la línea base")
     args = parser.parse_args()
 
-    refs = {path: found for path in tracked_files() if (found := find_refs(path))}
+    refs = {path: found for path in files_to_check() if (found := find_refs(path))}
     current = {path: len(found) for path, found in refs.items()}
     if not BASELINE.exists():
         baseline = None
@@ -102,8 +109,15 @@ def main():
             print("Identificadores de decisión, de ticket o de sesión nuevos en el código.")
             print("Esa historia va en el mensaje del commit. Si el archivo solo se renombró,")
             print(f"renombra también su entrada en {BASELINE.relative_to(ROOT)}.\n")
+            untracked = set(git_files("--others", "--exclude-standard"))
             for path, count in sorted(grown.items()):
-                print(f"{path}: {count} (la línea base admite {baseline.get(path, 0)})")
+                note = ""
+                if path in untracked:
+                    note = (
+                        " — git aún no lo rastrea: si no va al repositorio, ignóralo en "
+                        ".git/info/exclude"
+                    )
+                print(f"{path}: {count} (la línea base admite {baseline.get(path, 0)}){note}")
                 for number, token, line in refs[path]:
                     print(f"  {path}:{number}: «{token}» en: {line[:100]}")
             return 1

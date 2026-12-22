@@ -53,6 +53,7 @@ Sitio del colectivo de poesía Repitentes del Verso: Django 5.2 LTS, htmx, Postg
 - **Rama y commit.** Una rama desde `main` por ticket, en kebab-case descriptivo. Commit: `rama: qué cambia (Bxx)`.
 - **Título del PR:** `rama — qué cambia (Bxx)`, con la lista de `.github/pull_request_template.md` en el cuerpo.
 - **Antes de abrir el PR**, desde la raíz, en verde: `python3 tools/ci/checks.py`. Corre en local lo que corre el CI y al final dice qué quedó en rojo, cómo se arregla y la orden que repite esa parte sola. Si el cambio toca guiones, estilos o plantillas, con `--browser`, que suma la prueba de humo y la de contraste. Mientras se trabaja, `--fast` da en segundos lo de los archivos cambiados (más en «Comandos habituales» de `CONTRIBUTING.md`). Después, el CI de GitHub Actions: el arranque de producción tras Caddy y el respaldo solo corren allí.
+- **Si el CI falla por algo que `checks.py` no vio**, el arreglo suma el chequeo local que lo habría visto.
 - **Fusión** con commit de fusión (no squash), con el CI en verde, y se borra la rama. «Estado» y el avance del backlog se actualizan en el mismo PR.
 - **Archivos uno por uno.** Nunca `git add` de carpetas enteras: en `docs/` hay un documento personal que no es del repositorio.
 - **Lo visual.** Lo que cambia algo a la vista se le muestra al dueño antes de fusionar: a 951 px, que es su ventana, y en el teléfono, con alternativas si hay más de una manera. Lo que él aprueba manda.

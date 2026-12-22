@@ -6,6 +6,8 @@ y la lista de archivos de git, que la imagen no trae, sale de ese árbol.
 
 import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -88,3 +90,31 @@ def test_three_digit_codes_count_but_the_rules_a_nosec_silences_do_not(guard, ca
     out = capsys.readouterr().out
     assert f"{CODE}: 3 (la línea base admite 0)" in out
     assert f"{CODE}:2: «B126»" in out
+
+
+@pytest.mark.skipif(
+    shutil.which("git") is None, reason="la imagen de desarrollo no trae git: la corre el CI"
+)
+def test_a_new_file_counts_before_git_add_unless_git_ignores_it(tmp_path):
+    """Lo que git aún no rastrea llega al CI con el próximo `git add`: falla en local antes, igual
+    que fallaría allí. Lo que git ignora no llega nunca, y no cuenta."""
+    repo = tmp_path / "repo"
+    script = repo / "tools" / "ci" / "decision_refs.py"
+    script.parent.mkdir(parents=True)
+    shutil.copy(locate("tools/ci/decision_refs.py"), script)
+    script.with_name("decision_refs_baseline.json").write_text("{}\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "nuevo.py").write_text("# Como se decidió en D18.\n", encoding="utf-8")
+
+    def run():
+        return subprocess.run(
+            [sys.executable, str(script)], cwd=repo, capture_output=True, text=True
+        )
+
+    result = run()
+    assert result.returncode == 1 and "nuevo.py:1: «D18»" in result.stdout, result.stdout
+    assert "git aún no lo rastrea: si no va al repositorio, ignóralo en" in result.stdout
+    # Control: el mismo archivo, ignorado por .gitignore, no cuenta.
+    (repo / ".gitignore").write_text("nuevo.py\n", encoding="utf-8")
+    result = run()
+    assert result.returncode == 0, result.stdout
