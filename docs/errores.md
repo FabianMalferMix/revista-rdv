@@ -246,9 +246,12 @@ docker compose $COMPOSE exec worker python manage.py generate_image_derivatives
 
 **Qué significa.** Una imagen recién subida no se pudo reescribir sin sus metadatos (la
 ubicación, la fecha y la cámara de la foto), así que no se publicó: se borró su archivo y la
-subida se deshizo. Si se subía desde «Recursos», quien la subía vio una página de error; si era
-la copia de una imagen de otro sitio, el panel dijo «no se pudo limpiar de metadatos». El
-mensaje dice el archivo, y la traza, por qué.
+subida se deshizo. Si se subía desde «Recursos», la ficha volvió con lo que se había escrito y,
+en el campo de la imagen, qué pasó y qué hacer: «No se guardó la imagen: no se le pudieron quitar
+los metadatos, y se publicaría con la ubicación, la fecha y la cámara de la foto. Vuelve a
+exportarla en JPEG, PNG o WebP, sin metadatos, y súbela otra vez. Si vuelve a pasar, avisa a quien
+administra el sitio». Si era la copia de una imagen de otro sitio, el panel dijo «no se pudo
+limpiar de metadatos». El mensaje dice el archivo, y la traza, por qué.
 
 **Causa probable.** Al subirla se comprobó que es JPEG, PNG o WebP y que se lee entera, así que lo
 que falla es lo demás: un bloque de metadatos dañado que Pillow no sabe interpretar, o el disco,
@@ -262,10 +265,13 @@ docker compose $COMPOSE logs --since 24h web | grep -F media.upload_not_cleaned 
 ```
 
 Si la traza es del disco (`No space left on device`), sigue `readyz.disk`. Si es de la imagen,
-pídele a quien la subía que la exporte de nuevo, en JPEG o PNG, y la vuelva a subir: sale sin el
-bloque dañado. No hay nada que borrar: el archivo ya se borró.
+quien la subía ya leyó en la ficha que la exporte de nuevo, sin metadatos, y la vuelva a subir:
+sale sin el bloque dañado. Si te avisa de que se repite con la imagen exportada de nuevo, avisa a
+quien mantiene el código, con la traza. No hay nada que borrar: el archivo ya se borró.
 
-**Urgencia:** en el día. Quien la subía espera, y la foto no se publicó: no hay nada expuesto.
+**Urgencia:** en el día. Quien la subía ya sabe qué hacer con su imagen, pero si la causa es el
+disco, ninguna subida va a funcionar hasta que se arregle. La foto no se publicó: no hay nada
+expuesto.
 
 ## `media.image_not_cleaned`
 

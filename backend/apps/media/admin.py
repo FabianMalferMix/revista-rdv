@@ -1,4 +1,6 @@
+from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db.models import Count, IntegerField, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 
@@ -7,7 +9,24 @@ from config import publishing
 from config.panel import AccountColumnsMixin, PanelWordingMixin, account_name
 from config.publishing import FrozenSlugAdminMixin
 
-from .models import MediaAsset, Recording
+from .models import ImageCleanupError, MediaAsset, Recording
+
+# Lo que lee, en el campo de la imagen, quien sube una que no se pudo reescribir sin sus metadatos.
+UPLOAD_NOT_CLEANED = (
+    "No se guardó la imagen: no se le pudieron quitar los metadatos, y se publicaría con la "
+    "ubicación, la fecha y la cámara de la foto. Vuelve a exportarla en JPEG, PNG o WebP, sin "
+    "metadatos, y súbela otra vez. Si vuelve a pasar, avisa a quien administra el sitio."
+)
+
+
+class UploadNotCleanedField(forms.ImageField):
+    """El campo de la imagen en la ficha que vuelve tras una subida que no se pudo limpiar. Nunca
+    es válido, así que esa ficha no guarda nada, y da el motivo sin volver a leer lo subido, que
+    puede no existir ya: una foto grande llega en un archivo temporal (FILE_UPLOAD_MAX_MEMORY_SIZE)
+    que el guardado movió a la biblioteca, y la limpieza lo borró."""
+
+    def clean(self, data, initial=None):
+        raise ValidationError(UPLOAD_NOT_CLEANED, code="upload_not_cleaned")
 
 
 @admin.register(MediaAsset)
@@ -26,6 +45,22 @@ class MediaAssetAdmin(PanelWordingMixin, AccountColumnsMixin, admin.ModelAdmin):
         if not obj.uploaded_by_id:
             obj.uploaded_by = request.user
         super().save_model(request, obj, form, change)
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except ImageCleanupError:
+            # La imagen no se pudo limpiar: MediaAsset.save() ya borró el archivo y registró el
+            # ERROR con su código, y la transacción de la ficha deshizo la fila. La ficha se pinta
+            # otra vez con lo que se mandó, y el motivo en el campo de la imagen
+            # (UploadNotCleanedField): quien la sube sabe qué pasó y qué hacer.
+            request.upload_not_cleaned = True
+            return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "file" and getattr(request, "upload_not_cleaned", False):
+            kwargs["form_class"] = UploadNotCleanedField
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def get_queryset(self, request):
         # Cuántas veces la usa cada relación, en la misma consulta del listado.
