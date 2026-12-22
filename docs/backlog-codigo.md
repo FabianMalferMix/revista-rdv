@@ -3456,6 +3456,7 @@ B137 vuelve imposibles la mayoría: la base que se reutiliza, las pruebas de la 
 - La prueba de humo y la de contraste, con una comprobación rota a propósito a 951 px, escribieron su anotación en un navegador de verdad.
 - Tres mutaciones, cada una vista por su prueba.
 - `python3 tools/ci/checks.py --browser`, en verde en 18 min 41 s.
+- El primer CI del PR falló en tres pruebas de los hooks de Claude Code: su repositorio temporal no copiaba `annotations.py`, que `decision_refs.py` importa desde ahora. `checks.py` no lo vio porque la imagen de desarrollo no traía git, y esas pruebas se saltaban en ella. Ahora la imagen trae git y `checks.py` no da por buena una sin él. Con la imagen nueva, las tres fallan en local sin el arreglo y pasan con él.
 
 #### B141 · La prueba de humo repite una comprobación sola
 
