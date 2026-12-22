@@ -165,13 +165,24 @@ intentar quedan como estaban. Repítela cuando `/readyz/` vuelva a dar `"broker"
 ## `media.file_not_deleted`
 
 **Qué significa.** Se borró una fila con archivo (un recurso, un envío, un registro) o se le
-cambió el archivo, y el viejo no se pudo borrar del disco: quedó huérfano, en el volumen y en
-cada respaldo. Si era el adjunto de un envío, una petición de supresión no se cumplió del todo.
-El mensaje dice el archivo, el modelo y el número de la fila:
-`No se pudo borrar el archivo '<ruta>' de <modelo> pk=<número>`.
+cambió el archivo, y el viejo no se pudo borrar del disco: sigue en el volumen y en cada
+respaldo. Si era el adjunto de un envío, una petición de supresión no se cumplió del todo. El
+sitio lo anotó en la base, en `media.UndeletedFile`, que no sale en el panel, y la purga de los
+lunes, a las 04:30 (hora de Chile), lo vuelve a intentar. El mensaje dice el modelo y el número
+de la fila, la carpeta y la causa: `No se pudo borrar un archivo de <modelo> pk=<número>, en la
+carpeta <carpeta>: <causa>. Quedó anotado. …`. No dice el nombre del archivo ni lleva la traza,
+que lo repite con la ruta: el de un adjunto lo puso quien lo envió, y no puede salir al log ni a
+Sentry.
 
-**Causa probable.** La traza dice el error del sistema: sin permisos sobre el archivo o su
-carpeta, o un disco de solo lectura o con errores. Si el archivo ya no estaba, no hay aviso.
+**Causa probable.** La causa es la clase del error del sistema y su `errno`:
+
+- `errno 13 (EACCES, …)` o `errno 1 (EPERM, …)`: el usuario del sitio, `app`, no puede escribir
+  en la carpeta del archivo, y sin eso no se borra nada de ella. Suele ser una carpeta que cambió
+  de dueño, por ejemplo al copiar archivos a mano como root.
+- `errno 30 (EROFS, …)`: el volumen está en solo lectura.
+- `errno 5 (EIO, …)`: el disco tiene errores.
+
+Si el archivo ya no estaba, no hay aviso.
 
 **Qué hacer.** Busca la línea en Sentry (`tags[event]:media.file_not_deleted`) o en el log. Sale
 en `web` si se borró desde el panel, y en `worker` si fue la purga semanal:
@@ -180,25 +191,68 @@ en `web` si se borró desde el panel, y en `worker` si fue la purga semanal:
 docker compose $COMPOSE logs --since 168h web worker | grep -F media.file_not_deleted
 ```
 
-Si la ruta empieza por `submissions/`, el archivo está en `/app/private_media`; si no, en
-`/app/mediafiles`. Mira si sigue ahí:
+Una carpeta que empieza por `submissions/` está en `/app/private_media`; las demás, en
+`/app/mediafiles`. La primera orden lista las carpetas de los dos volúmenes en las que el sitio no
+puede borrar: si no sale ninguna, los permisos están bien. La segunda dice si los volúmenes
+están en solo lectura: `ro` en vez de `rw` al principio de la cuarta columna. La tercera dice de
+quién es la carpeta del mensaje, en su tercera columna.
 
 ```bash
-docker compose $COMPOSE exec web ls -l /app/<volumen>/<ruta>
+docker compose $COMPOSE exec web find /app/mediafiles /app/private_media -type d ! -writable
+docker compose $COMPOSE exec web grep -E ' /app/(mediafiles|private_media) ' /proc/mounts
+docker compose $COMPOSE exec web ls -ld /app/<volumen>/<carpeta>
 ```
 
-Ninguna fila lo nombra ya: la que lo tenía se borró o apunta a otro archivo. Bórralo:
+Si la carpeta no es de `app`, devuélvesela. `web` no puede cambiar dueños, porque arranca sin las
+capacidades del kernel; el contenedor de los respaldos sí, y monta los mismos volúmenes en
+`/volumes/private_media` y `/volumes/media`:
 
 ```bash
+# Cambia estado: la carpeta y lo que tiene vuelven a ser del usuario del sitio (uid 1000).
+docker compose $COMPOSE run --rm --no-deps --entrypoint chown backup -R 1000 /volumes/<private_media o media>/<carpeta>
+```
+
+Si un volumen está en solo lectura, o la causa es `EIO`, el problema es el disco del servidor, no
+el sitio: el sistema deja en solo lectura un disco con errores, y lo cuenta en `sudo dmesg`.
+Arréglalo antes de seguir.
+
+Con el disco arreglado, corre la purga sin esperar al lunes: vuelve a intentar los archivos
+anotados y quita la anotación de los que ya no están. `--dry-run` dice cuántos esperan. Termina
+con «Purgados: …» si todo salió bien, y si alguno sigue, con `files.deletion_retry_failed`:
+
+```bash
+docker compose $COMPOSE exec web python manage.py purge_stale_data --dry-run
+# Cambia estado: borra los archivos anotados y, como cada lunes, los datos personales caducados.
+docker compose $COMPOSE exec web python manage.py purge_stale_data
+```
+
+Si el mensaje dice «Tampoco se pudo anotar (`<motivo>`)», la purga no lo volverá a intentar. El
+motivo suele ser la base, que no respondía: sigue `readyz.database`. El archivo está en la
+carpeta del mensaje, y ninguna fila lo nombra. Cuando la base responda, compara lo que hay en la
+carpeta con lo que nombran las filas del modelo: el que está en la carpeta y no en la lista es el
+que quedó. En las imágenes, `foto__640w.jpg` y los demás `foto__…` son copias de `foto.jpg`: las
+de un archivo de la lista no se tocan, y las del que quedó también sobran.
+
+```bash
+docker compose $COMPOSE exec web ls -l /app/<volumen>/<carpeta>
+docker compose $COMPOSE exec web python manage.py shell -c "
+from django.apps import apps
+from django.db.models import FileField
+model = apps.get_model('<modelo>')
+for field in model._meta.concrete_fields:
+    if isinstance(field, FileField):
+        names = model._base_manager.values_list(field.name, flat=True)
+        print(*names.filter(**{field.name + '__startswith': '<carpeta>/'}), sep='\n')
+"
 # Cambia estado: borra el archivo para siempre.
-docker compose $COMPOSE exec web rm /app/<volumen>/<ruta>
+docker compose $COMPOSE exec web rm /app/<volumen>/<carpeta>/<archivo>
 ```
 
-Si `rm` también falla, su mensaje dice por qué: arregla eso primero. Los respaldos ya hechos lo
-conservan hasta que la rotación los borre (`BACKUP_KEEP`, en `docs/respaldos.md`).
+Si `rm` falla, su mensaje dice por qué: arregla eso primero. Los respaldos ya hechos conservan el
+archivo hasta que la rotación los borre (`BACKUP_KEEP`, en `docs/respaldos.md`).
 
 **Urgencia:** en el día. El sitio no se entera, pero un archivo que se pidió borrar sigue en el
-disco.
+disco, y mientras no se arregle la causa, tampoco se borrarán los siguientes.
 
 ## `media.image_unreadable`
 
@@ -418,9 +472,10 @@ envió.
 ## `submissions.purge_failed`
 
 **Qué significa.** La purga de los datos personales caducados no borró uno de sus grupos: los
-envíos resueltos, los suscriptores pendientes, los dados de baja o los registros de acceso del
-panel (axes). Los demás se purgaron igual. Lo que no se borró se queda más tiempo del que promete
-la política de privacidad. El mensaje dice el grupo: `La purga de <grupo> falló`.
+envíos resueltos, los suscriptores pendientes, los dados de baja, los registros de acceso del
+panel (axes) o los archivos que no se pudieron borrar antes y quedaron anotados. Los demás se
+purgaron igual. Lo que no se borró se queda más tiempo del que promete la política de privacidad.
+El mensaje dice el grupo: `La purga de <grupo> falló`.
 
 **Causa probable.** Casi siempre la base: no respondió, o canceló la consulta por su plazo. La
 tarea semanal, los lunes a las 04:30 (hora de Chile), reintenta tres veces un fallo de la base
@@ -563,28 +618,43 @@ puede enseñar un estilo viejo.
 **Qué significa.** Un guardado desde el panel, o un envío desde el formulario público, escribió un
 archivo y después se deshizo. Al terminar la petición, el sitio intentó borrar ese archivo, que ya
 no es de nadie, y no pudo: quedó en el volumen, y en los respaldos que se hagan mientras siga. Si
-era el adjunto de un envío, es un dato personal que nadie podrá borrar desde el panel.
+era el adjunto de un envío, es un dato personal que nadie podrá borrar desde el panel. El sitio
+lo anotó en la base, en `media.UndeletedFile`, con el campo que lo escribió, y la purga de los
+lunes lo vuelve a intentar. El mensaje dice el campo, la carpeta y la causa:
+`No se pudo borrar un archivo que escribió un guardado que se deshizo (<app>.<Modelo>.<campo>),
+en la carpeta <carpeta>: <causa>. Quedó anotado. …`. No dice el nombre ni lleva la traza, que lo
+repite con la ruta, por lo mismo que `media.file_not_deleted`.
 
-**Causa probable.** La traza dice el error del sistema y la ruta completa del archivo: sin
-permisos, o un disco de solo lectura o con errores. El guardado se deshizo por otra causa, que
-suele estar en el log justo antes.
+**Causa probable.** La de `media.file_not_deleted`, y la dice el `errno`: una carpeta en la que
+el sitio no puede escribir (13, `EACCES`, o 1, `EPERM`), un volumen en solo lectura (30, `EROFS`)
+o un disco con errores (5, `EIO`). El guardado se deshizo por otra causa, que suele estar en el
+log justo antes.
 
-**Qué hacer.** Lee la ruta en la traza, en Sentry (`tags[event]:files.rollback_cleanup_failed`) o
-en el log de `web`, y mira si el archivo sigue ahí:
+**Qué hacer.** Lee la línea en Sentry (`tags[event]:files.rollback_cleanup_failed`) o en el log
+de `web`:
 
 ```bash
 docker compose $COMPOSE logs --since 24h web | grep -F files.rollback_cleanup_failed | tail -n 1
-docker compose $COMPOSE exec web ls -l <ruta>
 ```
 
-Ninguna fila lo nombra: el guardado que lo escribió se deshizo. Bórralo:
+Arregla el volumen como dice `media.file_not_deleted` y corre la purga sin esperar al lunes: borra
+el archivo y quita su anotación. Termina con «Purgados: …» si todo salió bien.
 
 ```bash
-# Cambia estado: borra el archivo para siempre.
-docker compose $COMPOSE exec web rm <ruta>
+# Cambia estado: borra los archivos anotados y, como cada lunes, los datos personales caducados.
+docker compose $COMPOSE exec web python manage.py purge_stale_data
 ```
 
-Si `rm` también falla, su mensaje dice por qué: arregla eso primero.
+Si el mensaje dice «Tampoco se pudo anotar», la purga no lo volverá a intentar. Con «campo
+desconocido», ninguna de las filas que la petición fue a guardar nombra el archivo, y la purga no
+sabría en qué almacenamiento buscarlo; con otro motivo, la base no aceptó la anotación.
+Encuéntralo y bórralo como dice `media.file_not_deleted` para uno que no se pudo anotar. Con
+«campo desconocido», el modelo es el que guarda sus archivos en esa carpeta, según el `upload_to`
+de su campo:
+
+```bash
+grep -rn "upload_to" backend/apps --include=models.py
+```
 
 **Urgencia:** en el día. El sitio no se entera, pero un archivo sin dueño, quizá con datos
 personales, se queda en el disco y en los respaldos.
@@ -611,6 +681,46 @@ el código, con la traza.
 
 **Urgencia:** cuando se pueda. Los archivos ya se borraron; lo que importa es la causa, que tiene
 su propio aviso.
+
+## `files.deletion_retry_failed`
+
+**Qué significa.** La purga de los datos personales caducados, la de los lunes a las 04:30 (hora
+de Chile) o una corrida a mano, volvió a intentar borrar los archivos que no se pudieron borrar
+antes y quedaron anotados (`media.file_not_deleted` y `files.rollback_cleanup_failed`), y alguno
+sigue en el disco. Los que se borraron ya no están anotados; los que siguen, siguen anotados
+para la purga siguiente, y la purga termina con error: «La purga no terminó: `<n>` archivos sin
+borrar. …». El mensaje dice cuántos, de qué campo y por qué, sin los nombres:
+`Siguen sin borrar archivos anotados (<n>). Por campo: <app>.<Modelo>.<campo>: <n>. Por causa:
+<causa>: <n>. …`.
+
+**Causa probable.** La que los dejó sin borrar, que sigue ahí: la causa es la clase del error y
+su `errno`, como en `media.file_not_deleted`. Una causa «sin errno» no viene del disco: el campo
+anotado ya no existe en el código, porque se renombró o se quitó. Con «sigue en el disco tras
+borrarlo», el borrado no dio error y el archivo sigue: otro proceso lo volvió a escribir.
+
+**Qué hacer.** Lee la línea en Sentry (`tags[event]:files.deletion_retry_failed`) o en el log de
+`worker`. Si corriste la purga a mano, salió en tu terminal.
+
+```bash
+docker compose $COMPOSE logs --since 168h worker | grep -F files.deletion_retry_failed | tail -n 1
+```
+
+Arregla la causa como dice `media.file_not_deleted` (la carpeta que cambió de dueño, el volumen en
+solo lectura, el disco) y repite la purga. `--dry-run` dice cuántos archivos esperan; la purga
+termina con «Purgados: …» si se borraron todos:
+
+```bash
+docker compose $COMPOSE exec web python manage.py purge_stale_data --dry-run
+# Cambia estado: borra los archivos anotados y, como cada lunes, los datos personales caducados.
+docker compose $COMPOSE exec web python manage.py purge_stale_data
+```
+
+Con una causa «sin errno», avisa a quien mantiene el código, con el campo del mensaje: hay que
+decirle a la purga dónde está ahora ese campo.
+
+**Urgencia:** en el día. Un archivo que se pidió borrar, quizá con datos personales, sigue en el
+disco y en los respaldos, y la purga lo intentará en vano cada lunes hasta que se arregle la
+causa.
 
 ## `health.heartbeat_not_saved`
 

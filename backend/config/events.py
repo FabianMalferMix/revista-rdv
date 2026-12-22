@@ -6,10 +6,11 @@ búsqueda en el registro o en Sentry. El registro JSON lo saca como campo `event
 desarrollo lo pone entre corchetes delante del mensaje y `sentry_before_send` lo copia a la
 etiqueta `event`, que es por donde Sentry filtra.
 
-Los códigos van en inglés, con la forma `<área>.<qué pasó>`, y nunca llevan datos de nadie: la
-dirección, el nombre o el archivo van, si hace falta, en el mensaje, que se redacta. Los avisos de
-`/readyz/` tienen uno por comprobación, `readyz.<nombre>`, con los nombres de
-`config.health.CHECKS`.
+Los códigos van en inglés, con la forma `<área>.<qué pasó>`, y nunca llevan datos de nadie. El
+mensaje tampoco lleva lo que no se redacta: `config/redaction.py` tapa los tokens y las
+direcciones de correo, y nada más, así que el nombre de un archivo que eligió quien lo subió no va
+en el registro (config/undeleted_files.py). Los avisos de `/readyz/` tienen uno por comprobación,
+`readyz.<nombre>`, con los nombres de `config.health.CHECKS`.
 
 backend/tests/config/test_events.py rechaza una llamada sin código, o con uno que no está aquí o
 con otro nivel.
@@ -39,7 +40,8 @@ EVENTS = {
     ),
     "media.file_not_deleted": Event(
         (ERROR,),
-        "El archivo de una fila borrada no se pudo borrar del almacenamiento: quedó huérfano.",
+        "El archivo de una fila borrada o reemplazada no se pudo borrar del almacenamiento: queda "
+        "anotado, y la purga lo vuelve a intentar.",
     ),
     "media.image_unreadable": Event(
         (WARNING,),
@@ -92,11 +94,16 @@ EVENTS = {
     ),
     "files.rollback_cleanup_failed": Event(
         (ERROR,),
-        "Un archivo que escribió un guardado que se deshizo no se pudo borrar.",
+        "Un archivo que escribió un guardado que se deshizo no se pudo borrar: queda anotado, y la "
+        "purga lo vuelve a intentar.",
     ),
     "files.rollback_cleaned": Event(
         (WARNING,),
         "Se borraron los archivos que escribió un guardado que se deshizo.",
+    ),
+    "files.deletion_retry_failed": Event(
+        (ERROR,),
+        "La purga volvió a intentar borrar los archivos anotados, y alguno sigue en el disco.",
     ),
     "health.heartbeat_not_saved": Event(
         (WARNING,),

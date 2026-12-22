@@ -3,7 +3,8 @@
 Lo esperado y manejado (un servicio caído, que la página ya resuelve) va como WARNING de una
 línea; lo inesperado, como ERROR con su traza, que es lo que Sentry convierte en un evento:
 un WARNING no le llega como evento, y con traza solo ensucia el log. El buscador no convierte
-un error de programación en «sin resultados».
+un error de programación en «sin resultados». Un archivo que no se puede borrar va como ERROR sin
+traza, porque la traza citaría su ruta (tests/config/test_undeleted_files.py).
 """
 
 import pytest
@@ -11,6 +12,7 @@ from django.core.files.storage import FileSystemStorage
 from django.db import OperationalError, ProgrammingError
 from django.urls import reverse
 
+from apps.media.models import UndeletedFile
 from config import cache as resilient
 from tests.factories import make_image
 
@@ -70,9 +72,10 @@ def test_the_cache_reports_one_error_per_interval(monkeypatch, caplog):
 def test_a_file_that_cannot_be_deleted_is_an_error_naming_its_row(
     monkeypatch, caplog, django_capture_on_commit_callbacks
 ):
-    """Si el disco no deja borrar el archivo de una imagen borrada, el fallo va como ERROR con su
-    traza y nombra el archivo y la fila: el archivo seguiría servido en /media/, y sin esos datos
-    nadie sabría cuál quitar a mano."""
+    """Si el disco no deja borrar el archivo de una imagen borrada, el fallo va como ERROR, que
+    llega a Sentry, y nombra la fila, y el archivo queda anotado para que la purga lo vuelva a
+    intentar: seguiría servido en /media/, y sin el aviso nadie arreglaría el disco, ni sin la
+    anotación sabría cuál quitar."""
     asset = make_image("huerfana")
     pk, name = asset.pk, asset.file.name
 
@@ -83,7 +86,14 @@ def test_a_file_that_cannot_be_deleted_is_an_error_naming_its_row(
     with django_capture_on_commit_callbacks(execute=True):
         asset.delete()
     records = [r for r in caplog.records if r.name == "apps.media.filecleanup"]
-    assert records and all(r.levelname == "ERROR" and r.exc_info for r in records)
-    assert f"No se pudo borrar el archivo {name!r} de media.MediaAsset pk={pk}" in [
-        r.getMessage() for r in records
-    ]
+    assert records and all(r.levelname == "ERROR" and not r.exc_info for r in records), (
+        "El fallo al borrar el archivo no llegó como ERROR sin traza: un WARNING no llega a Sentry, "
+        "y la traza citaría la ruta del archivo. Regístralo con logger.error, sin exc_info."
+    )
+    assert all(f"de media.MediaAsset pk={pk}," in r.getMessage() for r in records), (
+        f"El ERROR no nombra la fila (media.MediaAsset pk={pk}): nadie sabría de qué era el archivo."
+    )
+    assert UndeletedFile.objects.filter(field="media.MediaAsset.file", name=name).exists(), (
+        "El archivo que no se pudo borrar no quedó anotado: la purga no volvería a intentarlo. Lo "
+        "anota config.undeleted_files.record(), desde apps/media/filecleanup.py."
+    )

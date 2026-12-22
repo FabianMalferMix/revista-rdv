@@ -13,6 +13,10 @@ transacción que no abrió ella (la de una prueba), lo decide cuando esa confirm
 Fuera de una transacción no hay nada que deshacer: lo escrito se da por bueno al escribirse. Por eso
 un guardado que escribe un archivo va en `transaction.atomic()`, como los del panel. Fuera de una
 petición (una tarea, un comando) no se anota nada.
+
+Un archivo que el almacenamiento no deja borrar se anota con el campo que lo escribió, y la purga
+semanal lo vuelve a intentar (config/undeleted_files.py). El campo sale de las filas que la petición
+fue a guardar: tras un guardado que se deshizo, la fila sigue nombrando el archivo que escribió.
 """
 
 import logging
@@ -22,11 +26,16 @@ from functools import partial
 
 from django.core.files.storage import FileSystemStorage
 from django.db import transaction
+from django.db.models import FileField
+
+from config import undeleted_files
 
 logger = logging.getLogger(__name__)
 
 # Lo que lleva escrito la petición en curso; None fuera de una petición.
 _written = ContextVar("written_files", default=None)
+# Las filas con archivos que la petición en curso fue a guardar; None fuera de una petición.
+_saving = ContextVar("rows_being_saved", default=None)
 
 
 @dataclass
@@ -52,6 +61,14 @@ class TransactionalFileSystemStorage(FileSystemStorage):
         return name
 
 
+def note_saving(sender, instance, **kwargs):
+    """Receptor de `pre_save` (lo conecta apps/media/filecleanup.py para cada modelo con archivos):
+    en una petición, anota la fila que se va a guardar."""
+    saving = _saving.get()
+    if saving is not None:
+        saving.append(instance)
+
+
 class DiscardUncommittedFilesMiddleware:
     """Al terminar la petición, borra lo que escribió un guardado que se deshizo."""
 
@@ -59,20 +76,35 @@ class DiscardUncommittedFilesMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        written = []
-        token = _written.set(written)
+        written, saving = [], []
+        tokens = _written.set(written), _saving.set(saving)
         try:
             return self.get_response(request)
         finally:
-            _written.reset(token)
+            _written.reset(tokens[0])
+            _saving.reset(tokens[1])
             if written:
+                discard = partial(_discard_uncommitted, written, saving)
                 if transaction.get_connection().in_atomic_block:
-                    transaction.on_commit(partial(_discard_uncommitted, written))
+                    transaction.on_commit(discard)
                 else:
-                    _discard_uncommitted(written)
+                    discard()
 
 
-def _discard_uncommitted(written):
+def _field_of(entry, saving):
+    """El campo que escribió el archivo, `app.Modelo.campo`: el de la fila que lo nombra entre las
+    que la petición fue a guardar. None si ninguna lo nombra."""
+    for instance in saving:
+        for field in instance._meta.concrete_fields:
+            if not isinstance(field, FileField):
+                continue
+            fieldfile = getattr(instance, field.attname)
+            if fieldfile.name == entry.name and fieldfile.storage == entry.storage:
+                return f"{instance._meta.label}.{field.name}"
+    return None
+
+
+def _discard_uncommitted(written, saving):
     discarded = 0
     for entry in written:
         # Lo que ya no está lo borró o lo movió quien lo escribió: la copia sin metadatos de una
@@ -81,9 +113,19 @@ def _discard_uncommitted(written):
             continue
         try:
             entry.storage.delete(entry.name)
-        except Exception:
-            logger.exception(
-                "No se pudo borrar un archivo de un guardado que se deshizo",
+        except Exception as exc:  # noqa: BLE001 - los demás archivos se borran igual
+            field = _field_of(entry, saving)
+            if field is None:
+                next_step = undeleted_files.not_recorded("no se sabe qué campo lo escribió")
+            else:
+                next_step = undeleted_files.record(field, entry.name)
+            logger.error(
+                "No se pudo borrar un archivo que escribió un guardado que se deshizo (%s), en la "
+                "carpeta %s: %s. %s",
+                field or "campo desconocido",
+                undeleted_files.folder(entry.name),
+                undeleted_files.cause(exc),
+                next_step,
                 extra={"event": "files.rollback_cleanup_failed"},
             )
         else:

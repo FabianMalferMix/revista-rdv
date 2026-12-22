@@ -110,6 +110,7 @@ NOT_EXPORTED = {
     "showcase.SiteSocialLink": "Las redes del colectivo son de su identidad, que pone `cargar`.",
     "content.ArticleBodyImage": "Sale del cuerpo de cada texto: `cargar` la rehace.",
     "content.PageBodyImage": "Sale del cuerpo de cada página: `cargar` la rehace.",
+    "media.UndeletedFile": "Lo que esta base no pudo borrar de su disco, con nombres de archivos.",
 }
 
 # Si alguno tiene filas, la base ya tiene contenido y `cargar` no la toca.

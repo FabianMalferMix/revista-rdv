@@ -14,6 +14,9 @@ el guardado o el borrado se deshacen —un disco lleno al escribir el archivo nu
 excepción en el resto del `save()`—, la fila vuelve a apuntar a su archivo, y el archivo
 sigue en el disco. Al reemplazar, el nombre viejo se anota en `pre_save` y se programa su
 borrado en `post_save`, cuando el archivo nuevo ya está escrito y la fila, actualizada.
+
+Un archivo que el almacenamiento no deja borrar se anota, y la purga semanal lo vuelve a intentar
+(config/undeleted_files.py).
 """
 
 import logging
@@ -22,6 +25,9 @@ from functools import partial
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 
+from config import undeleted_files
+from config.uncommitted_files import note_saving
+
 logger = logging.getLogger(__name__)
 # Donde `pre_save` deja, en la instancia, los archivos que reemplaza el guardado en curso, y
 # `pre_delete`, los que se van con la fila.
@@ -29,27 +35,30 @@ _REPLACED = "_filecleanup_replaced"
 _DELETED = "_filecleanup_deleted"
 
 
-def _borrar(storage, names, label, pk):
+def _borrar(storage, names, label, field_name, pk):
     for name in names:
         try:
             storage.delete(name)
-        except Exception:  # noqa: BLE001 - nunca debe impedir el borrado de la fila
-            # Un archivo que queda huérfano: el ERROR dice de qué fila era para poder borrarlo.
-            logger.exception(
-                "No se pudo borrar el archivo %r de %s pk=%s",
-                name,
+        except Exception as exc:  # noqa: BLE001 - nunca debe impedir el borrado de la fila
+            next_step = undeleted_files.record(f"{label}.{field_name}", name)
+            logger.error(
+                "No se pudo borrar un archivo de %s pk=%s, en la carpeta %s: %s. %s",
                 label,
                 pk,
+                undeleted_files.folder(name),
+                undeleted_files.cause(exc),
+                next_step,
                 extra={"event": "media.file_not_deleted"},
             )
 
 
-def _delete_on_commit(storage, names, instance, using):
+def _delete_on_commit(storage, names, instance, field_name, using):
     """Borra los archivos cuando confirme la transacción en curso; si se deshace, no."""
     names = [name for name in names if name]
     if names:
         transaction.on_commit(
-            partial(_borrar, storage, names, instance._meta.label, instance.pk), using=using
+            partial(_borrar, storage, names, instance._meta.label, field_name, instance.pk),
+            using=using,
         )
 
 
@@ -86,7 +95,7 @@ def _al_borrar(field_name):
         names = instance.__dict__.get(_DELETED, {}).pop(field_name, None)
         if names is None:
             names = _nombres(instance, field_name)
-        _delete_on_commit(fieldfile.storage, names, instance, using)
+        _delete_on_commit(fieldfile.storage, names, instance, field_name, using)
 
     return handler
 
@@ -121,7 +130,7 @@ def _after_replace(field_name):
     def handler(sender, instance, using, **kwargs):
         replaced = instance.__dict__.get(_REPLACED, {}).pop(field_name, None)
         if replaced is not None:
-            _delete_on_commit(*replaced, instance, using)
+            _delete_on_commit(*replaced, instance, field_name, using)
 
     return handler
 
@@ -151,8 +160,13 @@ def register_all():
 
 
 def register(model, *field_names):
-    """Conecta el borrado de archivos para los campos indicados de `model`."""
+    """Conecta el borrado de archivos para los campos indicados de `model`, y anota cada fila suya
+    que una petición va a guardar: si el guardado se deshace, config/uncommitted_files.py sabe así
+    de qué campo es cada archivo que escribió."""
     etiqueta = f"{model._meta.app_label}.{model._meta.model_name}"
+    pre_save.connect(
+        note_saving, sender=model, weak=False, dispatch_uid=f"filecleanup:saving:{etiqueta}"
+    )
     for field_name in field_names:
         pre_delete.connect(
             _antes_de_borrar(field_name),
