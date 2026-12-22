@@ -2402,6 +2402,8 @@ function list(runs) {
   }
   await requireSite(BASE);
   const browser = await chromium.launch({ executablePath: CHROME });
+  // Las pasadas en rojo, y las comprobaciones a las que pertenecen, para repetir solo esas.
+  let failures = 0;
   const failed = new Set();
   for (const { check, width } of runs) {
     const tab = await openTab(browser, width);
@@ -2416,10 +2418,12 @@ function list(runs) {
     await tab.context.close();
     console.log(`${problems.length ? '✗' : '✓'} ${width} px · ${check.name}`);
     problems.forEach((problem) => console.log(`    ${problem}`));
-    if (problems.length) failed.add(check.name);
+    if (problems.length) {
+      failures += 1;
+      failed.add(check.name);
+    }
   }
   await browser.close();
-  const failures = runs.filter(({ check }) => failed.has(check.name)).length;
   console.log(`\n${runs.length - failures} de ${runs.length} comprobaciones en verde.`);
   if (failed.size) {
     const again = process.env.UX_REPEAT || `node tools/ux/browser-smoke.js --base ${shellWord(BASE)}`;
