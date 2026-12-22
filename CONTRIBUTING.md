@@ -319,6 +319,7 @@ vigente más cercano y no se agrava la deuda.
 
 - Despliegue: [docs/despliegue.md](docs/despliegue.md)
 - Respaldos: [docs/respaldos.md](docs/respaldos.md)
+- Errores de operación, qué significa cada código y qué hacer: [docs/errores.md](docs/errores.md)
 - Auditoría de código y su backlog: [docs/auditoria-codigo.md](docs/auditoria-codigo.md) y
   [docs/backlog-codigo.md](docs/backlog-codigo.md)
 - Decisiones y diferidos, con su porqué: [docs/deferidos-y-decisiones.md](docs/deferidos-y-decisiones.md)

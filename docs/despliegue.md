@@ -106,12 +106,15 @@ Tres avisos cubren lo que puede fallar sin que nadie lo vea. Las cuentas se crea
 - **Caída del sitio y de las tareas: un monitor que visita `/readyz/`.** Un servicio de
   monitoreo externo (por ejemplo UptimeRobot o Better Stack) que pida
   `https://<dominio>/readyz/` cada pocos minutos y avise si no responde 200. `/readyz/`
-  responde 503 si falla la base, el broker, el latido de las tareas (la publicación
+  responde 503 si falla la base, el broker, la caché, el latido de las tareas (la publicación
   programada deja una marca cada minuto; si tiene más de cinco, se pararon beat o el
   worker), si hay piezas programadas vencidas sin publicar, migraciones sin aplicar o menos
   del 5 % de disco libre en los medios. El JSON de la respuesta dice qué comprobación falla,
   y el log de `web`, por qué.
 - **Respaldo: healthchecks.io.** `BACKUP_PING_URL` (ver «Respaldos»).
+
+Cada aviso y cada error del sitio lleva un código, en Sentry y en el log, y
+[docs/errores.md](errores.md) dice, para cada uno, qué significa y qué hacer.
 
 Docker marca un contenedor como `unhealthy`, pero Compose no lo reinicia: no se usa un
 reiniciador automático, porque exigiría montar el socket de Docker (equivale a ser root en
