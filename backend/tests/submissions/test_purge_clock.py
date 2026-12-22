@@ -60,6 +60,9 @@ def test_a_late_rejection_waits_its_full_term():
 
 
 def test_the_resolution_date_follows_the_status():
+    """La fecha desde la que la purga cuenta su plazo sigue al estado del envío: se fija al
+    resolverlo (aquí, al retirarlo) y se borra si vuelve a revisión. Sin ella, un envío resuelto no
+    se purgaría nunca; si quedara la vieja, uno resuelto otra vez se borraría antes de tiempo."""
     submission = Submission.objects.create(
         author_name="A", author_email="a@example.com", type="otro", title="T", body="x"
     )

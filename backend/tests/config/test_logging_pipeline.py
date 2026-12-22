@@ -38,6 +38,9 @@ BACKEND_DIR = settings.BASE_DIR
 
 
 def test_a_renamed_token_route_is_still_redacted(settings):
+    """La redacción toma las rutas con token del URLconf y no de una lista: con la de confirmación
+    en otra dirección y una ruta con token nueva, las dos salen tapadas sin tocar la redacción. Con
+    una lista, renombrar una ruta dejaría su token en claro en los logs."""
     settings.ROOT_URLCONF = "tests.urls_renamed_token_routes"
     for name in ("community:confirm", "community:one_click_unsubscribe"):
         path = reverse(name, args=[INVENTED_TOKEN])
@@ -49,6 +52,9 @@ def test_a_renamed_token_route_is_still_redacted(settings):
 
 
 def test_redaction_fails_closed_if_the_routes_cannot_be_read(monkeypatch, settings):
+    """Si no puede leer las rutas del URLconf, la redacción no sabe qué tapar y cambia la línea
+    entera por un aviso: falla cerrada. Si la dejara pasar, bastaría un fallo al leer las rutas para
+    que los tokens del boletín salieran en claro."""
     settings.ROOT_URLCONF = "tests.urls_renamed_token_routes"
 
     def broken():
@@ -60,6 +66,9 @@ def test_redaction_fails_closed_if_the_routes_cannot_be_read(monkeypatch, settin
 
 
 def test_se_redacta_el_token_de_las_rutas_del_boletin():
+    """`redact_path` tapa el token de las rutas de confirmar y de darse de baja, con el dominio o
+    sin él, y deja el resto de la ruta como estaba. Con el token en claro, quien lea un log podría
+    confirmar o dar de baja una suscripción ajena."""
     # Las rutas salen del URLconf, como la redacción: si se renombran, la prueba las sigue.
     for nombre in ("community:unsubscribe", "community:confirm"):
         ruta = reverse(nombre, args=["SECRETO-123"])
@@ -69,11 +78,17 @@ def test_se_redacta_el_token_de_las_rutas_del_boletin():
 
 
 def test_no_se_toca_lo_que_no_lleva_secreto():
+    """Contra-prueba: la redacción deja como están las rutas sin token, también `/novedades/`, que
+    empieza como las del boletín. Si mordiera de más, los logs perderían las rutas que sirven para
+    diagnosticar un error."""
     for ruta in ["/textos/", "/buscar/?q=umbral", "/novedades/", "/admin/"]:
         assert redact_path(ruta) == ruta
 
 
 def test_el_filtro_de_logging_redacta_el_mensaje():
+    """El filtro de la consola tapa el token en el mensaje ya formateado y deja pasar la línea. Con
+    el formato de desarrollo es lo único que redacta: sin él, el 404 de un enlace de baja quedaría
+    en el log con el token en claro."""
     registro = logging.LogRecord(
         name="django.request",
         level=logging.WARNING,

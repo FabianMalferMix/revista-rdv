@@ -47,6 +47,9 @@ def _formatea(**extra):
 
 
 def test_el_mensaje_va_redactado():
+    """El formateador JSON tapa el token del mensaje por su cuenta, sin el filtro de la consola, que
+    un handler puede no llevar (gunicorn no lo lleva): el 404 de un enlace de baja sale con
+    `<redactado>`. Con el token en claro, quien lea el log podría dar de baja a esa persona."""
     assert _formatea()["message"] == f"Not Found: {RUTA.replace(INVENTED_TOKEN, '<redactado>')}"
 
 
@@ -58,12 +61,18 @@ def test_el_objeto_request_no_filtra_el_token():
 
 
 def test_un_extra_de_texto_tampoco():
+    """Un campo extra de texto que lleva la ruta de baja sale con el token tapado: el formateador
+    redacta cada campo, no solo el mensaje. Si no, el token saldría en claro un campo más allá del
+    mensaje redactado."""
     salida = _formatea(ruta_original=RUTA)
     assert "<redactado>" in salida["ruta_original"]  # control: el dato sale, tapado
     assert INVENTED_TOKEN not in json.dumps(salida)
 
 
 def test_la_traza_tampoco():
+    """La traza de una excepción que cita la ruta de baja sale con el token tapado. La traza repite
+    el texto de la excepción: sin redactarla, el token llegaría en claro al log por el campo
+    `exc_info`."""
     try:
         raise ValueError(f"fallo procesando {RUTA}")
     except ValueError:
@@ -84,6 +93,9 @@ def test_no_se_redacta_lo_que_no_es_un_token():
 
 @pytest.mark.parametrize("nombre", ["community:confirm", "community:unsubscribe"])
 def test_ambas_rutas_del_boletin(nombre):
+    """La petición adjunta sale redactada con las dos rutas que llevan un token, la de confirmar y
+    la de darse de baja: con cualquiera de los dos tokens, quien lea el log podría confirmar o dar
+    de baja una suscripción ajena."""
     ruta = reverse(nombre, args=["abc123"])
     salida = _formatea(request=type("R", (), {"__repr__": lambda s: f"<R: GET '{ruta}'>"})())
     assert "<redactado>" in salida["request"]

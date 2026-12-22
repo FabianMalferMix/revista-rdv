@@ -21,6 +21,9 @@ S = NewsletterSubscriber.Status
 
 
 def test_subscribe_sends_confirmation_with_link(client, django_capture_on_commit_callbacks):
+    """El alta deja la suscripción pendiente y manda un solo correo, con el enlace para confirmarla
+    y el de baja: escribir una dirección ajena no basta para apuntarla, y quien recibe el correo
+    puede darse de baja desde el primero."""
     with django_capture_on_commit_callbacks(execute=True):
         resp = client.post(
             reverse("community:subscribe"), {"email": "nuevo@example.com", "apodo": ""}
@@ -35,6 +38,9 @@ def test_subscribe_sends_confirmation_with_link(client, django_capture_on_commit
 
 
 def test_confirm_sets_confirmed(client):
+    """El POST del enlace de confirmación deja la suscripción confirmada, con su fecha: es la
+    constancia del consentimiento de esa persona, sin la que no habría prueba de que pidió recibir
+    los correos."""
     # La confirmación muta por POST; el GET solo muestra el botón.
     sub = make_pending_subscriber()
     resp = client.post(reverse("community:confirm", args=[sub.confirm_token]))
@@ -65,6 +71,9 @@ def test_one_click_unsubscribe_skips_csrf():
 
 
 def test_already_confirmed_not_reconfirmed(client, django_capture_on_commit_callbacks):
+    """Quien ya confirmó y vuelve a escribir su correo recibe la respuesta de siempre y ningún
+    correo nuevo: el formulario no dice qué direcciones están en la lista ni sirve para mandarle
+    correos a quien ya está en ella."""
     NewsletterSubscriber.objects.create(email="z@example.com", status=S.CONFIRMED, token="t")
     with django_capture_on_commit_callbacks(execute=True):
         resp = client.post(

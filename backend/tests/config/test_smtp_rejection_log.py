@@ -49,6 +49,9 @@ def _send():
 def test_a_refused_recipient_is_not_in_the_worker_log(
     smtp_server, worker_log, task_failures_stay_in_the_task
 ):
+    """Un rechazo definitivo hace fallar la tarea, y Celery copia en su línea de error la excepción
+    de smtplib, que cita la dirección de quien se suscribe. La línea conserva el tipo y el código
+    del rechazo, que sirven para diagnosticar, y ninguna línea del worker guarda la dirección."""
     smtp_server.script["RCPT"] = "550 5.1.1 Recipient address rejected: user unknown"
     _send()
 
@@ -66,6 +69,9 @@ def test_a_refused_recipient_is_not_in_the_worker_log(
 def test_a_greylisted_recipient_is_not_in_the_retry_line(
     smtp_server, worker_log, task_failures_stay_in_the_task
 ):
+    """Un rechazo temporal, como el de una lista gris, hace que la tarea se reintente, y Celery
+    copia la excepción, que cita la dirección, en la línea del reintento. Sale con el código del
+    rechazo y sin la dirección de quien se suscribe, que no queda en ninguna línea del worker."""
     smtp_server.script["RCPT"] = ["450 4.2.0 Greylisted, try again later"]
     _send()
 
