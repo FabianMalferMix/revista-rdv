@@ -35,11 +35,17 @@ def state_path(session):
 
 
 def load_state(session):
+    """Lo que recuerda la sesión: los árboles que tocó el agente, la huella del último fallo en
+    rojo y la de lo último que no se pudo comprobar."""
     try:
         state = json.loads(state_path(session).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         state = {}
-    return {"trees": list(state.get("trees", [])), "failure": state.get("failure")}
+    return {
+        "trees": list(state.get("trees", [])),
+        "failure": state.get("failure"),
+        "unchecked": state.get("unchecked"),
+    }
 
 
 def save_state(session, state):
