@@ -174,6 +174,10 @@ node tools/ux/browser-smoke.js                              # contra http://loca
 node tools/ux/browser-smoke.js --base http://127.0.0.1:8096 # otra base
 ```
 
+`python3 tools/ci/checks.py --browser` hace lo mismo que el job: levanta su propio sitio, con los
+datos de desarrollo, la cuenta y el suscriptor, y corre esta prueba y la de contraste («Comandos
+habituales», en CONTRIBUTING.md).
+
 Sale con 1 si falla alguna. Si una falla después de un cambio de diseño, antes de ajustarla hay
 que preguntarse qué vigilaba.
 

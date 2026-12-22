@@ -11,7 +11,7 @@
 - **El orden:** las tandas, en orden. Dentro de una tanda se respeta «Depende de», y lo que no depende de nada puede ir en paralelo, en ramas distintas.
 - **El lanzamiento:** las tandas 0 a 4 van antes de lanzar. Los tickets con «sí» en «Lanzamiento» no pueden quedar pendientes.
 - **Lo visual:** cuando un ticket cambia algo a la vista, o dice «decisión visual», se muestra al dueño antes de fusionar, con alternativas si hay más de una manera. Lo que él apruebe manda.
-- **Hecho** quiere decir: el criterio del ticket se cumple, la suite y ruff pasan en local y el CI de GitHub Actions está en verde (pip-audit y gitleaks solo corren allí).
+- **Hecho** quiere decir: el criterio del ticket se cumple, `python3 tools/ci/checks.py` da verde en local y el CI de GitHub Actions está en verde (el arranque de producción tras Caddy y el respaldo solo corren allí).
 - **Al cerrar un ticket,** se pone el número del PR en «Estado» y se actualiza el avance. Si una parte del alcance quedó fuera, se dice en el ticket; si se decide no hacerla, va a §3 del registro de decisiones con su motivo.
 - **Los identificadores de ticket** van en el título del PR y en el mensaje del commit, nunca en comentarios del código (B02).
 

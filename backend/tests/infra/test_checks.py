@@ -1,0 +1,251 @@
+"""El comando que corre en local lo que corre el CI (tools/ci/checks.py).
+
+Sus órdenes, sus versiones y sus umbrales son copias de los de .github/workflows/ci.yml, que
+conserva sus pasos porque son lo que se lee cuando el CI falla: estas pruebas atan cada copia a su
+fuente. Lo demás se prueba cargando el comando como módulo y cambiando por dobles lo que corre.
+Leen archivos de la raíz del repositorio: en el contenedor de desarrollo, que solo monta
+backend/, se saltan.
+"""
+
+import importlib.util
+import io
+import re
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from tests.repo_root import locate, read
+
+
+@pytest.fixture
+def checks(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("ci_checks", locate("tools/ci/checks.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    # Sin Docker ni red: el registro, en una carpeta de la prueba; el árbol, siempre el mismo.
+    monkeypatch.setattr(module, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(module, "fingerprint", lambda: "el mismo árbol")
+    return module
+
+
+def _step(ci, title):
+    """El bloque de un paso de ci.yml, por su sangría: la imagen no trae PyYAML."""
+    match = re.search(
+        rf"^      - name: {re.escape(title)}[^\n]*\n((?:(?:        .*)?\n)*)", ci, re.M
+    )
+    assert match, f"No encontré el paso «{title}» en .github/workflows/ci.yml."
+    return match.group(1)
+
+
+def _env(block, indent):
+    """Las variables del bloque `env:` que empieza con esa sangría."""
+    pad = " " * indent
+    match = re.search(rf"^{pad}env:\n((?:(?:{pad}  .*)?\n)*)", block, re.M)
+    values = {}
+    for line in match.group(1).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, value = (part.strip() for part in line.split(":", 1))
+        values[name] = value[1 : value.index('"', 1)] if value.startswith('"') else value
+        values[name] = values[name].split(" #")[0].strip()
+    return values
+
+
+def _same(copy, source, what):
+    return (
+        f"{what}: tools/ci/checks.py dice {copy!r} y .github/workflows/ci.yml, {source!r}. "
+        "Cámbialo en los dos: si no, el comando local da otro resultado que el CI."
+    )
+
+
+def test_the_tests_and_their_coverage_are_those_of_the_ci(checks):
+    ci = read(".github/workflows/ci.yml")
+    command = f"pytest -n auto {' '.join(checks.PYTEST)}"
+    assert command in ci, _same(command, "otra orden", "La orden de pytest")
+    floors = re.findall(r'coverage report --include="([^"]+)" --fail-under=(\d+)', ci)
+    expected = [(path, str(floor)) for path, floor in checks.COVERAGE_FLOORS]
+    assert floors == expected, _same(expected, floors, "Los umbrales de cobertura por módulo")
+    job = _env(re.search(r"^  test:\n((?:(?:    .*)?\n)*)", ci, re.M).group(1), 4)
+    for name, value in checks.TEST_ENV.items():
+        assert job.get(name) == value, _same(value, job.get(name), f"{name} del job test")
+
+
+def test_the_migrations_and_the_production_check_are_those_of_the_ci(checks):
+    ci = read(".github/workflows/ci.yml")
+    round_trip = re.findall(r"python manage\.py (.+)", _step(ci, "Reversibilidad de migraciones"))
+    expected = [" ".join(command) for command in checks.MIGRATIONS]
+    assert round_trip == expected, _same(expected, round_trip, "La ida y vuelta de las migraciones")
+    deploy = _step(ci, "Validar configuración de producción")
+    command = f"python manage.py {' '.join(checks.DEPLOY)}"
+    assert command in deploy, _same(command, "otra orden", "El chequeo de producción")
+    env = _env(deploy, 8)
+    assert env == checks.DEPLOY_ENV, _same(checks.DEPLOY_ENV, env, "Su entorno")
+
+
+def test_the_other_jobs_run_what_the_command_runs(checks):
+    ci = read(".github/workflows/ci.yml")
+    assert f"SKIP: {checks.HYGIENE_SKIP}" in ci, _same(checks.HYGIENE_SKIP, "otro", "SKIP")
+    for targets in checks.ESLINT_TARGETS:
+        command = f"eslint -c {checks.ESLINT_CONFIG} {' '.join(targets)}"
+        assert command in ci, _same(command, "otra orden", "ESLint")
+    command = f"./gitleaks {' '.join(checks.GITLEAKS)}"
+    assert command in ci, _same(command, "otra orden", "gitleaks")
+    for options in checks.TRIVY:
+        command = f"./trivy image {' '.join(options)} resenas-prod"
+        assert command in ci, _same(command, "otra orden", "trivy")
+    for prefix, url in checks.DOWNLOADS.values():
+        tarball = url.rsplit("/", 1)[1].replace("{version}", f"${{{prefix}_VERSION}}")
+        assert f'TARBALL="{tarball}"' in ci, _same(tarball, "otro archivo", "El binario")
+
+
+def test_without_docker_it_exits_2_and_says_how_to_start_it(checks, monkeypatch, capsys):
+    """Sin Docker no se comprueba nada, y eso no es un verde ni un rojo."""
+
+    class DockerDown:
+        returncode = 1
+        stderr = b"Cannot connect to the Docker daemon. Is the docker daemon running?"
+
+    fake = SimpleNamespace(run=lambda *args, **kwargs: DockerDown(), STDOUT=subprocess.STDOUT)
+    monkeypatch.setattr(checks, "subprocess", fake)
+    assert checks.main(["--only", "gitleaks"]) == 2
+    out = capsys.readouterr().out
+    assert "No se comprobó nada: Docker no contesta" in out
+    assert "sudo systemctl start docker" in out
+
+
+@pytest.fixture
+def docker_up(checks, monkeypatch):
+    """Docker contesta y la imagen está al día; las partes son dobles."""
+
+    class DockerUp:
+        returncode = 0
+        stderr = b""
+
+    fake = SimpleNamespace(run=lambda *args, **kwargs: DockerUp(), STDOUT=subprocess.STDOUT)
+    monkeypatch.setattr(checks, "subprocess", fake)
+    monkeypatch.setattr(checks, "image_is_current", lambda ctx: None)
+    return checks
+
+
+def test_a_red_part_says_what_it_protects_what_failed_how_to_fix_it_and_how_to_repeat_it(
+    docker_up, monkeypatch, capsys
+):
+    def leak(ctx, log):
+        log.write("$ gitleaks detect\nFinding:     TOKEN: REDACTED\nRuleID:      github-pat\n")
+        return 1
+
+    monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", leak)
+    assert docker_up.main(["--only", "gitleaks"]) == 1
+    out = capsys.readouterr().out
+    assert "gitleaks, rojo (job security del CI). Protege que ningún secreto" in out
+    assert "    Finding:     TOKEN: REDACTED" in out and "$ gitleaks" not in out
+    assert "Cómo se arregla: Si el secreto aún no está en un commit, sácalo" in out
+    assert "Para repetirla sola: python3 tools/ci/checks.py --only gitleaks" in out
+    # Control: la misma parte en verde no dice nada de ella.
+    monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", lambda ctx, log: 0)
+    assert docker_up.main(["--only", "gitleaks"]) == 0
+    out = capsys.readouterr().out
+    assert "Todo en verde." in out and "Cómo se arregla" not in out
+
+
+def test_a_second_run_waits_for_the_first_one(docker_up, monkeypatch, capsys):
+    """Dos corridas a la vez se borrarían la base una a la otra."""
+    monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", lambda ctx, log: 0)
+    first = docker_up.hold_lock()
+    assert docker_up.main(["--only", "gitleaks"]) == 2
+    assert "ya hay una corrida del comando en marcha (proceso" in capsys.readouterr().out
+    # Tampoco baja el proyecto mientras la otra lo usa.
+    assert docker_up.main(["--stop"]) == 2
+    assert "No se bajó el proyecto resenas-checks" in capsys.readouterr().out
+    # Control: cuando la primera termina, la segunda corre.
+    first.close()
+    assert docker_up.main(["--only", "gitleaks"]) == 0
+
+
+def test_gitleaks_also_reads_what_is_not_in_a_commit_yet(checks, tmp_path, monkeypatch):
+    """Un secreto se ve antes de entrar al historial, que es público: también en un archivo nuevo
+    que git aún no rastrea. Solo se leen los archivos que git lista, en una copia."""
+    root = tmp_path / "arbol"
+    for name in ("tools/nuevo.py", "docs/cambiado.md", "docs/igual.md"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("x\n", encoding="utf-8")
+    listings = {"diff": "docs/cambiado.md\ndocs/borrado.md\n", "ls-files": "tools/nuevo.py\n"}
+    monkeypatch.setattr(checks, "ROOT", root)
+    monkeypatch.setattr(checks, "git", lambda *args: listings[args[0]])
+    read, verdict = [], {"pending": 1}
+
+    class Ctx:
+        def download(self, name):
+            return "gitleaks"
+
+        def host(self, log, command, **kwargs):
+            if "--no-git" not in command:
+                return 0  # el historial, limpio
+            folder = Path(command[command.index("--source") + 1])
+            files = sorted(
+                str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()
+            )
+            if files == [".github/workflows/fuga.yml"]:
+                return 1  # el token inventado se detecta
+            read.extend(files)
+            return verdict["pending"]
+
+    assert checks.run_gitleaks(Ctx(), io.StringIO()) == 1
+    assert read == ["docs/cambiado.md", "tools/nuevo.py"]
+    # Control: sin nada en lo que no está en un commit, la parte queda en verde.
+    read.clear()
+    verdict["pending"] = 0
+    assert checks.run_gitleaks(Ctx(), io.StringIO()) == 0 and read
+
+
+def test_a_tree_that_changed_while_running_is_not_given_as_green(docker_up, monkeypatch, capsys):
+    trees = iter(["antes", "después"])
+    monkeypatch.setattr(docker_up, "fingerprint", lambda: next(trees))
+    monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", lambda ctx, log: 0)
+    assert docker_up.main(["--only", "gitleaks"]) == 2
+    out = capsys.readouterr().out
+    assert "El árbol cambió mientras corría" in out and "Todo en verde." not in out
+
+
+def test_a_part_does_not_run_when_the_one_it_needs_failed(docker_up, monkeypatch, capsys):
+    """El chequeo de producción consulta la base que dejan las migraciones."""
+    ran = []
+    monkeypatch.setattr(docker_up, "preflight", lambda ctx, parts, fast: None)
+    monkeypatch.setitem(docker_up.RUNNERS, "migraciones", lambda ctx, log: 1)
+    monkeypatch.setitem(docker_up.RUNNERS, "deploy", lambda ctx, log: ran.append("deploy") or 0)
+    assert docker_up.main(["--only", "deploy"]) == 1
+    out = capsys.readouterr().out
+    assert ran == [] and "rojo: migraciones" in out and "sin comprobar: deploy" in out
+    assert "no corrió, porque migraciones no quedó en verde" in out
+    # Control: con las migraciones en verde, corre.
+    monkeypatch.setitem(docker_up.RUNNERS, "migraciones", lambda ctx, log: 0)
+    assert docker_up.main(["--only", "deploy"]) == 0 and ran == ["deploy"]
+
+
+def test_fast_looks_at_what_changed_and_at_what_git_does_not_track_yet(
+    checks, tmp_path, monkeypatch
+):
+    for name in ("backend/apps/site/views.py", "tools/ux/nuevo.js", "docs/notas.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x\n", encoding="utf-8")
+    listings = {
+        "diff": "backend/apps/site/views.py\ndocs/borrado.md\n",
+        "ls-files": "tools/ux/nuevo.js\ndocs/notas.md\n",
+    }
+    monkeypatch.setattr(checks, "ROOT", tmp_path)
+    monkeypatch.setattr(checks, "git", lambda *args: listings[args[0]])
+    # Lo borrado no se revisa; lo nuevo, sí.
+    assert checks.changed_files() == [
+        "backend/apps/site/views.py",
+        "docs/notas.md",
+        "tools/ux/nuevo.js",
+    ]
+
+
+def test_an_unknown_part_is_rejected_with_the_list_of_parts(checks, capsys):
+    assert checks.main(["--only", "pytets"]) == 2
+    out = capsys.readouterr().out
+    assert "no hay partes llamadas pytets" in out and "pytest" in out
