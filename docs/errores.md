@@ -879,14 +879,14 @@ nombrarla en `DJANGO_ALLOW_WEAKENED`, en `.env`. El mensaje dice cuáles: «Arra
 apagadas (DJANGO_ALLOW_WEAKENED): …».
 
 **Causa probable.** Alguien las apagó para una prueba o una urgencia, y siguen así. El aviso sale
-cada vez que arranca un proceso: en `web`, en JSON y con su código; en `release`, `worker` y
-`beat`, en una línea de texto sin código, porque se escribe antes de que el log esté configurado.
-No llega a Sentry.
+una vez cada vez que arranca un proceso, en JSON y con su código: en `web` (uno por proceso de
+gunicorn), `release`, `worker` y `beat`, y en tu terminal con cada orden de `manage.py`. No llega
+a Sentry.
 
-**Qué hacer.** Búscalo por su texto, que es el mismo en los dos formatos, y mira qué dice `.env`:
+**Qué hacer.** Búscalo por su código y mira qué dice `.env`:
 
 ```bash
-docker compose $COMPOSE logs web worker | grep -F DJANGO_ALLOW_WEAKENED
+docker compose $COMPOSE logs web worker beat | grep -F envguard.weakened
 grep -E '^DJANGO_ALLOW_WEAKENED=' .env
 ```
 
