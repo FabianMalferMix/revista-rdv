@@ -40,6 +40,7 @@ python3 tools/ci/checks.py --browser      # suma la prueba de humo y la de contr
 python3 tools/ci/checks.py --full         # suma la imagen de producción y trivy
 python3 tools/ci/checks.py --fast         # en segundos, lo que se puede de los archivos cambiados
 python3 tools/ci/checks.py --only bandit  # una parte sola (se repite: --only ruff --only pytest)
+python3 tools/ci/checks.py --only humo --solo "tirada"  # de la prueba de humo, solo esas
 python3 tools/ci/checks.py --stop         # baja el proyecto de Compose de los chequeos
 ```
 
@@ -50,7 +51,8 @@ pruebas que leen archivos de la raíz, que en el contenedor `web` se saltan, y c
 pruebas cada vez, como el CI. Funciona igual desde una copia de `git worktree`.
 
 Al final dice qué quedó en rojo: qué protege, las primeras líneas del error, cómo se arregla y la
-orden que repite esa parte sola. El registro entero de cada parte queda en
+orden que repite esa parte sola; si falló la prueba de humo, la que repite solo las comprobaciones
+que fallaron. El registro entero de cada parte queda en
 `~/.cache/resenas-checks/registros/`, con el de las últimas diez corridas. Sale con 0 si todo está
 en verde, con 1 si algo falló y con 2 si no pudo comprobar (Docker apagado, la imagen sin
 construir), y entonces dice qué falta. Si el árbol cambia mientras corre, no da el resultado por
