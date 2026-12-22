@@ -196,6 +196,23 @@ desborda.
 node tools/ux/medir-listas.js --base http://127.0.0.1:8000 --anchos 951,1280,1440 --capturas tools/ux/out/listas
 ```
 
+## La letra del runner del CI
+
+El runner del CI no tiene la Noto Sans de la máquina de desarrollo, y pinta el panel en DejaVu
+Sans, que es más ancha. Lo que depende del ancho del texto puede caber en local y no caber en el CI:
+a una lista del panel le faltaron 3 px. Para medir como el CI, el guion cambia la letra de la hoja
+del panel antes de que llegue a la página, con `page.route`. La máquina necesita la DejaVu Sans
+instalada (`fc-list | grep DejaVu`).
+
+```js
+await page.route('**/admin/css/base*.css', async (route) => {
+  const response = await route.fetch();
+  const css = await response.text();
+  const letra = ':root { --font-family-primary: "DejaVu Sans", sans-serif; }';
+  await route.fulfill({ response, body: `${css}\n${letra}\n` });
+});
+```
+
 ## Contraste en el navegador (axe)
 
 `contraste.js` pasa axe-core, solo con su regla de contraste de color (WCAG 1.4.3, AA), por cada

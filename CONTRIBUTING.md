@@ -71,6 +71,11 @@ docker compose exec web lint-imports --no-cache                  # aristas entre
 docker compose exec web python manage.py generate_image_derivatives  # derivados srcset
 ```
 
+`pytest.ini` reutiliza la base de pruebas de una corrida a la otra (`--reuse-db`). Es más rápido,
+pero no vuelve a aplicar las migraciones, y así esconde lo que siembran. Tras cambiar una migración
+o lo que una migración siembra, la suite se corre con `--create-db`:
+`docker compose exec web pytest --create-db`. `tools/ci/checks.py` la crea siempre, como el CI.
+
 Las guardas de bandit y de pip-audit son los guiones de `tools/ci/` que corre el CI, y ven la
 raíz del repositorio, que el contenedor `web` no ve: `python3 tools/ci/checks.py --only bandit` y
 `--only pip-audit` los corren en la imagen de desarrollo.
