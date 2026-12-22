@@ -17,11 +17,12 @@ no pudo auditar.
 """
 
 import importlib.metadata
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+from annotations import annotation, in_ci
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCKFILE = ROOT / "backend" / "requirements-dev.txt"
@@ -51,9 +52,8 @@ def relative(path):
 
 def report(message):
     """Escribe un fallo. En el CI va como anotación de GitHub, que se ve junto al paso."""
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-        print(f"::error title=pip-audit::{escaped}")
+    if in_ci():
+        print(annotation(message, title="pip-audit"))
     else:
         print(message)
 

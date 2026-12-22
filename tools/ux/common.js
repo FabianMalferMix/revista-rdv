@@ -1,7 +1,7 @@
 // Lo que comparten las herramientas de tools/ux/: la dirección del sitio que se mide, el
-// Chrome con que se mide, lo que dicen cuando no pueden empezar, las páginas de pages.txt, la
-// fuente de titulares del sitio, y en el panel, la entrada con su cuenta, sus listas y lo que mide
-// cada una.
+// Chrome con que se mide, lo que dicen cuando no pueden empezar, las anotaciones del CI, las
+// páginas de pages.txt, la fuente de titulares del sitio, y en el panel, la entrada con su cuenta,
+// sus listas y lo que mide cada una.
 const fs = require('fs');
 const path = require('path');
 
@@ -52,6 +52,26 @@ function cannotRun(error) {
     );
   }
   process.exit(2);
+}
+
+// Si corre en GitHub Actions, que define GITHUB_ACTIONS=true.
+const IN_CI = process.env.GITHUB_ACTIONS === 'true';
+
+// La línea de una anotación de GitHub Actions, que GitHub enseña junto al archivo y la línea que
+// nombra, y en la portada del run. `properties` son file, line, col y title; las vacías no se
+// escriben. En el mensaje se escapan `%`, el retorno y el salto de línea; en las propiedades,
+// también `:` y `,`. Es una copia de tools/ci/annotations.py, y
+// backend/tests/infra/test_annotations.py vigila que las dos escriban lo mismo.
+function annotation(message, level = 'error', properties = {}) {
+  const escaped = (text, property) => {
+    const data = String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    return property ? data.replace(/:/g, '%3A').replace(/,/g, '%2C') : data;
+  };
+  const fields = Object.entries(properties)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([name, value]) => `${name}=${escaped(value, true)}`)
+    .join(',');
+  return `::${level}${fields ? ` ${fields}` : ''}::${escaped(message, false)}`;
 }
 
 // Las páginas de pages.txt, en su orden: una por línea, «nombre ruta [ancho]», donde «ancho»
@@ -198,7 +218,9 @@ function measureList() {
 
 module.exports = {
   CHROME,
+  IN_CI,
   REPO_ROOT,
+  annotation,
   cannotRun,
   displayFamily,
   enterPanel,

@@ -7,12 +7,13 @@ test_decision_refs.py. Viven en la raíz del repositorio: en el contenedor de de
 monta backend/, estas pruebas se saltan.
 """
 
-import importlib.util
+import re
 from types import SimpleNamespace
 
 import pytest
 
-from tests.repo_root import locate, read
+from tests.repo_root import load as load_script
+from tests.repo_root import read
 
 # Las reglas de bandit se escriben por partes: una B con tres cifras es también el código de un
 # ticket, y tools/ci/decision_refs.py la contaría en este archivo.
@@ -24,10 +25,7 @@ INFO = "[main]\tINFO\tprofile include tests: None\n[main]\tINFO\trunning on Pyth
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(f"ci_{name}", locate(f"tools/ci/{name}.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_script(f"tools/ci/{name}.py")
 
 
 @pytest.fixture
@@ -150,14 +148,17 @@ def test_in_the_ci_a_failure_is_an_annotation_on_one_line(pip_audit, capsys, mon
 
 @pytest.fixture
 def bandit(tmp_path, monkeypatch):
-    """`bandit(registro, código, informe)`: el guion sobre un árbol de prueba, con un bandit doble
-    que escribe ese registro y ese informe y sale con ese código. Devuelve con qué código sale el
-    guion."""
+    """`bandit(registro, código, informe, lista)`: el guion sobre un árbol de prueba, con un bandit
+    doble que escribe ese registro y ese informe y sale con ese código; cuando se le pide el formato
+    propio (`--msg-template`), escribe esa lista. Devuelve con qué código sale el guion."""
     module = load("bandit")
     monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
-    def run(log, code=0, report=""):
+    def run(log, code=0, report="", listing=""):
         def fake_run(command, **kwargs):
+            if "--msg-template" in command:
+                return SimpleNamespace(returncode=code, stdout=listing, stderr=log)
             return SimpleNamespace(returncode=code, stdout=report, stderr=log)
 
         monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=fake_run))
@@ -206,6 +207,30 @@ def test_a_finding_fails_and_a_nosec_for_it_goes_through_the_owner(bandit, capsy
     assert "afloja una guarda de seguridad, así que antes pregúntale al dueño" in out
 
 
+def test_in_the_ci_each_finding_is_an_annotation_on_its_line(bandit, capsys, monkeypatch):
+    """GitHub la enseña junto a la línea: quien abre el PR ve dónde está sin leer el registro."""
+    report = f">> Issue: [{RULE}:django_mark_safe] Potential XSS on mark_safe function.\n"
+    listing = (
+        f"backend/apps/site/views.py\t2\t{RULE}\tPotential XSS on mark_safe function.\n"
+        "Run started:2026-12-22 15:00:00\n"
+    )
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert bandit(INFO, code=1, report=report, listing=listing) == 1
+    out = capsys.readouterr().out
+    annotations = [line for line in out.splitlines() if line.startswith("::")]
+    assert annotations == [
+        f"::error file=backend/apps/site/views.py,line=2,title=bandit {RULE}::Potential XSS on "
+        f"mark_safe function.%0AArréglalo. Si es un falso positivo, `# nosec {RULE}` en la línea, "
+        "con el motivo, afloja una guarda de seguridad: antes, pregúntale al dueño.%0AEn local lo "
+        "repite python3 tools/ci/checks.py --only bandit."
+    ]
+    # Control: en local, el mismo hallazgo falla igual, con su explicación y sin anotación.
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert bandit(INFO, code=1, report=report, listing=listing) == 1
+    out = capsys.readouterr().out
+    assert "bandit encontró problemas de seguridad" in out and "::error" not in out
+
+
 def test_when_bandit_cannot_run_it_says_so(bandit, capsys):
     """Sin bandit, el código queda sin revisar: el guion sale con 2, como lo que no pudo
     comprobar, y dice cómo se instala."""
@@ -226,3 +251,30 @@ def test_the_ci_runs_the_guards_instead_of_carrying_their_logic():
             "pip-audit y de bandit vive en tools/ci/pip_audit.py y tools/ci/bandit.py, para que "
             "corra igual en local: llévala al guion."
         )
+
+
+# Un fallo de un paso del CI que solo queda en el registro del job.
+BARE_FAILURE = re.compile(r"""\b(?:echo|printf)\s+["']?FALLO""")
+
+
+def bare_failures(workflow):
+    return [n for n, line in enumerate(workflow.splitlines(), 1) if BARE_FAILURE.search(line)]
+
+
+def test_a_failing_ci_step_says_so_with_an_annotation():
+    """Un paso que falla escribe `::error title=<paso>::<qué falló>. <cómo se arregla>`, que GitHub
+    enseña en la portada del run, y no un `echo "FALLO: …"`, que solo queda en el registro."""
+    workflow = read(".github/workflows/ci.yml")
+    lines = bare_failures(workflow)
+    assert not lines, (
+        f".github/workflows/ci.yml escribe un fallo con echo en sus líneas {lines}: GitHub solo lo "
+        'enseña en el registro del job. Escríbelo como echo "::error title=<paso>::<qué falló>. '
+        '<cómo se mira o se arregla>".'
+    )
+    untitled = [line.strip() for line in workflow.splitlines() if 'echo "::error::' in line]
+    assert not untitled, f"Estas anotaciones no dicen de qué paso son (title=<paso>): {untitled}"
+    # Control: la búsqueda encuentra un fallo escrito así, y el CI escribe los suyos como
+    # anotaciones con el nombre de su paso.
+    assert bare_failures('          || { echo "FALLO: el sitio no contesta"; exit 1; }') == [1]
+    titles = set(re.findall(r'echo "::error title=([^:]+)::', workflow))
+    assert {"Imagen de producción", "Respaldo y restauración"} <= titles

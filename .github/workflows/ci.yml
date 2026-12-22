@@ -154,7 +154,7 @@ jobs:
         run: |
           # Los comandos de apps/devtools, leídos del árbol: uno nuevo queda vigilado sin tocar esto.
           DESARROLLO=$(find backend/apps/devtools/management/commands -maxdepth 1 -name '[!_]*.py' -exec basename {} .py \; | sort)
-          [ -n "$DESARROLLO" ] || { echo "FALLO: no se encontraron los comandos de desarrollo"; exit 1; }
+          [ -n "$DESARROLLO" ] || { echo "::error title=Imagen de producción::No se encontraron los comandos de desarrollo en backend/apps/devtools/management/commands, y sin ellos este paso no vigila nada. Si se movieron, cambia la ruta del find de este paso."; exit 1; }
           echo "comandos de desarrollo:" $DESARROLLO
           # Con el entorno de producción del CI (DEBUG=0) y también pidiéndolas con DEBUG=1 y
           # DJANGO_DEV_TOOLS=1: su código no entra en la imagen (backend/.dockerignore).
@@ -162,15 +162,15 @@ jobs:
             # $pedido va sin comillas: son opciones de docker run, una por palabra.
             COMANDOS=$(docker run --rm --env-file ci/prod.env $pedido --entrypoint python resenas-prod manage.py help --commands)
             echo "$COMANDOS" | grep -qx setup_groups \
-              || { echo "FALLO: manage.py help no listó los comandos (${pedido:-DEBUG=0})"; exit 1; }
+              || { echo "::error title=Imagen de producción::manage.py help no listó los comandos de la imagen de producción (${pedido:-DEBUG=0}): Django no arranca en ella. Arriba está su error; en local, docker build --target prod -t resenas-prod ./backend y el mismo docker run."; exit 1; }
             for comando in $DESARROLLO; do
               if echo "$COMANDOS" | grep -qx "$comando"; then
-                echo "FALLO: la imagen de producción ofrece $comando (${pedido:-DEBUG=0})"; exit 1
+                echo "::error title=Imagen de producción::La imagen de producción ofrece el comando de desarrollo $comando (${pedido:-DEBUG=0}), y no debe llevar esas herramientas. Su código lo deja fuera backend/.dockerignore: revisa que excluya apps/devtools."; exit 1
               fi
             done
           done
           docker run --rm --entrypoint sh resenas-prod -c '! test -e apps/devtools' \
-            || { echo "FALLO: apps/devtools está en la imagen de producción"; exit 1; }
+            || { echo "::error title=Imagen de producción::apps/devtools está en la imagen de producción, que no debe llevar las herramientas de desarrollo. Lo deja fuera backend/.dockerignore: revisa esa línea."; exit 1; }
           echo "OK: la imagen de producción no trae ni lista los comandos de desarrollo"
 
       - name: Smoke de arranque (gunicorn + /healthz/)
@@ -299,10 +299,10 @@ jobs:
         run: npm ci --prefix tools/ux
 
       - name: ESLint de los guiones (ES2020, sin módulos)
-        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin
+        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs -f ./tools/ux/eslint-github.js backend/static/js backend/static/admin
 
       - name: ESLint de las herramientas (Node, CommonJS)
-        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs tools/ux
+        run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs -f ./tools/ux/eslint-github.js tools/ux
 
       - name: Levantar el sitio con los datos de desarrollo
         run: |
@@ -393,7 +393,7 @@ jobs:
           TOKEN="ghp_$(head -c 512 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 36)"
           printf 'env:\n  TOKEN: %s\n' "$TOKEN" > /tmp/fuga/.github/workflows/fuga.yml
           if ./gitleaks detect --no-git --source /tmp/fuga -c .gitleaks.toml --no-banner --redact; then
-            echo "FALLO: gitleaks no detectó un token en un workflow"; exit 1
+            echo "::error title=gitleaks::gitleaks no detectó un token inventado en un workflow: la allowlist de .gitleaks.toml perdona de más. Perdona valores exactos, nunca archivos ni carpetas: quita la regla que perdona .github/."; exit 1
           fi
           echo "OK: un secreto en un workflow se detecta"
 
@@ -448,21 +448,21 @@ jobs:
           # cache va aparte: web no espera por ella ni /readyz/ la mira, así que una caché que
           # no arranca solo se ve aquí.
           for servicio in web worker beat cache; do
-            sano "$servicio" || { echo "FALLO: $servicio no pasó su healthcheck"; docker compose ps; exit 1; }
+            sano "$servicio" || { echo "::error title=Producción con su compose::$servicio no pasó su healthcheck en cinco minutos. Arriba, docker compose ps. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; docker compose ps; exit 1; }
           done
           echo "OK: web, worker, beat y cache pasan los healthchecks del compose"
 
           RELEASE=$(docker compose ps -aq release)
           [ "$(docker inspect -f '{{.State.ExitCode}}' "$RELEASE")" = "0" ] \
-            || { echo "FALLO: el release no terminó bien"; exit 1; }
+            || { echo "::error title=Producción con su compose::El release (las migraciones y collectstatic) no terminó bien, y sin él no arranca nada. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           FIN=$(docker inspect -f '{{.State.FinishedAt}}' "$RELEASE")
           INICIO=$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q web)")
           [[ "$FIN" < "$INICIO" ]] \
-            || { echo "FALLO: web arrancó ($INICIO) antes de que terminara el release ($FIN)"; exit 1; }
+            || { echo "::error title=Producción con su compose::web arrancó ($INICIO) antes de que terminara el release ($FIN), y serviría con la base a medio migrar. Lo ordena el depends_on de web en docker-compose.yml, con service_completed_successfully."; exit 1; }
           echo "OK: el release migra antes de que arranque web"
 
           docker compose logs web | grep -q "Using worker: gthread" \
-            || { echo "FALLO: gunicorn no arrancó con hilos (gunicorn.conf.py)"; exit 1; }
+            || { echo "::error title=Producción con su compose::gunicorn no arrancó con hilos (gthread), así que no leyó backend/gunicorn.conf.py. Revisa la orden de web en el compose de producción. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           echo "OK: gunicorn arranca con gunicorn.conf.py"
 
       - name: El sitio, a través de Caddy
@@ -471,30 +471,30 @@ jobs:
           curl -fsS "$P/healthz/" | grep -qx ok
           H=$(curl -fsS -D - -o /dev/null "$P/")
           for cabecera in Content-Security-Policy X-Frame-Options X-Content-Type-Options Permissions-Policy; do
-            echo "$H" | grep -qi "^$cabecera:" || { echo "FALLO: / se sirve sin $cabecera"; exit 1; }
+            echo "$H" | grep -qi "^$cabecera:" || { echo "::error title=El sitio a través de Caddy::/ se sirve sin la cabecera $cabecera, que protege del contenido inyectado o embebido. Las ponen Django (SecurityMiddleware y XFrameOptionsMiddleware) y backend/config/csp.py."; exit 1; }
           done
           echo "OK: / con las cabeceras de seguridad (DEBUG=0)"
           # Cada hoja del sitio (STYLESHEETS, de config/staticfiles.py), por su nombre hasheado. Lo
           # hasheado se cachea como inmutable; TinyMCE, que va sin hash, se revalida.
           HOJAS=$(docker compose exec -T web python -c "import json; from config.staticfiles import STYLESHEETS; m = json.load(open('/app/staticfiles/staticfiles.json'))['paths']; print(*(m[h] for h in STYLESHEETS))")
-          [ -n "$HOJAS" ] || { echo "FALLO: no salió ninguna hoja de STYLESHEETS"; exit 1; }
+          [ -n "$HOJAS" ] || { echo "::error title=El sitio a través de Caddy::No salió ninguna hoja de STYLESHEETS (backend/config/staticfiles.py) del manifiesto de collectstatic, y sin ellas este paso no vigila nada. Revisa que el release corra collectstatic."; exit 1; }
           for CSS in $HOJAS; do
             [ "$(curl -s -o /dev/null -w '%{http_code}' "$P/static/$CSS")" = 200 ] \
-              || { echo "FALLO: Caddy no sirve la hoja hasheada $CSS"; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::Caddy no sirve la hoja hasheada $CSS: el sitio saldría sin estilos. Revisa handle_path /static/ en infra/caddy/Caddyfile y el volumen de los estáticos."; exit 1; }
             curl -fsS -D - -o /dev/null "$P/static/$CSS" | grep -qi '^cache-control: public, max-age=31536000, immutable' \
-              || { echo "FALLO: la hoja hasheada $CSS no se cachea como inmutable"; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::La hoja hasheada $CSS llega sin Cache-Control inmutable de un año, y cada visita la volvería a pedir. Lo pone infra/caddy/Caddyfile para lo que lleva hash en el nombre."; exit 1; }
             # Con gzip llega, byte a byte, el .gz que escribió collectstatic: Caddy no la comprime.
             curl -fsS -H 'Accept-Encoding: gzip' -D gz-cabeceras.txt -o gz-servida "$P/static/$CSS"
             grep -qi '^content-encoding: gzip' gz-cabeceras.txt \
-              || { echo "FALLO: la hoja $CSS no llega con gzip"; cat gz-cabeceras.txt; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::La hoja $CSS no llega con gzip a quien lo acepta. Caddy sirve el .gz de collectstatic (precompressed gzip, en infra/caddy/Caddyfile); arriba, sus cabeceras."; cat gz-cabeceras.txt; exit 1; }
             [ "$(sha256sum < gz-servida)" = "$(docker compose exec -T web sh -c "sha256sum < /app/staticfiles/$CSS.gz")" ] \
-              || { echo "FALLO: la hoja $CSS con gzip no es el .gz de collectstatic"; exit 1; }
+              || { echo "::error title=El sitio a través de Caddy::La hoja $CSS con gzip no es el .gz que escribió collectstatic: Caddy la comprimió por su cuenta. Revisa precompressed gzip en infra/caddy/Caddyfile."; exit 1; }
           done
           echo "OK: Caddy sirve cada hoja hasheada, con caché inmutable y su .gz a quien acepta gzip: $HOJAS"
           TINY="$(docker compose exec -T web python -c 'from config.staticfiles import TINYMCE_DIR; print(TINYMCE_DIR)')tinymce.min.js"
           HT=$(curl -fsS -D - -o /dev/null "$P/static/$TINY")
           if echo "$HT" | grep -qi immutable || ! echo "$HT" | grep -qi '^cache-control: no-cache'; then
-            echo "FALLO: $TINY llega como inmutable o sin revalidar"; echo "$HT"; exit 1
+            echo "::error title=El sitio a través de Caddy::$TINY llega como inmutable o sin no-cache. TinyMCE va sin hash en el nombre: con caché inmutable, el panel seguiría con el editor viejo tras subir su versión. Arriba, sus cabeceras; las pone infra/caddy/Caddyfile."; echo "$HT"; exit 1
           fi
           echo "OK: TinyMCE ($TINY) se revalida, sin caché inmutable"
           # /readyz/ exige el latido de las tareas: beat despacha la publicación programada
@@ -534,18 +534,18 @@ jobs:
           P=http://127.0.0.1:8080
           codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           [ "$(codigo "$P$PUB_URL")" = 200 ] \
-            || { echo "FALLO: el audio publicado no se sirve"; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El audio de un registro publicado no se sirve a través de Caddy. Lo entrega Django con X-Accel-Redirect (backend/config/protected_media.py) y lo lee Caddy del volumen de medios. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           [ "$(codigo -H 'Range: bytes=0-9' "$P$PUB_URL")" = 206 ] \
-            || { echo "FALLO: el audio publicado no admite saltos (Range)"; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El audio publicado no responde 206 a una petición con Range: el reproductor no podría saltar a mitad del audio. Lo da el file_server de Caddy tras X-Accel-Redirect (infra/caddy/Caddyfile)."; exit 1; }
           curl -fsS -D - -o /dev/null "$P$PUB_URL" | tools/ci/defensive_headers.sh "el audio publicado"
           [ "$(codigo "$P$DES_URL")" = 404 ] \
-            || { echo "FALLO: el audio despublicado se sigue sirviendo"; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El audio de un registro despublicado se sigue sirviendo, y tiene que dar 404. Lo decide backend/config/protected_media.py con lo publicado del modelo."; exit 1; }
           for archivo in "$PUB_FILE" "$DES_FILE"; do
             [ "$(codigo "$P/media/$archivo")" = 404 ] \
-              || { echo "FALLO: /media/$archivo se sirve sin pasar por Django"; exit 1; }
+              || { echo "::error title=Lo despublicado deja de servirse::/media/$archivo se sirve sin pasar por Django, y con él cualquier archivo despublicado. handle_path /media/ en infra/caddy/Caddyfile responde 404 a /recordings/ y /publications/."; exit 1; }
           done
           curl -s "$P/feed/registros/" | grep -q "$PUB_URL" \
-            || { echo "FALLO: el feed de pódcast no entrega el registro publicado"; exit 1; }
+            || { echo "::error title=Lo despublicado deja de servirse::El feed de pódcast, /feed/registros/, no trae el audio del registro publicado."; exit 1; }
           echo "OK: lo publicado se sirve con Range, lo despublicado da 404 y /media/ no lo entrega"
 
       # El PDF de una publicación, en su dirección fija: tras reemplazarlo por otro que se llama
@@ -565,13 +565,13 @@ jobs:
           P=http://127.0.0.1:8080
           URL=$(sube primera)
           H=$(curl -fsS -D - -o /tmp/pdf-primera "$P$URL")
-          grep -q primera /tmp/pdf-primera || { echo "FALLO: $URL no da el PDF"; exit 1; }
+          grep -q primera /tmp/pdf-primera || { echo "::error title=Los PDF en su dirección fija::$URL no da el PDF de la publicación. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           echo "$H" | grep -qi '^cache-control: no-cache' \
-            || { echo "FALLO: $URL llega sin la orden de revalidar"; echo "$H"; exit 1; }
+            || { echo "::error title=Los PDF en su dirección fija::$URL llega sin Cache-Control no-cache: tras reemplazar el PDF, quien lo tenga en caché seguiría con el viejo. Arriba, sus cabeceras; Caddy copia la de Django (copy_response_headers, en infra/caddy/Caddyfile)."; echo "$H"; exit 1; }
           echo "$H" | tools/ci/defensive_headers.sh "el PDF de una publicación"
-          [ "$(sube segunda)" = "$URL" ] || { echo "FALLO: la dirección cambió con el reemplazo"; exit 1; }
+          [ "$(sube segunda)" = "$URL" ] || { echo "::error title=Los PDF en su dirección fija::Al reemplazar el PDF cambió su dirección, que es fija: los enlaces de afuera se romperían."; exit 1; }
           curl -fsS "$P$URL" | grep -q segunda \
-            || { echo "FALLO: tras el reemplazo, $URL sigue dando el PDF viejo"; exit 1; }
+            || { echo "::error title=Los PDF en su dirección fija::Tras reemplazar el PDF, $URL sigue dando el viejo."; exit 1; }
           echo "OK: $URL da el PDF vigente tras un reemplazo y pide revalidar"
 
       # Subidas desde el panel, con el Caddy de producción delante: el límite de /admin/ deja
@@ -601,9 +601,9 @@ jobs:
               http://127.0.0.1:8080/admin/media/recording/add/ || true
           }
           for megas in 40 55 70; do head -c "${megas}000000" /dev/zero > "/tmp/audio-$megas.mp3"; done
-          [ "$(sube 40)" = 302 ] || { echo "FALLO: el audio de 40 MB no se guardó"; exit 1; }
+          [ "$(sube 40)" = 302 ] || { echo "::error title=Subidas por el panel::El panel no guardó un audio de 40 MB, bajo su tope de 50 MB. Revisa request_body de /admin/ en infra/caddy/Caddyfile. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           [ "$(sube 55)" = 200 ] && grep -q "el máximo es 50 MB" /tmp/subida-55.html \
-            || { echo "FALLO: el audio de 55 MB no dio el error del formulario"; exit 1; }
+            || { echo "::error title=Subidas por el panel::Un audio de 55 MB no volvió con el error del formulario («el máximo es 50 MB»). El límite de /admin/ en infra/caddy/Caddyfile tiene que dejar llegar a Django lo que pasa del tope de un campo, para que se vea el mensaje y no un 413 sin cuerpo."; exit 1; }
           sube 70 > /dev/null
           docker compose exec -T web python -c "
           import os, django
@@ -626,11 +626,11 @@ jobs:
               || true
           }
           CODIGOS=$(for i in $(seq 1 125); do busca "$i"; done)
-          [ "$(head -1 <<< "$CODIGOS")" = 200 ] || { echo "FALLO: la búsqueda no responde 200"; exit 1; }
+          [ "$(head -1 <<< "$CODIGOS")" = 200 ] || { echo "::error title=La IP del cliente::La primera búsqueda no respondió 200: el sitio no contesta a través de Caddy. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           OTROS=$(grep -vxE '200|429' <<< "$CODIGOS" | sort | uniq -c || true)
-          [ -z "$OTROS" ] || { echo "FALLO: la búsqueda respondió otros códigos: $OTROS"; exit 1; }
+          [ -z "$OTROS" ] || { echo "::error title=La IP del cliente::La búsqueda respondió códigos que no son 200 ni 429: $OTROS. Los registros de los servicios, en el paso «Registro de producción, si algo falló»."; exit 1; }
           grep -qx 429 <<< "$CODIGOS" \
-            || { echo "FALLO: 125 búsquedas, cada una con su IP inventada, y ninguna dio 429"; exit 1; }
+            || { echo "::error title=La IP del cliente::125 búsquedas, cada una con una IP inventada en X-Forwarded-For, Client-IP y X-Real-IP, y ninguna dio 429: inventar la IP da otro cupo del límite de peticiones. La IP del cliente es la que escribe Caddy al final de X-Forwarded-For (backend/config/clientip.py)."; exit 1; }
           echo "OK: inventar la IP no da otro cupo: $(grep -cx 429 <<< "$CODIGOS") de 125 búsquedas dieron 429"
 
       - name: Si el release falla, no arranca nada
@@ -640,11 +640,11 @@ jobs:
           docker compose up -d --wait db
           docker compose exec -T db psql -U resenas -d resenas -qc "CREATE TABLE content_article (id int);"
           if docker compose up -d --no-build web worker beat; then
-            echo "FALLO: compose arrancó los servicios con el release fallido"; exit 1
+            echo "::error title=Si el release falla no arranca nada::Con el release fallido, compose arrancó web, worker y beat, que servirían con la base sin migrar. Su depends_on en docker-compose.yml espera a que el release termine bien."; exit 1
           fi
           ARRANCADOS=$(docker compose ps --status running --services | grep -c -E '^(web|worker|beat)$' || true)
           [ "$ARRANCADOS" = "0" ] \
-            || { echo "FALLO: arrancaron $ARRANCADOS servicios con el release fallido"; exit 1; }
+            || { echo "::error title=Si el release falla no arranca nada::Con el release fallido arrancaron $ARRANCADOS de web, worker y beat, que servirían con la base sin migrar. Su depends_on en docker-compose.yml espera a que el release termine bien."; exit 1; }
           echo "OK: si el release falla, web, worker y beat no arrancan"
 
       - name: Registro de producción, si algo falló
@@ -706,7 +706,7 @@ jobs:
           # Comprobaciones explícitas: con `set -e`, en `test A && test B` el fallo de A no
           # aborta el paso; por eso el `|| { …; exit 1; }`.
           [ "$ORIG" = "$REST" ] && [ "$ORIG" -gt 0 ] && [ "$FTS" = "2" ] && [ "$CFG" = "1" ] && [ "$EXT" = "1" ] \
-            || { echo "FALLO: la restauración no coincide con el original"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::La base restaurada no coincide con la original (la línea de arriba compara las filas, los vectores de búsqueda, la configuración y la extensión): un respaldo así no sirve para volver."; exit 1; }
           echo "OK: respaldo restaurado íntegro (datos + vectores de búsqueda + configuración + extensión)"
 
           # ── backup.sh REAL, con la imagen del sidecar (trae curl para el ping) ──
@@ -730,7 +730,7 @@ jobs:
           echo "opciones de seguridad del respaldo: $SEGURIDAD"
           case " $SEGURIDAD " in
             *" --cap-drop=ALL "*) ;;
-            *) echo "FALLO: el compose de producción no le quita las capacidades al respaldo"; exit 1 ;;
+            *) echo "::error title=Respaldo y restauración::El servicio backup del compose de producción no lleva cap_drop ALL, y el respaldo, que lee la base y los manuscritos privados, correría con más permisos de los que necesita."; exit 1 ;;
           esac
           BK="docker run --rm --network bknet $SEGURIDAD -e POSTGRES_HOST=bk-db -e POSTGRES_DB=resenas
             -e POSTGRES_USER=resenas -e POSTGRES_PASSWORD=ci-strong-db-password
@@ -747,13 +747,13 @@ jobs:
           docker run --rm -v /tmp/bk:/backups "$PG_IMAGE" sh -c '
             set -eu
             D=$(find /backups -name db.dump | head -1)
-            test -n "$D" || { echo "FALLO: backup.sh no generó el dump"; exit 1; }
+            test -n "$D" || { echo "::error title=Respaldo y restauración::infra/backup/backup.sh no generó el dump de la base. Arriba, su salida."; exit 1; }
             DIR=$(dirname "$D")
             echo "permisos → dir=$(stat -c %a "$DIR") dump=$(stat -c %a "$D") priv=$(stat -c %a "$DIR/private_media.tar.gz")"
-            test "$(stat -c %a "$DIR")" = "700" || { echo "FALLO: el directorio no es 700"; exit 1; }
-            test "$(stat -c %a "$D")" = "600" || { echo "FALLO: el dump no es 600"; exit 1; }
-            test "$(stat -c %a "$DIR/private_media.tar.gz")" = "600" || { echo "FALLO: el tar privado no es 600"; exit 1; }
-            test -f "$DIR/OK" || { echo "FALLO: el respaldo completo no tiene OK"; exit 1; }
+            test "$(stat -c %a "$DIR")" = "700" || { echo "::error title=Respaldo y restauración::El directorio del respaldo no tiene permisos 700, y otros usuarios del servidor podrían leer la base y los manuscritos. Los fija infra/backup/backup.sh."; exit 1; }
+            test "$(stat -c %a "$D")" = "600" || { echo "::error title=Respaldo y restauración::El dump de la base no tiene permisos 600, y otros usuarios del servidor podrían leerlo. Los fija infra/backup/backup.sh."; exit 1; }
+            test "$(stat -c %a "$DIR/private_media.tar.gz")" = "600" || { echo "::error title=Respaldo y restauración::El tar de los manuscritos privados no tiene permisos 600, y otros usuarios del servidor podrían leerlo. Los fija infra/backup/backup.sh."; exit 1; }
+            test -f "$DIR/OK" || { echo "::error title=Respaldo y restauración::El respaldo completo no tiene su archivo OK, y restore.sh latest no lo elegiría. Lo escribe infra/backup/backup.sh al terminar bien."; exit 1; }
           '
           echo "OK: los respaldos no son legibles por otros usuarios del host y llevan OK"
 
@@ -766,7 +766,7 @@ jobs:
                       "no-es-dir:-v /tmp/no-es-dir:/volumes/media -v /tmp/bk:/backups" \
                       "sin-espacio:-v /tmp/bkgrande:/volumes/media --tmpfs /backups:size=2m"; do
             if $BK ${caso#*:} -v /tmp/bkpriv:/volumes/private_media resenas-backup /scripts/backup.sh; then
-              echo "FALLO: backup.sh dio por bueno el caso ${caso%%:*}"; exit 1
+              echo "::error title=Respaldo y restauración::backup.sh dio por bueno el caso ${caso%%:*}, un respaldo que no se pudo hacer entero: tiene que fallar y avisar."; exit 1
             fi
             echo "OK: el caso ${caso%%:*} hace fallar el respaldo"
           done
@@ -774,10 +774,10 @@ jobs:
           FALLOS=$(docker logs bk-ping 2>&1 | grep -c 'GET /ping/fail' || true)
           echo "pings → éxito=$EXITOS fallo=$FALLOS"
           [ "$EXITOS" = "1" ] && [ "$FALLOS" = "3" ] \
-            || { echo "FALLO: se esperaba 1 aviso de éxito y 3 de fallo"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::El receptor de avisos recibió $EXITOS de éxito y $FALLOS de fallo, y se esperaban 1 y 3: algún respaldo no avisó como debía (BACKUP_PING_URL, en infra/backup/backup.sh)."; exit 1; }
           docker run --rm -v /tmp/bk:/backups "$PG_IMAGE" sh -c \
             'test "$(find /backups -name OK | wc -l)" = "1"' \
-            || { echo "FALLO: un respaldo fallido quedó como completo"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Un respaldo fallido quedó con su archivo OK, como completo, y restore.sh latest podría elegirlo."; exit 1; }
           echo "OK: cada fallo avisa, y ninguno queda como respaldo completo"
 
           # ── restore.sh exige confirmación explícita ──
@@ -786,7 +786,7 @@ jobs:
             -v $PWD/infra/backup:/scripts:ro -v /tmp/bk:/backups
             -v /tmp/bkmedia:/volumes/media -v /tmp/bkpriv:/volumes/private_media"
           if $RESTORE "$PG_IMAGE" sh /scripts/restore.sh latest; then
-            echo "FALLO: restore.sh se ejecutó sin confirmación"; exit 1
+            echo "::error title=Respaldo y restauración::restore.sh restauró sin RESTORE_CONFIRM: tiene que negarse a destruir la base sin la confirmación explícita."; exit 1
           fi
           echo "OK: restore.sh se niega a destruir sin RESTORE_CONFIRM"
 
@@ -797,7 +797,7 @@ jobs:
           SALIDA=$($RESTORE -e RESTORE_CONFIRM=SI-DESTRUIR-resenas "$PG_IMAGE" sh /scripts/restore.sh latest)
           echo "$SALIDA"
           if echo "$SALIDA" | grep -q "20991231-235959"; then
-            echo "FALLO: restore.sh latest eligió un respaldo a medias"; exit 1
+            echo "::error title=Respaldo y restauración::restore.sh latest eligió un respaldo sin OK, a medias: tiene que elegir el último completo."; exit 1
           fi
           echo "$SALIDA" | grep -q "✓ restauración completa"
           echo "OK: restore.sh latest restaura el último respaldo completo"
@@ -815,9 +815,9 @@ jobs:
           $RESTORE $RESTIC_ENV -e RESTORE_CONFIRM=SI-DESTRUIR-resenas --entrypoint sh \
             resenas-backup /scripts/restore.sh --from-restic latest
           [ "$($PG psql -U resenas -d resenas -tAc "$CAMBIADAS")" = "0" ] \
-            || { echo "FALLO: restic no devolvió la base del respaldo"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Restaurar desde restic no devolvió la base del respaldo: los títulos cambiados después siguen ahí."; exit 1; }
           docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" test -f /m/foto.jpg \
-            || { echo "FALLO: restic no devolvió el archivo de medios"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Restaurar desde restic no devolvió el archivo de medios que se borró después del respaldo."; exit 1; }
           echo "OK: la base y los medios vuelven desde restic"
 
           # La retención agrupa las instantáneas y poda: con un solo diario por política, dos
@@ -828,7 +828,7 @@ jobs:
           INSTANTANEAS=$(docker run --rm $RESTIC_ENV --entrypoint restic resenas-backup \
             snapshots --json | grep -o '"short_id"' | wc -l)
           [ "$INSTANTANEAS" = "1" ] \
-            || { echo "FALLO: la retención de restic dejó $INSTANTANEAS instantáneas"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::La retención de restic dejó $INSTANTANEAS instantáneas, y con un diario por política debía dejar 1: no agrupa o no poda (infra/backup/backup.sh)."; exit 1; }
           echo "OK: la retención de restic agrupa y poda"
 
           # ── Un fallo a mitad deja la base y los medios como estaban ──
@@ -837,12 +837,12 @@ jobs:
           $PG psql -U resenas -d resenas -qc "CREATE VIEW bloqueo AS SELECT * FROM content_page;"
           docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" sh -c 'echo marca > /m/marca.txt'
           if $RESTORE -e RESTORE_CONFIRM=SI-DESTRUIR-resenas "$PG_IMAGE" sh /scripts/restore.sh latest; then
-            echo "FALLO: la restauración debía fallar a mitad"; exit 1
+            echo "::error title=Respaldo y restauración::La restauración tenía que fallar a mitad (una vista bloquea el DROP de pg_restore) y terminó bien: esta comprobación ya no prueba lo que dice."; exit 1
           fi
           [ "$($PG psql -U resenas -d resenas -tAc "$CAMBIADAS")" = "$ORIG" ] \
-            || { echo "FALLO: la base no quedó como estaba"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Tras una restauración que falló a mitad, la base no quedó como estaba: restore.sh tiene que dejarla como la encontró."; exit 1; }
           docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" sh -c 'test -f /m/marca.txt && test ! -e /m/.restaurando' \
-            || { echo "FALLO: los medios no quedaron como estaban"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::Tras una restauración que falló a mitad, los medios no quedaron como estaban: restore.sh tiene que dejarlos como los encontró."; exit 1; }
           $PG psql -U resenas -d resenas -qc "DROP VIEW bloqueo;"
           echo "OK: un fallo a mitad deja la base y los medios como estaban"
 
@@ -851,9 +851,9 @@ jobs:
           $RESTORE -e RESTORE_CONFIRM=SI-DESTRUIR-resenas "$PG_IMAGE" \
             sh /scripts/restore.sh --media-only latest
           [ "$($PG psql -U resenas -d resenas -tAc "$CAMBIADAS")" = "$ORIG" ] \
-            || { echo "FALLO: --media-only tocó la base"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::restore.sh --media-only cambió la base, y solo debía restaurar los medios."; exit 1; }
           docker run --rm -v /tmp/bkmedia:/m "$PG_IMAGE" sh -c 'test -f /m/foto.jpg && test ! -e /m/marca.txt' \
-            || { echo "FALLO: --media-only no restauró los medios"; exit 1; }
+            || { echo "::error title=Respaldo y restauración::restore.sh --media-only no restauró los medios."; exit 1; }
           echo "OK: --media-only restaura los medios y deja la base"
 
           docker rm -f bk-ping >/dev/null

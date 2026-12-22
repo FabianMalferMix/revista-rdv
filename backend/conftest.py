@@ -6,6 +6,9 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
+# En el CI, una anotación de GitHub por prueba fallida, junto a su archivo y su línea.
+pytest_plugins = ["tests.github_annotations"]
+
 
 @pytest.fixture(autouse=True)
 def _clear_cache():
