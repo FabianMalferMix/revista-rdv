@@ -137,7 +137,7 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    habituales»), y con `--browser` si el cambio toca guiones, estilos o plantillas. Corre lo que
    corre el CI: ruff (también en `tools/`), las aristas entre apps, las migraciones y su ida y
    vuelta, la suite con su cobertura, `check --deploy`, pip-audit, bandit, gitleaks, la higiene
-   de pre-commit y ESLint.
+   de pre-commit, ESLint y los avisos de seguridad de las herramientas de Node (npm audit).
 4. **Commit.** Cada archivo se añade por su nombre, nunca una carpeta entera: en `docs/` hay un
    documento personal que no es del repositorio. Mensaje: `rama: qué cambia (Bxx)`, y en el
    cuerpo, el porqué del cambio, que es lo que no va en los comentarios del código.
