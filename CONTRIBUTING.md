@@ -41,8 +41,19 @@ docker compose exec web ruff format .                            # formato
 docker compose exec web python manage.py makemigrations --check --dry-run   # sin drift
 docker compose exec web python manage.py check                  # chequeos del framework
 docker compose exec web lint-imports --no-cache                  # aristas entre apps
-docker compose exec web bandit -r apps config -ll                # SAST, el mismo del CI
 docker compose exec web python manage.py generate_image_derivatives  # derivados srcset
+```
+
+Las guardas de bandit y de pip-audit son los guiones de `tools/ci/` que corre el CI, y corren
+desde la raíz del repositorio, en la imagen de desarrollo: el contenedor `web` solo ve
+`backend/`. bandit viene en la imagen, y pip-audit se instala al correrlo, en la versión de
+`tools/ci/versions.env`:
+
+```bash
+docker run --rm -v "$PWD":/repo:ro -w /repo resenas-app:dev python tools/ci/bandit.py
+docker run --rm -v "$PWD":/repo:ro -w /repo resenas-app:dev sh -c '. tools/ci/versions.env &&
+  pip install -q --root-user-action=ignore --disable-pip-version-check "pip-audit==$PIP_AUDIT_VERSION" &&
+  python tools/ci/pip_audit.py'
 ```
 
 > El contenedor de desarrollo corre como root: si un comando genera archivos (p. ej.
@@ -103,7 +114,8 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    - `python manage.py makemigrations --check --dry-run` (sin drift)
    - `python manage.py check`
    - `lint-imports --no-cache` (aristas entre apps)
-   - `bandit -r apps config -ll` (SAST, el mismo del CI)
+   - las guardas de bandit y de pip-audit, `tools/ci/bandit.py` y `tools/ci/pip_audit.py`, desde
+     la raíz del repositorio («Comandos habituales»)
    - si el cambio toca `tools/`, también `ruff check tools` y `ruff format --check tools`, desde la
      raíz del repositorio (el contenedor `web` solo ve `backend/`; el gancho de pre-commit los
      corre), y ESLint de las herramientas ([tools/ux/README.md](tools/ux/README.md))
@@ -115,7 +127,7 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    ruff, `pip-audit` (bloqueante), migraciones, tests con cobertura (`--cov-fail-under=80`),
    `check --deploy`, gitleaks, bandit y, en el job `navegador`, ESLint, la prueba de humo y el
    contraste con axe, en navegador.
-   pip-audit y gitleaks solo corren allí; ESLint y la prueba de humo también se corren en local
+   gitleaks solo corre allí; ESLint y la prueba de humo también se corren en local
    ([tools/ux/README.md](tools/ux/README.md)). El PR está listo cuando el CI está en verde, no
    cuando pasan las pruebas locales.
 6. **Lo visual.** Si el cambio se ve, el dueño lo revisa antes de fusionar: a 951 px, que es su

@@ -1,0 +1,6 @@
+# Los avisos de seguridad que pip-audit deja pasar (tools/ci/pip_audit.py). Una excepción por
+# línea: el aviso, el paquete con la versión exacta que fija backend/requirements-dev.txt y el
+# motivo. Vale mientras el lockfile fije esa versión: con otra, el guion falla y pide quitarla,
+# para que no sobreviva a su motivo. Añadir una afloja una guarda de seguridad: antes, se le
+# pregunta al dueño.
+CVE-2026-137940 pillow==13.0.0 GHSA-rr9w-vmjp-9cg9, aún sin versión que lo corrija: está en ImageMath, que el sitio no usa y que ruff no deja importar (backend/pyproject.toml).
