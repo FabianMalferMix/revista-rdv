@@ -296,3 +296,32 @@ def test_what_it_could_not_check_is_told_once_until_it_changes(tmp_path):
         "después de una corrida en verde, el mismo «sin comprobar» se calló: el hook debe olvidar "
         "la huella cuando todo se vuelve a comprobar."
     )
+
+
+@needs_git
+def test_a_worktree_whose_only_change_is_its_link_to_the_packages_is_not_checked(tmp_path):
+    """Vigila que el enlace a node_modules que lleva cada copia de trabajo no cuente como un
+    cambio: si contara, cada final de turno correría checks.py en cada copia sin cambios, y esas
+    corridas de más podaban el registro de la que estaba en marcha."""
+    repository = a_repository(tmp_path / "repo")
+    git = [
+        "git",
+        "-C",
+        str(repository),
+        "-c",
+        "user.name=prueba",
+        "-c",
+        "user.email=p@example.invalid",
+    ]
+    shutil.copy(locate(".gitignore"), repository / ".gitignore")
+    subprocess.run([*git, "add", ".gitignore"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "lo que no se sigue"], check=True)
+    (tmp_path / "paquetes").mkdir()
+    (repository / "tools" / "ux").mkdir()
+    (repository / "tools" / "ux" / "node_modules").symlink_to(tmp_path / "paquetes")
+    assert hook("before_stop.py", stopping(repository), tmp_path).returncode == 0
+    assert not (tmp_path / "corridas.txt").exists(), "el enlace a node_modules contó como un cambio"
+    # Control: un archivo nuevo junto al enlace sí se revisa.
+    write(repository / "tools" / "ux" / "medir.mjs", "export {};\n")
+    assert hook("before_stop.py", stopping(repository), tmp_path).returncode == 0
+    assert (tmp_path / "corridas.txt").read_text(encoding="utf-8") == "--fast\n"

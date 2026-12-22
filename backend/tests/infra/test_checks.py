@@ -13,6 +13,7 @@ import io
 import re
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -242,6 +243,33 @@ def test_a_second_run_that_uses_the_database_waits_for_the_first_one(
     # Control: cuando la primera termina, la segunda corre.
     first.close()
     assert docker_up.main(["--only", "migraciones"]) == 0
+
+
+def test_a_run_in_progress_keeps_its_log_while_the_newer_ones_prune_the_old_logs(
+    docker_up, monkeypatch
+):
+    """Vigila que las corridas que empiezan no borren el registro de una que sigue en marcha: la
+    suite entera dura un cuarto de hora, y si mientras tanto empezaban más de diez corridas cortas
+    (las de --fast al final de cada turno), la poda se llevaba su carpeta y la corrida larga moría
+    al escribir en ella."""
+    monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", lambda ctx, log: 0)
+    moments = (datetime(2026, 1, 1, 12, 0, second) for second in range(60))
+    monkeypatch.setattr(docker_up, "datetime", SimpleNamespace(now=lambda: next(moments)))
+    runs = docker_up.CACHE / "registros"
+    # La carpeta de una corrida de antes del candado, que no lo tiene.
+    older = runs / "2025-12-31-235959"
+    older.mkdir(parents=True)
+    long_run, running = docker_up.prepare_logs()
+    for _ in range(docker_up.KEEP_RUNS + 2):
+        assert docker_up.main(["--only", "gitleaks"]) == 0
+    folders = sorted(runs.iterdir())
+    assert long_run in folders, "la poda borró el registro de una corrida en marcha"
+    # Control: de las que terminaron quedan las diez últimas, y la de antes del candado se fue.
+    assert len(folders) == 1 + docker_up.KEEP_RUNS and older not in folders
+    # Y la larga, cuando termina, entra en la poda como las demás.
+    running.close()
+    assert docker_up.main(["--only", "gitleaks"]) == 0
+    assert long_run not in sorted(runs.iterdir())
 
 
 def test_the_browser_runs_last_with_the_machine_quiet(docker_up, monkeypatch):
