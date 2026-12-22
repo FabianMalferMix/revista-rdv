@@ -2,7 +2,7 @@
 
 > **Fuente:** [`docs/auditoria-codigo.md`](auditoria-codigo.md), commit `38fdf03` (2026-10-27), con 113 hallazgos.
 > **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11; C36, el 2026-11-10; C37, el 2026-12-14, y C38 a C48, el 2026-12-16. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
-> **Avance:** 134 de 134 tickets cerrados (de los 134: 71 S, 59 M y 4 L). Antes del lanzamiento son imprescindibles 41: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346). B118 se añadió al cerrar B116, porque el bloqueo del panel cuenta cada dirección IPv6 por separado. B119 a B125 se añadieron el 2026-12-16, para llevar al sitio los libros del colectivo (C38 a C48). B126 se añadió el mismo día, porque al armarlos se vio que la guarda de los identificadores en el código no reconoce los de tres cifras. B127 se añadió al cerrar B120, porque a 951 px las listas del panel cortan sus últimas columnas. B128 se añadió al cerrar B127, porque la prueba de selectores no revisa la hoja del libro en el panel. B129 y B130 se añadieron el 2026-12-17, por lo que el dueño vio al probar a mano los seis casos visuales de la guía: B129, porque los números bajo los pliegos de la tirada no le sirven a quien navega, y B130, porque las palabras grandes de los sellos del cierre de la portada no caben y se cortan. B131 se añadió el 2026-12-21, porque el dueño vio en las fichas que la de una persona calla las publicaciones en que participa y enseña como suyo el libro de otra. B132 se añadió el mismo día, porque al poner al día TinyMCE se vio que el editor del panel habla inglés. B133 se añadió al cerrar B132, porque el editor calla cuando un enlace queda roto o una foto no entra, y tiene apagado el corrector ortográfico. B134 se añadió el 2026-12-22, porque un aviso de seguridad contra Pillow, aún sin versión que lo corrija, deja en rojo el CI de todos los PR.
+> **Avance:** 134 de 147 tickets cerrados (de los 147: 78 S, 65 M y 4 L). Antes del lanzamiento son imprescindibles 41: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346). B118 se añadió al cerrar B116, porque el bloqueo del panel cuenta cada dirección IPv6 por separado. B119 a B125 se añadieron el 2026-12-16, para llevar al sitio los libros del colectivo (C38 a C48). B126 se añadió el mismo día, porque al armarlos se vio que la guarda de los identificadores en el código no reconoce los de tres cifras. B127 se añadió al cerrar B120, porque a 951 px las listas del panel cortan sus últimas columnas. B128 se añadió al cerrar B127, porque la prueba de selectores no revisa la hoja del libro en el panel. B129 y B130 se añadieron el 2026-12-17, por lo que el dueño vio al probar a mano los seis casos visuales de la guía: B129, porque los números bajo los pliegos de la tirada no le sirven a quien navega, y B130, porque las palabras grandes de los sellos del cierre de la portada no caben y se cortan. B131 se añadió el 2026-12-21, porque el dueño vio en las fichas que la de una persona calla las publicaciones en que participa y enseña como suyo el libro de otra. B132 se añadió el mismo día, porque al poner al día TinyMCE se vio que el editor del panel habla inglés. B133 se añadió al cerrar B132, porque el editor calla cuando un enlace queda roto o una foto no entra, y tiene apagado el corrector ortográfico. B134 se añadió el 2026-12-22, porque un aviso de seguridad contra Pillow, aún sin versión que lo corrija, deja en rojo el CI de todos los PR. B135 a B146 se añadieron el mismo día, por la consulta del dueño sobre cómo maneja el proyecto los errores: que el proyecto diga qué falló y cómo se arregla, y que lo diga en el acto. B147 se añadió con ellos, porque al explorarla se vio que el CI calla un aviso crítico de npm.
 
 ## Cómo se usa
 
@@ -300,6 +300,24 @@
 | Ticket | Qué | Depende de | Tamaño | Lanzamiento | Estado |
 | --- | --- | --- | --- | --- | --- |
 | B134 | pip-audit deja pasar el aviso de `ImageMath` mientras Pillow sea la 13.0.0 | — | S | no | hecho (#391) |
+
+**Tanda 19 — Errores que enseñan el arreglo**
+
+| Ticket | Qué | Depende de | Tamaño | Lanzamiento | Estado |
+| --- | --- | --- | --- | --- | --- |
+| B135 | Los mensajes de error dicen qué falló, qué protege y cómo se arregla | — | S | no | pendiente |
+| B136 | Las guardas del CI, en guiones que también corren en local | B135 | S | no | pendiente |
+| B137 | Un comando corre en local lo que corre el CI | B136 | M | no | pendiente |
+| B138 | Lo aprendido al fallar el CI, dentro del repositorio | B137 | S | no | pendiente |
+| B139 | Los hooks de Claude Code revisan cada edición y el final del turno | B137 | M | no | pendiente |
+| B140 | El CI dice en qué archivo y línea falló, y un guion lo trae | B135 | M | no | pendiente |
+| B141 | La prueba de humo repite una comprobación sola | B135 | S | no | pendiente |
+| B142 | Los pasos del arranque de producción y del respaldo, ensayados en local | B140 | M | no | pendiente |
+| B143 | Cada prueba nueva dice qué vigila | B135 | S | no | pendiente |
+| B144 | Las pruebas de las garantías dicen qué protegen | B143 | M | no | pendiente |
+| B145 | Códigos estables para los avisos y errores de operación | B135 | M | no | pendiente |
+| B146 | El catálogo de los errores de operación | B145 | S | no | pendiente |
+| B147 | Los avisos de seguridad de npm detienen el CI, como los de pip | B136 | S | no | pendiente |
 
 ## 3. Tickets
 
@@ -3035,6 +3053,657 @@ Un aviso publicado el 2026-12-22 contra Pillow deja en rojo el CI de todos los P
 - Una prueba comprueba que ruff rechaza importar `PIL.ImageMath` de las tres maneras (`import PIL.ImageMath`, `from PIL import ImageMath` y `from PIL.ImageMath import …`), en el sitio y en `tools/`, y que acepta el resto de Pillow.
 - Con otra versión de Pillow en el lockfile, el paso de pip-audit falla con el aviso de quitar la excepción.
 
+### Tanda 19 — Errores que enseñan el arreglo
+
+El 2026-12-22 el dueño preguntó cómo maneja el proyecto los errores, a la luz de una práctica del trabajo con agentes: que el propio proyecto diga qué falló y cómo se arregla, y que lo diga mientras se trabaja, para que quien programa, persona o agente, se corrija en el acto. Las guías consultadas coinciden en tres cosas:
+
+- **El error dice cómo se arregla.** OpenAI escribe los mensajes de sus chequeos «to inject remediation instructions into agent context» ([fuente](https://openai.com/index/harness-engineering/)). Anthropic pide errores con «specific and actionable improvements» ([fuente](https://www.anthropic.com/engineering/writing-tools-for-agents)). Django pone el arreglo en el `hint` de cada chequeo ([fuente](https://docs.djangoproject.com/en/5.2/topics/checks/)), y Rust separa el error de la ayuda y marca qué arreglo se puede aplicar sin pensarlo ([fuente](https://rustc-dev-guide.rust-lang.org/diagnostics.html)).
+- **El error llega en el acto.** Los chequeos rápidos corren «on every change, alongside the agent» ([Böckeler](https://martinfowler.com/articles/harness-engineering.html)). Los hooks de Claude Code le devuelven al agente lo que dijo el chequeo antes de que dé el trabajo por terminado ([documentación](https://code.claude.com/docs/en/hooks)).
+- **Un error que se repite se vuelve un chequeo o una guía** dentro del repositorio, y no una nota de quien lo sufrió.
+
+En ejecución, el manejo de los errores está bien, y esta tanda no lo toca:
+
+- el registro sale en JSON y redactado;
+- Sentry recibe solo lo de su lista blanca;
+- el guardia de arranque dice cómo arreglar cada problema;
+- `/readyz/` deja la causa en el registro;
+- los 15 `except Exception` registran el error, lo convierten en un mensaje o fallan cerrados.
+
+La tanda trabaja en lo que rodea al código: los mensajes, los chequeos en local, el CI y las pruebas.
+
+**El orden.** Primero va B135, porque su regla rige los mensajes que escriben los demás tickets. Después hay tres líneas, que pueden ir en paralelo:
+
+- **En local:** B136, B137 y, tras él, B138 y B139. B147 va cuando esté B136.
+- **En el CI:** B140 y, tras él, B142. B141 va cuando se quiera.
+- **En las pruebas y en el registro de operación:** B143 y B144, y B145 y B146.
+
+Coordinación:
+
+- B136, B137, B140, B142 y B147 tocan `.github/workflows/ci.yml`. Si dos van a la vez, el segundo se pone al día con `main` antes de fusionar.
+- Ninguno cambia algo a la vista del sitio, así que no llevan tablero.
+- Ninguno es imprescindible para lanzar.
+
+**Lo que queda fuera:**
+
+- las mutaciones que comprueban si las pruebas detectan un fallo, porque son otra herramienta;
+- darle a un agente acceso al registro o a Sentry de producción, porque pide una decisión del dueño sobre privacidad.
+
+Las «decisiones técnicas propuestas» de cada ticket van para el veto del dueño: si no las veta, se hacen así.
+
+#### B135 · Los mensajes de error dicen qué falló, qué protege y cómo se arregla
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** — · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- La regla 6 («Errores», en CLAUDE.md y en CONTRIBUTING.md) dice cómo se registra un error, pero no qué dice su mensaje.
+- Hay mensajes del proyecto que dicen qué falló, pero no cómo se arregla:
+  1. La prohibición de `PIL.ImageMath` (`backend/pyproject.toml:15`) dice por qué está prohibido, no qué usar en su lugar.
+  2. El nombre del contrato de import-linter (`backend/pyproject.toml:63`) es el único texto propio que se ve al romperlo. No dice que lo compartido va en `config/` o en `apps/site` (regla 1), ni que una arista nueva en `ignored_imports` pide motivo.
+  3. El `hint` de `content.E001` (`backend/apps/content/checks.py`) dice por qué importa la página legal, no cómo se crea o se publica.
+  4. Cuando la prueba de humo no entra al panel (`tools/ux/common.js:83`), no dice que cada intento fallido cuenta para el bloqueo del panel, ni cómo se levanta.
+  5. `tools/ci/defensive_headers.sh:22` dice qué cabecera falta, pero no qué protege ni dónde se pone (`infra/caddy/Caddyfile`).
+  6. `tools/vendor/update.py check` termina en un «FALLO» suelto (línea 73), sin la orden que lo arregla.
+  7. Si la prueba de humo o la de contraste no pueden ni empezar (`tools/ux/browser-smoke.js:2295`, `tools/ux/contraste.js:67`), enseñan la traza y salen con 2. No dicen las dos causas de siempre: el sitio no responde en `--base`, o falta Chrome.
+- La plantilla del PR no pregunta por los mensajes.
+
+**Alcance.**
+
+- **La regla 6** de CLAUDE.md y de CONTRIBUTING.md suma qué dice un mensaje de error que escribe el proyecto: un chequeo de Django, un guion, una guarda del CI o el mensaje de una prueba.
+  - Dice qué falló y dónde (archivo y línea, si los hay), qué protege y cómo se arregla.
+  - Si el arreglo es aflojar una guarda (una línea base, una excepción, un `nosec`, el valor esperado de una prueba), lo dice y pide el motivo. Si la guarda es de seguridad o de privacidad, se le pregunta al dueño.
+  - CONTRIBUTING.md lleva un ejemplo «Mal/Bien», como las demás reglas, con uno de los mensajes de esta lista.
+- **Los siete mensajes** de «Qué pasa», corregidos con la regla.
+- **La plantilla del PR** suma la pregunta: «Si añade o cambia un chequeo, una guarda o un error esperado, ¿su mensaje dice qué falló, qué protege y cómo se arregla?».
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- La regla separa dos clases de arreglo, como Rust. El que cambia el código se aplica. El que afloja una guarda pide motivo.
+- No se reescriben los mensajes de las herramientas de otros (ruff, ESLint, pytest). Sí se reescribe lo que el proyecto les da para decir: el mensaje de una prohibición, el nombre de un contrato, el `hint` de un chequeo.
+- Quedan fuera dos clases de texto:
+  - los que ve quien visita el sitio, que tienen sus propias reglas;
+  - los avisos del registro de operación, que son de B145 y B146.
+- El contrato de import-linter se renombra, y con él su mención en CONTRIBUTING.md («Reglas del código») y el comentario de `backend/pyproject.toml:55`.
+- El `hint` de `content.E001` lleva al panel por el camino que se ve, «Contenido › Páginas», con la dirección de la página que falta.
+
+**Hecho cuando.**
+
+- La regla está en CLAUDE.md y en CONTRIBUTING.md, y la plantilla del PR suma su pregunta.
+- Cada uno de los siete mensajes, provocado a mano, dice qué falló, qué protege y cómo se arregla. El PR copia cada uno, antes y después.
+- `test_banned_imports.py` y `test_legal_pages_protected.py` leen dos de esos mensajes. Siguen vigilando lo mismo, y si cambian, el PR dice por qué (regla 10).
+
+#### B136 · Las guardas del CI, en guiones que también corren en local
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B135 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- Dos guardas viven solo en el YAML del CI, así que no se pueden correr ni probar en local:
+  - **La de pip-audit** (`.github/workflows/ci.yml:75-89`) deja pasar el aviso de `ImageMath` mientras el lockfile fije Pillow 13.0.0 (B134). Su lógica está escrita en el mismo paso.
+  - **La de bandit** (`ci.yml:402-416`) guarda los avisos de bandit en un archivo y falla si alguno es `WARNING` o `ERROR`. En local, `bandit -r apps config -ll` («Comandos habituales» de CONTRIBUTING.md) no falla por eso. Un `nosec` que sobra pasa en local y rompe el CI: pasó en B114.
+- Las versiones de lo que el CI baja están escritas solo en sus pasos: pip-audit 2.10.1, pre-commit 4.7.0, gitleaks 8.21.2 y trivy 0.72.0. Las dos últimas llevan además la suma sha256 de su archivo. Para correrlas en local habría que copiarlas.
+
+**Alcance.**
+
+- **`tools/ci/pip_audit.py`** corre pip-audit sobre `backend/requirements-dev.txt`, con las excepciones de `tools/ci/pip_audit_exceptions.txt`.
+  - Cada excepción dice el aviso, el paquete con su versión exacta y el motivo.
+  - Si el lockfile ya no fija esa versión, el guion falla y pide quitar la excepción.
+  - Rechaza una excepción sin versión o sin motivo.
+- **`tools/ci/bandit.py`** corre bandit como el CI y falla ante un `WARNING` o un `ERROR`. El mensaje da la causa de siempre (un `nosec` que ya no hace falta, o el nombre de una regla que no existe) y cómo se arregla.
+- **`tools/ci/versions.env`** fija las versiones y las sumas. El CI lo carga en `$GITHUB_ENV` en los jobs que las usan, y `checks.py` (B137) lo lee.
+- El CI llama a los dos guiones, en vez de llevar su lógica.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Los guiones van en Python, sin dependencias, como `decision_refs.py`, y se prueban igual que él: se carga el módulo y se cambia por un doble lo que corre.
+- La excepción de Pillow pasa al archivo de excepciones, que generaliza la guarda de B134. Cada excepción caduca sola cuando cambia la versión que la justifica.
+- Las versiones van en un archivo que leen el CI y el comando local (regla 3). Dependabot tampoco las mira hoy, porque están dentro de órdenes `run:`, así que no se pierde nada.
+- pip sigue fijado donde está: `test_tool_versions.py` ya ata sus copias.
+
+**Hecho cuando.**
+
+- El CI del PR está en verde con los guiones. Una prueba comprueba que `ci.yml` ya no lleva la lógica de las guardas ni las versiones escritas.
+- Las pruebas de los guiones (`backend/tests/infra/test_ci_guards.py`), cada una con su control:
+  - una excepción cuya versión ya no está en el lockfile hace fallar a `pip_audit.py`, con el mensaje que pide quitarla; con la versión del lockfile, pasa;
+  - una excepción sin motivo se rechaza;
+  - un `WARNING` en la salida de bandit hace fallar a `bandit.py`; sin él, pasa.
+- Corridos en local con las versiones de `versions.env`, los dos dan lo mismo que en el CI.
+
+#### B137 · Un comando corre en local lo que corre el CI
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B136 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- «Antes de abrir el PR» (CLAUDE.md) pide siete órdenes, más ESLint y la prueba de humo si el cambio toca guiones, estilos o plantillas. Se corren a mano, una por una, y nada resume al final qué quedó en rojo.
+- Hay cosas que el CI corre y en local no se corren:
+  - pip-audit y gitleaks: «solo corren allí», dice CONTRIBUTING.md en «Flujo de trabajo»;
+  - la higiene de pre-commit (los espacios y el salto de línea final), porque pre-commit no está instalado ni en la máquina ni en la imagen;
+  - las pruebas que leen archivos de la raíz (`backend/tests/repo_root.py`), que se saltan en el contenedor `web` porque este monta solo `backend/`;
+  - la ida y vuelta de las migraciones, los umbrales de cobertura por módulo, `check --deploy` con el entorno del CI y trivy sobre la imagen de producción.
+- `pytest.ini` reutiliza la base de pruebas (`--reuse-db`), y eso esconde lo que siembran las migraciones. El CI la crea cada vez.
+- Medido en la máquina de desarrollo:
+
+  | Chequeo | Tiempo |
+  | --- | --- |
+  | ruff, un archivo | 0,2 s |
+  | ESLint, un archivo | 0,4 s |
+  | `decision_refs.py` | 1 s |
+  | `manage.py check` | 1,4 s |
+  | `makemigrations --check` | 1,6 s |
+  | la suite, con seis procesos | unos 6 min |
+
+**Alcance.**
+
+- **`tools/ci/checks.py`** (Python 3, sin dependencias) corre, en partes paralelas, lo que corre el CI. Funciona desde cualquier árbol, también desde una copia de `git worktree`.
+
+  | Parte | Qué corre | Job del CI |
+  | --- | --- | --- |
+  | `ruff` | `ruff check` y `ruff format --check`, en `backend/` y en `tools/` | `test` |
+  | `imports` | `lint-imports --no-cache` | `test` |
+  | `migraciones` | `makemigrations --check --dry-run`, y la ida y vuelta sobre una base nueva | `test` |
+  | `pytest` | la suite entera, con las pruebas de la raíz y una base nueva; la cobertura y sus umbrales | `test` |
+  | `deploy` | `check --deploy --fail-level WARNING` con el entorno del CI, sobre la base de `migraciones` | `test` |
+  | `pip-audit` | el guion de B136 | `test` |
+  | `bandit` | el guion de B136 | `security` |
+  | `gitleaks` | todo el historial, con `.gitleaks.toml` | `security` |
+  | `higiene` | `pre-commit run --all-files`, con lo que el CI salta | `hygiene` |
+  | `eslint` | las dos configuraciones del CI | `navegador` |
+
+- **Con `--browser`**, hace lo mismo que el job `navegador`: levanta su propio sitio con los datos de desarrollo y una cuenta del panel de clave al azar, y corre la prueba de humo y la de contraste.
+- **Con `--full`**, suma la imagen de producción: la construye, comprueba que no trae las herramientas de desarrollo y la escanea con trivy.
+- **Lo que no puede correr** (el arranque de producción tras Caddy y el respaldo) lo nombra al final, con la orden de B142 para ensayarlo.
+- **El resumen final** da cada parte en verde o en rojo, con su tiempo. De cada parte en rojo dice:
+  - qué protege;
+  - las primeras líneas del error;
+  - cómo se arregla;
+  - la orden que la repite sola, como `--only pytest`.
+
+  El registro entero de cada parte queda en una carpeta fuera del repositorio, y el resumen da su ruta.
+- **Con `--fast`**, corre en segundos lo que se puede:
+  - ruff sobre los archivos cambiados;
+  - ESLint sobre los guiones cambiados;
+  - `decision_refs.py`;
+  - `manage.py check` y `makemigrations --check`.
+- **Al salir**, el código dice el resultado: 0 si todo está en verde, 1 si algo falló y 2 si no pudo comprobar (Docker apagado, la imagen sin construir). En el último caso, dice qué falta.
+- **Si el árbol cambia mientras corre**, el resumen lo dice y no da el resultado por bueno.
+- **La documentación** nombra el comando:
+  - CLAUDE.md, en «Antes de abrir el PR»;
+  - CONTRIBUTING.md, en «Comandos habituales» y en «Flujo de trabajo»;
+  - la definición de «Hecho» de este backlog, que ya no dice que pip-audit y gitleaks solo corren en el CI. Lo dice del arranque de producción y del respaldo.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- **Todo corre en la imagen de desarrollo** (`resenas-app:dev`), con el árbol montado en solo lectura, y no en el contenedor `web`. Así se ven las pruebas de la raíz y las copias de `git worktree`.
+  - Antes de empezar, el comando comprueba que la imagen tiene las versiones del lockfile.
+  - Si no las tiene, pide `docker compose build web`.
+- **La base y Redis salen de un proyecto de Compose propio** (`resenas-checks`), con las imágenes del compose, sin puertos publicados y con las claves de ejemplo del CI.
+  - El comando nunca toca la base de desarrollo ni lee los secretos del `.env`.
+  - El proyecto queda levantado para la próxima vez, y `--stop` lo baja.
+- **pytest corre en un solo contenedor**, con `-n` según los núcleos, como en el CI. Las demás partes corren al mismo tiempo.
+- **pip-audit, pre-commit, gitleaks y trivy** se bajan en las versiones de `tools/ci/versions.env`, se verifican con su suma y se guardan en `~/.cache/resenas-checks/`, nunca dentro del repositorio.
+- **El sitio de `--browser` es propio**, no el de desarrollo: tiene los datos del CI, y una clave equivocada no bloquea la cuenta del dueño.
+- **El CI conserva sus pasos**, porque son lo que se lee cuando falla. Una prueba compara las órdenes, las versiones y los umbrales de `checks.py` con los de `ci.yml` (regla 3).
+- **`--fast` mira lo cambiado** respecto de `origin/main`, también lo que aún no está rastreado.
+
+**Hecho cuando.**
+
+- `python3 tools/ci/checks.py` da verde sobre `main`, y el PR dice cuánto tardó, también con `--browser` y con `--full`.
+- Con un error sembrado en cada parte, solo esa parte queda en rojo. El resumen dice qué protege, cómo se arregla y la orden que la repite sola. El PR lista los errores sembrados, uno por parte:
+  - un import sin usar;
+  - un import entre apps fuera de las aristas;
+  - un campo sin migración;
+  - una prueba rota;
+  - un ajuste inseguro;
+  - un `subprocess` con `shell=True`;
+  - un paquete con un aviso;
+  - un token de prueba;
+  - un archivo sin salto de línea final;
+  - un `var` en un guion.
+- `--fast` tarda menos de 5 s con un archivo cambiado.
+- Con Docker apagado, sale con 2 y dice cómo levantarlo.
+- La prueba de la relación con el CI falla si se cambia un umbral solo en `ci.yml` (control).
+
+#### B138 · Lo aprendido al fallar el CI, dentro del repositorio
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B137 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`). Unas diez trampas aparecieron al fallar el CI, y se anotaron en las notas de memoria del agente, no en el repositorio. Otra sesión, u otra persona, vuelve a caer en ellas.
+
+B137 vuelve imposibles la mayoría: la base que se reutiliza, las pruebas de la raíz, bandit, la higiene, gitleaks y trivy. Quedan estas:
+
+- `decision_refs.py` cuenta solo los archivos rastreados (`git ls-files`). Un archivo nuevo con un identificador pasa en local hasta el `git add`, y falla en el CI.
+- La tabla de §2 del backlog, sus fichas de §3 y la línea de avance se cuadran a mano, con un guion que solo tiene el agente.
+- El runner del CI pinta el panel en DejaVu Sans, más ancha que la Noto Sans de la máquina de desarrollo. Lo que depende del ancho del texto se mide distinto: pasó en B127. `tools/ux/README.md` no lo dice.
+- `docker compose exec web pytest` («Comandos habituales») hereda `--reuse-db`, y nada avisa de lo que esconde.
+- Nada pide que un fallo del CI que no se vio en local se vuelva un chequeo local.
+
+**Alcance.**
+
+- **`decision_refs.py`** cuenta también los archivos sin rastrear que Git no ignora.
+- **Una prueba cuadra el backlog** (`backend/tests/infra/test_backlog.py`):
+  - cada fila de §2 tiene su ficha en §3, con el mismo título, tamaño y lanzamiento;
+  - los números van seguidos, sin huecos ni repetidos;
+  - la línea de avance dice cuántos tickets hay, cuántos están hechos y cuántos hay de cada tamaño.
+
+  Su mensaje dice qué línea cambiar y a qué.
+- **`tools/ux/README.md`** dice cómo medir con la letra del runner: la regla CSS que se inyecta con `page.route`.
+- **CONTRIBUTING.md**, en «Comandos habituales», dice cuándo usar `--create-db`.
+- **CLAUDE.md**, en «Flujo»: si el CI falla por algo que `checks.py` no vio, el arreglo suma el chequeo local que lo habría visto.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Lo no rastreado cuenta en `decision_refs.py` porque es lo que llegaría al CI con el próximo `git add`. Siguen sin contar dos cosas:
+  - lo que excluye `.gitignore`;
+  - los `.md`, así que el documento personal de `docs/` no entra.
+- La prueba del backlog vive con las pruebas de la raíz: corre en el CI y en `checks.py`, no en el contenedor.
+- No entran las trampas del entorno del agente (`gh`, `jq`), que no son del repositorio.
+
+**Hecho cuando.**
+
+- **`decision_refs.py`**, probado con un repositorio temporal:
+  - un archivo nuevo con un identificador de ticket, sin `git add`, lo hace fallar;
+  - el mismo archivo, ignorado por `.gitignore`, no.
+- **La prueba del backlog** da verde sobre este backlog, y da rojo, con su mensaje, en cada uno de estos casos:
+  - una fila con otro tamaño que su ficha;
+  - un número que falta;
+  - un avance que no cuadra.
+- Las dos líneas nuevas de CLAUDE.md y CONTRIBUTING.md y la de `tools/ux/README.md` están.
+
+#### B139 · Los hooks de Claude Code revisan cada edición y el final del turno
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B137 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`) y en la documentación de los hooks de Claude Code:
+
+- El repositorio no tiene `.claude/settings.json`, así que no hay hooks. `.gitignore:37` ignora solo `.claude/settings.local.json`, la configuración personal.
+- Un agente se entera de su error cuando corre los chequeos a mano, o cuando falla el CI, minutos después del push.
+- Lo que ofrecen los hooks:
+  - **Tras una edición** (`PostToolUse`, con `Edit|Write`), un hook que sale con 2 le muestra al agente lo que escribió en stderr, en el mismo turno.
+  - **Al terminar el turno** (`Stop`), salir con 2 impide terminar y le da al agente el motivo. La entrada trae `stop_hook_active` cuando ya se siguió por un hook. Tras ocho bloqueos seguidos sin un paso entre medio, Claude Code deja de hacerle caso.
+  - Lo que un hook escribe al salir con 0 no lo ve el agente.
+  - El hook de edición no corre cuando un archivo cambia por una orden de la terminal. El del final del turno es la red.
+
+**Alcance.**
+
+- **`.claude/settings.json`** entra al repositorio solo con los dos hooks, en forma de lista de argumentos y con `${CLAUDE_PROJECT_DIR}`:
+  - tras `Edit|Write`: `tools/agent/after_edit.py`, con un tope de 30 s;
+  - al terminar: `tools/agent/before_stop.py`, con un tope de 120 s.
+- **`after_edit.py`** lee el archivo tocado (`tool_input.file_path`) y su árbol (`git rev-parse --show-toplevel` desde su carpeta). Según el archivo:
+  - un `.py` de `backend/` o de `tools/`: `ruff check` y `ruff format --check` de ese archivo, con la configuración de su árbol;
+  - un `.js` o un `.mjs` de los que revisa el CI: ESLint con su configuración, desde la raíz del árbol;
+  - cualquier otro: sale con 0, en silencio.
+
+  Después:
+  - Si el chequeo falla, sale con 2, con el error (archivo, línea y regla) y cómo se arregla.
+  - Si no puede comprobar, no bloquea: se lo dice al agente por `additionalContext`, con cómo arreglarlo.
+  - Anota el árbol en el estado de la sesión, para el hook del final.
+- **`before_stop.py`** toma el árbol de la sesión y los que anotó el otro hook. En cada uno con cambios sin commit, corre `checks.py --fast`. Si algo falla, sale con 2 y da el resumen como motivo.
+  - Si `stop_hook_active` llega con el mismo fallo que la vez anterior, deja terminar y se lo dice a la persona (`systemMessage`), para no dar vueltas.
+  - Si no puede comprobar, deja terminar y lo dice.
+- **CLAUDE.md** dice en una línea qué hacen los hooks y cómo se apagan en la configuración personal (`"disableAllHooks": true`).
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- **Los hooks avisan, pero no reescriben archivos.** Un archivo que cambia solo tras una edición obliga a releerlo antes de la siguiente, y ese cambio no lo decidió nadie.
+- **El del final del turno solo bloquea con cambios pendientes, y solo con chequeos de segundos.** La suite sigue en `checks.py`.
+- **ruff corre en la imagen de desarrollo**, con el árbol del archivo montado, porque no está en la máquina; tarda 0,7 s. El contenedor `web` sería más rápido, pero solo ve el árbol principal.
+- **El estado de la sesión** (qué árboles tocó) va en `${XDG_RUNTIME_DIR:-/tmp}/resenas-hooks/<session_id>.json`, fuera del repositorio.
+- **El `settings.json` del repositorio solo lleva hooks.** Los permisos y las variables siguen en la configuración personal.
+- **`MultiEdit` y `NotebookEdit` no entran:** el primero no está en la documentación, y el repositorio no tiene cuadernos.
+
+**Hecho cuando.**
+
+- Las pruebas de los dos guiones (`backend/tests/infra/test_agent_hooks.py`) usan la entrada JSON de la documentación, un repositorio temporal y ruff directo, que está en la imagen. Comprueban:
+  - un `.py` con un import sin usar: sale con 2 y da archivo, línea y regla;
+  - uno limpio, o un `.md`: sale con 0 y en silencio;
+  - en una copia de `git worktree`, se revisa con su configuración (control: una regla apagada solo en esa copia);
+  - al terminar, con un cambio que rompe `decision_refs.py`: sale con 2;
+  - al terminar, sin cambios: sale con 0 en menos de un segundo;
+  - el mismo fallo dos veces, con `stop_hook_active`: deja terminar y avisa;
+  - sin Docker: no bloquea y lo dice.
+- Se probó en una sesión real de Claude Code. El PR copia el turno en que el hook devolvió un error y el agente lo corrigió.
+
+#### B140 · El CI dice en qué archivo y línea falló, y un guion lo trae
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B135 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`) y en su CI (run 51064352861):
+
+- Solo ruff (`--output-format=github`) y la guarda de pip-audit (`ci.yml:86`) dejan una anotación, que GitHub enseña junto al archivo y la línea. No la dejan:
+  - pytest, bandit, `decision_refs.py` y ESLint. El registro de `actions/setup-node@v7` no da de alta nada que lea la salida de ESLint (no hay `add-matcher`);
+  - la prueba de humo y la de contraste;
+  - las 53 órdenes `echo "FALLO: …"` de `build-prod`, `security`, `prod-runtime` y `backup-restore`.
+- Para saber por qué falló un job hay que leer su registro. El de `navegador` tiene 753 líneas.
+- El agente espera el CI con un guion de sus notas de memoria, con el nombre del repositorio escrito a mano.
+- `gh pr checks --watch`, justo después de un push, puede leer los checks del commit anterior.
+
+**Alcance.**
+
+- **Una anotación por fallo**, con su archivo y su línea cuando los hay:
+  - **pytest:** un hook en `backend/conftest.py` (`pytest_terminal_summary`), activo solo con `GITHUB_ACTIONS=true`, deja una por prueba fallida. Lleva el archivo desde la raíz, la línea donde falló, el nombre de la prueba como título y la primera línea del error.
+  - **bandit:** `tools/ci/bandit.py` usa el formato propio de bandit (`--msg-template`) para dejar `::error file=…,line=…`.
+  - **`decision_refs.py`:** una por cada identificador nuevo.
+  - **ESLint:** un formateador propio, `tools/ux/eslint-github.js`, que el CI usa en sus dos pasadas.
+  - **La prueba de humo y la de contraste:** una por cada comprobación en rojo, con su ancho y su nombre.
+  - **Las 53 órdenes `FALLO`** pasan a `::error title=<paso>::<qué falló>. <cómo se mira o se arregla>`, con la regla de B135. Una prueba vigila que no vuelva un `echo "FALLO`.
+- **`tools/ci/watch.py <PR o SHA>`** espera el run del workflow «CI» de ese commit exacto y lo sigue.
+  - Si falla, trae de cada job en rojo sus anotaciones, por la API de check-runs, y las últimas 40 líneas del paso que falló.
+  - Sale con 0, 1 o 2, como `checks.py`.
+- **CLAUDE.md**, en «Flujo», pide después del push `python3 tools/ci/watch.py <sha>`.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Las anotaciones solo salen en el CI. En local, la salida no cambia.
+- Para pytest, un hook propio en `conftest.py`, y no el paquete `pytest-github-actions-annotate-failures`. Es una dependencia menos, y funciona con `pytest-xdist` porque corre en el proceso que reúne los resultados.
+- El formateador de ESLint es propio, porque ESLint 10 ya no trae los formatos de una línea por error, y setup-node no da de alta el suyo.
+- `watch.py` saca el repositorio de `git remote get-url origin`, y espera por SHA y no por PR, para no leer el commit anterior.
+- Las anotaciones no llevan secretos ni datos de nadie: dicen lo mismo que el registro del job, que ya es público.
+
+**Hecho cuando.**
+
+- En el PR, un commit temporal rompe a la vez cinco cosas: una prueba, una regla de bandit, la guarda de identificadores, ESLint y un paso de `prod-runtime`.
+  - Cada fallo deja su anotación con archivo y línea, y el PR enseña la lista.
+  - Después se revierte, y el CI queda en verde.
+- `watch.py`, sobre ese commit, trae las cinco anotaciones sin abrir el registro.
+- Las pruebas de `watch.py`, con respuestas de `gh` guardadas, y la de las órdenes `FALLO`, con su control.
+
+#### B141 · La prueba de humo repite una comprobación sola
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B135 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- `tools/ux/browser-smoke.js` tiene 44 comprobaciones; con sus anchos, son 78 en el CI de `main`.
+- Solo acepta `--base` (`tools/ux/common.js:17`). Para repetir una comprobación que falló hay dos caminos:
+  - correrlas todas;
+  - armar a mano una copia que filtre, como hace el agente con un guion de sus notas.
+- Cada comprobación abre su propia pestaña (`browser-smoke.js:2273-2289`), así que se puede correr sola sin cambiar lo que mide.
+- Al fallar, el resumen no dice cómo repetirla.
+
+**Alcance.**
+
+- **`--solo "<texto>"`** corre las comprobaciones cuyo nombre contiene ese texto, sin distinguir mayúsculas, y se puede repetir. Si ninguna lo contiene, sale con 2 y lista las más parecidas.
+- **`--lista`** lista los nombres.
+- **`--parte k/n`** corre una de n partes, para repartir la prueba en varios procesos a la vez. `checks.py --browser` la usa.
+- **Al final**, si algo falló, da la orden que repite solo lo que falló.
+- **`tools/ux/README.md`** lo documenta.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Se elige por el nombre, no por el número: los números cambian cuando se suma una comprobación.
+- La prueba de contraste no cambia: recorre páginas, no comprobaciones.
+
+**Hecho cuando.**
+
+- Probado a mano, y copiado en el PR:
+  - `--lista`;
+  - `--solo` con una comprobación y con dos;
+  - `--solo` con un texto que no está;
+  - `--parte 1/3`, `2/3` y `3/3`, que juntas corren las 78.
+- Con una comprobación rota a propósito, el resumen da la orden que la repite, y esa orden la corre sola.
+- El job `navegador` sigue en verde sin cambios.
+
+#### B142 · Los pasos del arranque de producción y del respaldo, ensayados en local
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B140 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- Dos jobs solo corren en el CI, y un fallo en ellos se conoce minutos después del push:
+  - **`prod-runtime`** (`ci.yml:427-658`) tiene 11 pasos. Entre ellos: el compose de producción, Caddy, las cabeceras, lo despublicado, los PDF, las subidas, la IP del cliente y el release que falla.
+  - **`backup-restore`** (`ci.yml:659` en adelante) prueba el respaldo y la restauración.
+- Para ensayarlos en local hay una receta en las notas del agente, de B93: una copia del árbol, un `.env` hecho de `ci/prod.env`, un proyecto de Compose propio, puertos en 127.0.0.1 y el `run:` de cada paso sacado del YAML.
+- Esa receta tiene una trampa peligrosa: `ci/prod.env` trae `COMPOSE_PROJECT_NAME=resenas`, el del sitio de desarrollo. Un `docker compose down -v` descuidado borraría su base.
+
+**Alcance.**
+
+- **`tools/ci/run_step.py <job> ["<paso>" …]`** corre en local los pasos de `prod-runtime` o de `backup-restore`, tal como están en `ci.yml`:
+  - arma una copia del árbol fuera del repositorio, con los cambios sin commit;
+  - le da un `.env` hecho de `ci/prod.env`, con su propio proyecto de Compose y los puertos solo en 127.0.0.1;
+  - corre cada `run:` con `bash -e`, como GitHub, con `docker compose` atado a su proyecto;
+  - sin pasos, corre el job entero;
+  - al final, dice qué pasó y cómo desarmarlo.
+- **`--desarmar`** baja solo su proyecto. Antes comprueba que todo lo que va a borrar es suyo.
+- **Se niega a correr** si el proyecto resultante es el de desarrollo.
+- **Las anotaciones** de `prod-runtime` y de `backup-restore` (B140) terminan con la orden que repite ese paso en local. `checks.py` la da para lo que no corre.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Los pasos se sacan de `ci.yml` por su sangría, sin PyYAML, que la imagen no trae. Una prueba comprueba que se encuentran todos los pasos de los dos jobs, y que cada bloque es el del YAML.
+- Lo propio de GitHub (`$GITHUB_ENV`, `$RUNNER_TEMP`) tiene su equivalente local, en una carpeta de la copia.
+- La copia y sus imágenes llevan el nombre del proyecto, para que se sepa de quién son y se borren con él.
+
+**Hecho cuando.**
+
+- `run_step.py prod-runtime` y `run_step.py backup-restore` dan verde en local, y el PR dice cuánto tardaron.
+- Sin la cabecera `X-Content-Type-Options` en el Caddyfile de la copia, el paso «Cabeceras defensivas de /media/» falla en local igual que en el CI.
+- `--desarmar` no deja contenedores, volúmenes ni imágenes de su proyecto. `docker compose ps` del sitio de desarrollo da lo mismo antes y después.
+- Las pruebas de la extracción de los pasos y de la negativa a usar el proyecto de desarrollo, cada una con su control.
+
+#### B143 · Cada prueba nueva dice qué vigila
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B135 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`), contando con `ast` las funciones de prueba de `backend/tests/`:
+
+- 741 de las 1443 pruebas no tienen docstring. Por carpeta, las que no lo tienen, sobre el total:
+
+  | Carpeta | Sin docstring |
+  | --- | --- |
+  | `content` | 162 de 221 |
+  | `site` | 157 de 343 |
+  | `config` | 140 de 299 |
+  | `media` | 68 de 111 |
+  | `static` | 39 de 160 |
+  | `devtools` | 31 de 54 |
+  | `community` | 27 de 49 |
+  | `infra` | 27 de 45 |
+  | `people` | 26 de 35 |
+  | `submissions` | 24 de 47 |
+  | `showcase` | 17 de 36 |
+  | `reviews` | 14 de 18 |
+  | `agenda` | 9 de 25 |
+
+- 679 de los 4037 `assert` llevan mensaje.
+- La regla 10 pide no copiar el valor nuevo de una prueba en rojo «sin preguntarse qué vigilaba». Sin docstring, la respuesta no está en el código.
+
+**Alcance.**
+
+- **`tools/ci/docstrings.py`** cuenta, por archivo, las pruebas sin docstring, y las compara con `tools/ci/docstrings_baseline.json`, como hace `decision_refs.py`:
+  - falla si un archivo tiene más que su línea base, o si un archivo nuevo tiene alguna. Da el archivo y la línea de cada una, y qué escribir;
+  - `--update` baja la línea base, y nunca la sube.
+- Corre en pre-commit, y por él en el job `hygiene` y en `checks.py`.
+- La regla 10 de CLAUDE.md y de CONTRIBUTING.md suma: «Cada prueba dice en su docstring qué vigila y por qué importa».
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Cuenta como prueba lo que recoge pytest: las funciones `test…` del módulo y los métodos `test…` de las clases `Test…`. Una prueba con varios casos cuenta una vez.
+- La línea base es por archivo, para que tocar un archivo no esconda una prueba nueva en otro.
+- No se exige mensaje en cada `assert`, porque pytest ya enseña los valores comparados. Se recomienda donde no puede enseñarlos: un bucle, un `any`, un booleano.
+- Las demás pruebas ganan su docstring cuando se tocan. Reescribirlas todas de una vez cuesta mucho, y muchas se explican con su nombre.
+
+**Hecho cuando.**
+
+- `docstrings.py` da verde sobre `main`, con su línea base.
+- Sus pruebas (`backend/tests/infra/test_docstrings.py`), sobre un árbol temporal, comprueban tres cosas:
+  - una prueba nueva sin docstring lo pone en rojo, con archivo, línea y qué escribir;
+  - con docstring, queda en verde;
+  - `--update` no sube la línea base.
+
+#### B144 · Las pruebas de las garantías dicen qué protegen
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B143 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`). La regla 5 pide escribir una garantía de seguridad o de privacidad como prueba, y no como comentario. Esa prueba es el único lugar donde la garantía queda escrita. En los 42 archivos que las guardan, 209 de las 367 pruebas no tienen docstring.
+
+Por archivo, las que no lo tienen, sobre el total:
+
+- **Seguridad** (22 archivos, 115 de 189):
+  - `config/`: `test_antiabuse` 3/14 · `test_envguard` 15/26 · `test_security_csp` 4/12 · `test_remote_fetch` 16/22 · `test_http_methods` 1/2 · `test_media_aislado` 1/3 · `test_error_visibility` 4/4
+  - `media/`: `test_security_uploads` 4/5 · `test_upload_limits` 6/9 · `test_protected_deletion` 5/6
+  - `people/`: `test_roles` 10/10 · `test_admin_hardening` 4/9
+  - `content/`: `test_permissions` 6/6 · `test_django_permissions` 2/2 · `test_admin_acciones_por_rol` 1/4 · `test_legal_pages_protected` 13/13 · `test_sanitize_hardening` 6/11 · `test_authored_html` 3/3
+  - `site/`: `test_search_hardening` 2/13
+  - `infra/`: `test_image_pinning` 2/5 · `test_vendored_assets` 5/8 · `test_banned_imports` 2/2
+- **Lo no publicado no se ve** (6 archivos, 28 de 51):
+  - `config/`: `test_published_querysets` 5/12 · `test_team_preview` 4/9
+  - `media/`: `test_unpublished_files` 6/7
+  - `content/`: `test_poem_recording_visibility` 1/4
+  - `site/`: `test_visibility_matrix` 10/16 · `test_feed_isolation` 2/3
+- **Privacidad** (14 archivos, 66 de 127):
+  - `config/`: `test_sentry_redaction` 3/11 · `test_log_redaccion_extra` 4/6 · `test_logging_pipeline` 5/14 · `test_smtp_rejection_log` 2/2
+  - `infra/`: `test_caddy_redaction` 2/2
+  - `media/`: `test_embed_consent` 5/13
+  - `community/`: `test_newsletter` 3/12 · `test_newsletter_consent` 5/10 · `test_panel_consent` 6/8 · `test_subscriber_lifecycle` 4/4
+  - `submissions/`: `test_retention` 7/10 · `test_purge_clock` 1/3 · `test_submission_file` 2/4
+  - `devtools/`: `test_datos_de_desarrollo` 17/28
+
+**Alcance.**
+
+- Cada una de las 209 pruebas suma un docstring de una o dos frases: qué protege, de quién, y qué pasaría si se rompiera.
+- `docstrings.py` (B143) exige cero en esos 42 archivos, que lista aparte de la línea base.
+- Un archivo nuevo de garantías se suma a esa lista, y la plantilla del PR lo pregunta.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- El docstring dice el porqué, y no repite el nombre de la prueba.
+- Solo cambian los docstrings. Si al leer una prueba se ve que no vigila lo que dice su nombre, va a los hallazgos del PR, y no se arregla aquí.
+- El PR va en tres commits, uno por grupo, para revisarlo por partes.
+
+**Hecho cuando.**
+
+- `docstrings.py` da cero en los 42 archivos, y una prueba de garantía sin docstring lo pone en rojo (control).
+- El árbol sintáctico de cada archivo, sin los docstrings, es idéntico antes y después. Lo comprueba un guion, y el PR copia su salida.
+- La suite sigue en verde.
+
+#### B145 · Códigos estables para los avisos y errores de operación
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B135 · **Tamaño:** M · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- Hay 23 llamadas de aviso o de error en `backend/apps/` y en `backend/config/`: 22 `logger.warning`, `error` o `exception`, y el aviso de `config.envguard` en `settings.py:429`.
+  - Todas son texto libre.
+  - Una búsqueda en Sentry o en el registro por su texto deja de encontrarlas en cuanto cambia una palabra.
+  - Nada ata cada una a qué hacer.
+- Los únicos códigos son los de los chequeos de Django: `content.E001` y `content.E002`.
+- El formato JSON del registro ya saca los campos extra (`config/logformat.py:66`). sentry-sdk 3.1.0 los pone en `extra`, no en las etiquetas, que son por donde se filtra.
+- `/readyz/` dice en su JSON qué comprobación falla: `database`, `broker`, `cache`, `heartbeat`, `scheduled`, `migrations` o `disk`. Su aviso en el registro (`config/health.py:155`), en cambio, es solo «readyz: <motivo>».
+
+**Alcance.**
+
+- **`config/events.py`** es el registro de los códigos: cada uno con su nivel y una línea que dice qué pasó.
+- **Cada una de las 23 llamadas** pasa `extra={"event": …}` con su código. Los propuestos, con las rutas desde `backend/`:
+
+  | Dónde | Nivel | Código |
+  | --- | --- | --- |
+  | `apps/content/services.py:67` | warning | `content.image_not_copied` |
+  | `apps/content/services.py:70` | exception | `content.image_copy_failed` |
+  | `apps/community/views.py:107` | exception | `community.confirmation_not_queued` |
+  | `apps/media/filecleanup.py:38` | exception | `media.file_not_deleted` |
+  | `apps/media/services.py:102` | warning | `media.image_unreadable` |
+  | `apps/media/services.py:157` | warning | `media.derivative_not_encoded` |
+  | `apps/media/models.py:234` | exception | `media.upload_not_cleaned` |
+  | `apps/media/models.py:243` | warning | `media.image_not_cleaned` |
+  | `apps/media/management/commands/generate_image_derivatives.py:35` | exception | `media.derivatives_failed` |
+  | `apps/site/views.py:263` | exception | `site.search_failed` |
+  | `apps/submissions/views.py:79` | warning | `submissions.attachment_missing` |
+  | `apps/submissions/management/commands/purge_stale_data.py:89` | exception | `submissions.purge_failed` |
+  | `config/cache.py:60` y `:62` | error y warning | `cache.unavailable` |
+  | `config/ratelimit.py:63` | error | `ratelimit.cache_unavailable` |
+  | `config/clientip.py:38` | warning | `clientip.bad_forwarded_for` |
+  | `config/context_processors.py:40` | warning | `static.version_missing` |
+  | `config/uncommitted_files.py:85` | exception | `files.rollback_cleanup_failed` |
+  | `config/uncommitted_files.py:90` | warning | `files.rollback_cleaned` |
+  | `config/health.py:49` | warning | `health.heartbeat_not_saved` |
+  | `config/health.py:151` | exception | `readyz.check_crashed` |
+  | `config/health.py:155` | warning | `readyz.<comprobación>`, uno por cada una de las siete |
+  | `config/settings.py:429` | warning | `envguard.weakened` |
+
+- **El registro** enseña el código: el de desarrollo, entre corchetes; el JSON, como campo `event`.
+- **En Sentry**, `sentry_before_send` copia el código a la etiqueta `event`.
+- **Una prueba** recorre con `ast` `backend/apps/` y `backend/config/`, y rechaza una llamada de aviso o de error sin un código del registro. Su mensaje da el archivo, la línea y qué añadir.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- El código va en `extra={"event": …}`, no en el texto. Así el texto puede cambiar sin romper las búsquedas ni el catálogo.
+- Los códigos van en inglés (regla 4), con la forma `<área>.<qué pasó>`, y nunca llevan datos de nadie (regla 7).
+- Solo llevan código los avisos y los errores. `info` y `debug` siguen libres.
+- Los registros de Django y de Celery no llevan código: no son del proyecto, y Sentry ya los agrupa.
+- El registro de los códigos va en `config/`, porque es transversal (regla 1).
+
+**Hecho cuando.**
+
+- Las 23 llamadas llevan su código, y la prueba de `ast` da verde. Da rojo, con su mensaje, ante una llamada sin código y ante un código que no está en el registro (controles).
+- En la prueba del registro JSON, el código sale como campo; en la del registro de desarrollo, entre corchetes.
+- En la prueba de la redacción de Sentry, con su transporte de pruebas, el código llega como etiqueta, y el evento sigue sin datos de nadie.
+
+#### B146 · El catálogo de los errores de operación
+
+**Hallazgos:** fuera de la auditoría: la consulta del dueño sobre el manejo de errores, el 2026-12-22 · **Depende de:** B145 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`):
+
+- `docs/despliegue.md` describe los tres avisos del sitio (líneas 96 a 112): «El JSON de la respuesta dice qué comprobación falla, y el log de `web`, por qué».
+- Nada dice, para cada aviso o error esperado, qué significa y qué hacer. Quien lo recibe, persona o agente, tiene que leer el código.
+
+**Alcance.**
+
+- **`docs/errores.md`** lleva una entrada por cada código de B145, con el código como título. Cada entrada dice:
+  - qué significa;
+  - la causa probable;
+  - qué hacer, con las órdenes;
+  - si es urgente.
+
+  Las siete comprobaciones de `/readyz/` tienen la suya.
+- **Una prueba** exige una entrada por cada código del registro, y un código por cada entrada (regla 3). Su mensaje dice qué añadir y dónde.
+- **`docs/despliegue.md`** lleva al catálogo desde sus avisos, y CONTRIBUTING.md lo suma a «Documentación relacionada».
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- El catálogo es para quien opera el sitio: va en castellano llano, con las órdenes listas para copiar.
+- Tres grados de urgencia: «ahora», si el sitio o los datos corren riesgo; «en el día», y «cuando se pueda».
+- El catálogo se escribe a mano. Un texto generado desde el código no diría la causa probable ni qué hacer.
+
+**Hecho cuando.**
+
+- La prueba da verde. Da rojo, con su mensaje, ante un código sin entrada y ante una entrada sin código (controles).
+- Cada entrada dice las cuatro cosas, y sus órdenes se probaron en el sitio de desarrollo.
+
+#### B147 · Los avisos de seguridad de npm detienen el CI, como los de pip
+
+**Hallazgos:** fuera de la auditoría: visto al explorar esta tanda, en el CI de `main`, el 2026-12-22 · **Depende de:** B136 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`39f5c56`) y en su CI (run 51064352861):
+
+- En el job `navegador`, `npm ci --prefix tools/ux` escribe «1 critical severity vulnerability», y el job sigue en verde. Nadie lo lee.
+- Es `cross-spawn` 7.0.6, la versión que fija `tools/ux/package-lock.json`, que llega con ESLint 10.17.0. Tiene tres avisos: GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f.
+  - Los tres son de Windows.
+  - Hay una versión que los corrige.
+- `tools/ux` solo corre en desarrollo y en el CI, en Linux, y no se despliega, así que el riesgo real es bajo. Pero el aviso pasa en silencio, y el próximo puede no ser de Windows.
+- Para Python, pip-audit detiene el CI; para npm no hay nada.
+- Dependabot pone al día `tools/ux` (`.github/dependabot.yml:90`), pero no subió `cross-spawn`, que no es una dependencia directa.
+
+**Alcance.**
+
+- `cross-spawn` sube a la versión corregida, en `tools/ux/package-lock.json`.
+- `tools/ci/npm_audit.py` corre `npm audit` sobre `tools/ux` y falla ante un aviso alto o crítico. Admite excepciones como las de pip-audit (B136): el aviso, el paquete con su versión exacta y el motivo.
+- El job `navegador` lo corre después de `npm ci`, y `checks.py` lo suma como parte.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Falla con los avisos altos y críticos. Los moderados y los bajos quedan como anotación de aviso, sin detener el CI, porque `tools/ux` no se despliega.
+- Las excepciones tienen el mismo formato y caducan igual que las de pip-audit.
+
+**Hecho cuando.**
+
+- `npm audit` sobre `tools/ux` no da avisos altos ni críticos, y el CI del PR está en verde.
+- Las pruebas del guion comprueban tres casos:
+  - un aviso crítico sin excepción lo pone en rojo, con el aviso y cómo se arregla;
+  - con su excepción y la versión exacta, queda en verde;
+  - con otra versión, queda en rojo y pide quitar la excepción.
+
 ## 4. Cobertura de los hallazgos
 
 Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda cerrado cuando todos sus tickets lo están. Si un ticket cubre solo una parte, su ficha dice cuál.
@@ -3054,7 +3723,7 @@ Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda c
 - **Dominio editorial: flujo de estados, visibilidad, permisos y admin (DOM):** DOM-1 → B17 · DOM-2 → B16 · DOM-3 → B18 · DOM-4 → B37 · DOM-5 → B39 · DOM-6 → B48
 - **Herramientas de desarrollo, datos de demostración y salud del repositorio (HER):** HER-1 → B07 · HER-2 → B07, B63 · HER-3 → B64 · HER-4 → B52 · HER-5 → B64 · HER-6 → B62 · HER-7 → B01, B62 · HER-8 → B01, B03, B41, B65
 - **Auditorías complementarias: accesibilidad y permanencia de las URL (COM):** COM-1 → B28 · COM-2 → B55 · COM-3 → B51 · COM-4 → B54 · COM-5 → B28 · COM-6 → B29 · COM-7 → B54 · COM-8 → B28 · COM-9 → B28, B29 · COM-10 → B54 · COM-11 → B56 · COM-12 → B02, B28
-- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117 · las IPv6 que el bloqueo del panel cuenta una por una, vistas en B116 → B118 · los libros en el sitio, decididos por el dueño el 2026-12-16 (C38 a C48) → B119 a B125 · la guarda de los identificadores en el código, que no reconoce los de tres cifras, vista al armar la tanda 12 → B126 · las listas del panel que no caben a 951 px, vistas en B120 → B127 · la hoja del libro en el panel, que la prueba de selectores no revisa, vista en B127 → B128 · los números bajo los pliegos de la tirada, vistos por el dueño al probarla a mano → B129 · las palabras de los sellos del cierre, que se parten, vistas al probarlos a mano con el dueño → B130 · las publicaciones en que participa una persona, que su ficha calla, y el libro ajeno que enseña como suyo, vistos por el dueño en las fichas → B131 · el editor del panel, que habla inglés, visto al poner al día TinyMCE (#388) → B132 · los enlaces sin «https://», las fotos que se pierden sin aviso y el corrector apagado, en el mismo editor, vistos en B132 → B133 · el aviso de seguridad contra `ImageMath` de Pillow 13.0.0, aún sin versión que lo corrija, visto en el CI de B133 → B134
+- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117 · las IPv6 que el bloqueo del panel cuenta una por una, vistas en B116 → B118 · los libros en el sitio, decididos por el dueño el 2026-12-16 (C38 a C48) → B119 a B125 · la guarda de los identificadores en el código, que no reconoce los de tres cifras, vista al armar la tanda 12 → B126 · las listas del panel que no caben a 951 px, vistas en B120 → B127 · la hoja del libro en el panel, que la prueba de selectores no revisa, vista en B127 → B128 · los números bajo los pliegos de la tirada, vistos por el dueño al probarla a mano → B129 · las palabras de los sellos del cierre, que se parten, vistas al probarlos a mano con el dueño → B130 · las publicaciones en que participa una persona, que su ficha calla, y el libro ajeno que enseña como suyo, vistos por el dueño en las fichas → B131 · el editor del panel, que habla inglés, visto al poner al día TinyMCE (#388) → B132 · los enlaces sin «https://», las fotos que se pierden sin aviso y el corrector apagado, en el mismo editor, vistos en B132 → B133 · el aviso de seguridad contra `ImageMath` de Pillow 13.0.0, aún sin versión que lo corrija, visto en el CI de B133 → B134 · la consulta del dueño sobre cómo maneja el proyecto los errores, el 2026-12-22 → B135 a B146 · el aviso crítico de npm que el CI calla, visto al explorarla → B147
 
 ## 5. Lo diferido
 
