@@ -473,6 +473,9 @@ class Context:
         self.downloads = threading.Lock()
         self.solo = ()
         self.repeats = {}
+        self.fast = False
+        self.lock = None
+        self.marking = threading.Lock()
 
     def host(self, log, command, cwd=ROOT, env=None):
         """Corre una orden en la máquina y escribe su salida en el registro."""
@@ -491,6 +494,12 @@ class Context:
 
     def image(self, log, command, workdir="/repo", env=None, services=False, mounts=()):
         """Corre una orden en la imagen de desarrollo, con el árbol montado en solo lectura."""
+        if self.fast and (owner := browser_running()):
+            raise CannotCheck(
+                f"otra corrida del comando está en la prueba de humo o en la de contraste ({owner}), "
+                "y un contenedor nuevo cambia la red de la máquina: Chrome cortaría lo que carga. "
+                "Vuelve a correrlo cuando termine."
+            )
         args = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}"]
         args += ["-e", "HOME=/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1"]
         args += ["-v", f"{ROOT}:/repo:ro", "-w", workdir]
@@ -503,6 +512,14 @@ class Context:
         code = self.host(log, [*args, IMAGE, *command])
         # 125 a 127 son de Docker o del intérprete de órdenes: la orden ni empezó.
         return 2 if code in (125, 126, 127) else code
+
+    def browser_starts(self):
+        """Lo anota en el candado: mientras corre el navegador, --fast no crea contenedores."""
+        with self.marking:
+            if self.lock and not self.lock.closed:
+                self.lock.write(f"; {BROWSER_PHASE}")
+                self.lock.flush()
+                self.lock = None
 
     def compose(self, log, *args, env=None):
         environment = {**os.environ, **(env or {})}
@@ -987,7 +1004,10 @@ def services_healthy():
 
 
 def preflight(ctx, parts, fast=False):
-    """Lo que hace falta antes de empezar: si falta algo, no se comprueba nada, y se dice qué."""
+    """Lo que hace falta antes de empezar: si falta algo, no se comprueba nada, y se dice qué.
+
+    Con --fast, mientras otra corrida usa el navegador, no crea contenedores: las partes que los
+    necesitan quedan sin comprobar, y lo dicen."""
     info = subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True)
     if info.returncode != 0:
         detail = info.stderr.decode(errors="replace").strip().splitlines()[-1:]
@@ -995,7 +1015,8 @@ def preflight(ctx, parts, fast=False):
             f"Docker no contesta ({' '.join(detail)}). Levántalo (`sudo systemctl start docker`, "
             "o abre Docker Desktop) y vuelve a correr el comando."
         )
-    if any(part.image for part in parts):
+    busy = fast and browser_running()
+    if any(part.image for part in parts) and not busy:
         image_is_current(ctx)
     if any(part.node for part in parts) and not shutil.which("node"):
         raise CannotCheck(
@@ -1003,7 +1024,7 @@ def preflight(ctx, parts, fast=False):
         )
     # Sin --fast, `up` también rehace la base si cambió su compose; con --fast, si ya está sana,
     # se ahorra ese tiempo.
-    if any(part.services for part in parts) and not (fast and services_healthy()):
+    if any(part.services for part in parts) and not (busy or (fast and services_healthy())):
         with open(ctx.logs / "servicios.log", "w", encoding="utf-8") as log:
             code = ctx.compose(log, "up", "-d", "--wait", "db", "redis")
         if code != 0:
@@ -1065,6 +1086,7 @@ def run_parts(ctx, parts, runners):
                     for other in parts:
                         if not other.calm:
                             finished[other.name].wait()
+                    ctx.browser_starts()
                 results[part.name] = execute(ctx, part, runners[part.name])
             result = results[part.name]
             say(f"  {result.status:<14} {part.name:<16} {duration(result.seconds)}")
@@ -1155,6 +1177,31 @@ def summarize(results, logs, elapsed, changed, fast=False, only=False):
         return 2
     say("\nTodo en verde.")
     return 0
+
+
+# Lo que añade al candado una corrida cuando empiezan la prueba de humo y la de contraste.
+BROWSER_PHASE = "corre el navegador"
+
+
+def run_in_progress():
+    """Lo que dice el candado de la corrida en marcha, o "" si no hay ninguna."""
+    try:
+        handle = (CACHE / "corriendo.lock").open("r", encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+    with handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return handle.read().strip() or "otro proceso"
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    return ""
+
+
+def browser_running():
+    """Si otra corrida está en la prueba de humo o en la de contraste, lo que dice su candado."""
+    owner = run_in_progress()
+    return owner if BROWSER_PHASE in owner else ""
 
 
 def hold_lock():
@@ -1269,6 +1316,7 @@ def main(argv=None):
         logs = prepare_logs()
         ctx = Context(logs)
         ctx.solo = tuple(args.solo or ())
+        ctx.fast, ctx.lock = args.fast, lock
         runners = fast_runners(changed_files()) if args.fast else RUNNERS
         say(f"Corren: {', '.join(part.name for part in parts)}.")
         preflight(ctx, parts, fast=args.fast)
