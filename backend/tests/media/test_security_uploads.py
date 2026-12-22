@@ -23,6 +23,11 @@ EJECUTABLES = [
 ]
 
 
+def _pdf():
+    """Un PDF de verdad, el caso de uso de los dos campos."""
+    return SimpleUploadedFile("libro.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")
+
+
 def _recording_form(upload):
     form_cls = modelform_factory(Recording, fields=["slug", "title", "kind", "file"])
     return form_cls(
@@ -60,6 +65,10 @@ def test_publication_pdf_solo_admite_pdf(name, payload):
     )
     assert not form.is_valid()
     assert "pdf" in form.errors
+    # Control: un PDF de verdad pasa el mismo formulario. Un campo que lo rechazara todo también
+    # pasaría lo de arriba, y nadie podría subir el PDF de una publicación.
+    form = form_cls(data={"slug": "p", "title": "p"}, files={"pdf": _pdf()})
+    assert form.is_valid(), form.errors.as_json()
 
 
 def test_dossier_pdf_solo_admite_pdf():
@@ -72,6 +81,9 @@ def test_dossier_pdf_solo_admite_pdf():
     )
     assert not form.is_valid()
     assert "dossier_pdf" in form.errors
+    # Control: un PDF de verdad pasa el mismo formulario, que si no rechazaría también el dossier.
+    form = form_cls(data={"name": "Reseñas"}, files={"dossier_pdf": _pdf()})
+    assert form.is_valid(), form.errors.as_json()
 
 
 def test_mediaasset_rejects_a_gif_html_polyglot():

@@ -84,7 +84,8 @@ def test_a_replaced_file_is_not_served_by_its_old_name(client):
 def test_behind_caddy_django_only_names_the_file(client, settings):
     """Tras Caddy, la vista no envía el audio: responde vacía y nombra el archivo en
     X-Accel-Redirect, para que Caddy lo lea del volumen sin ocupar un hilo de gunicorn. La
-    comprobación de publicado sigue en Django: despublicado el registro, la dirección da 404."""
+    comprobación de publicado sigue en Django: despublicado el registro, la dirección da 404 y ya
+    no nombra el archivo."""
     settings.PROTECTED_MEDIA_ACCEL = True
     recording = _recording()
     response = client.get(recording.file_url())
@@ -92,7 +93,11 @@ def test_behind_caddy_django_only_names_the_file(client, settings):
     assert response["X-Accel-Redirect"] == f"/{recording.file.name}"
     assert response.content == b""
     Recording.objects.filter(pk=recording.pk).update(published=False)
-    assert _status(client, recording.file_url()) == 404
+    hidden = client.get(recording.file_url())
+    assert hidden.status_code == 404
+    # Caddy sirve el archivo de toda respuesta con X-Accel-Redirect, sea cual sea su código: lo
+    # que protege el audio despublicado es que esa cabecera falte.
+    assert "X-Accel-Redirect" not in hidden
 
 
 def test_uploads_get_random_names():
