@@ -8,24 +8,29 @@
 #   curl -fsS -D - -o /dev/null "$URL" | tools/ci/defensive_headers.sh "<qué se sirve>"
 #
 # Lee las cabeceras de la respuesta en la entrada. Sale con 1 si falta alguna o llega con otro
-# valor, y entonces enseña las que llegaron.
+# valor, y entonces enseña las que llegaron; en el CI, deja además una anotación.
 set -uo pipefail
 [ $# -eq 1 ] || { echo "uso: curl -fsS -D - -o /dev/null URL | $0 '<qué se sirve>'"; exit 2; }
 headers="$(tr -d '\r')"
-status=0
+missing=()
 for expected in \
   "X-Content-Type-Options: nosniff" \
   "Content-Security-Policy: default-src 'none'; sandbox" \
   "Referrer-Policy: no-referrer" \
   "X-Frame-Options: DENY"; do
   grep -qiFx -- "$expected" <<<"$headers" \
-    || { echo "FALLO: $1 se sirve sin «$expected»"; status=1; }
+    || { echo "FALLO: $1 se sirve sin «$expected»"; missing+=("«$expected»"); }
 done
-if [ "$status" != 0 ]; then
+if [ ${#missing[@]} != 0 ]; then
   echo "Estas cabeceras impiden que un archivo subido se abra como una página del sitio o dentro"
   echo "de un marco, y que su dirección viaje a otros sitios. Salen de infra/caddy/Caddyfile: el"
   echo "bloque «handle_path /media/*» y el «handle_response @archivo_publicado». Llegaron estas:"
   printf '%s\n' "$headers"
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    python3 "$(dirname "$0")/annotations.py" --title "Cabeceras defensivas" \
+      "$1 se sirve sin $(IFS=,; echo "${missing[*]}" | sed 's/,/, /g').
+Estas cabeceras impiden que un archivo subido se abra como una página del sitio o dentro de un marco, y que su dirección viaje a otros sitios. Salen de infra/caddy/Caddyfile: el bloque «handle_path /media/*» y el «handle_response @archivo_publicado». Las que llegaron, en el registro del paso."
+  fi
   exit 1
 fi
 echo "OK: $1 se sirve con nosniff, la CSP de aislamiento, sin referente y sin marcos"
