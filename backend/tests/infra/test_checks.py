@@ -7,6 +7,7 @@ Leen archivos de la raíz del repositorio: en el contenedor de desarrollo, que s
 backend/, se saltan.
 """
 
+import hashlib
 import importlib.util
 import io
 import re
@@ -133,6 +134,34 @@ def test_without_docker_it_exits_2_and_says_how_to_start_it(checks, monkeypatch,
     out = capsys.readouterr().out
     assert "No se comprobó nada: Docker no contesta" in out
     assert "sudo systemctl start docker" in out
+
+
+def test_an_image_without_git_is_not_taken_as_current(checks, monkeypatch):
+    """Sin git en la imagen, las pruebas que arman un repositorio temporal se saltan, y el comando
+    daría por bueno lo que el CI rechaza en ellas: la imagen no se da por buena, y el mensaje dice
+    cómo reconstruirla."""
+    lockfile = locate("backend/requirements-dev.txt").read_text(encoding="utf-8")
+    pinned = re.findall(r"^([A-Za-z0-9][\w.-]*)==([^\s;\\]+)", lockfile, re.M)
+    freeze = "".join(f"{name}=={version}\n" for name, version in pinned)
+    inside = {}
+
+    def run(command, **kwargs):
+        if command[:3] == ["docker", "image", "inspect"]:
+            return SimpleNamespace(returncode=0, stdout="sha256:la-imagen\n")
+        return SimpleNamespace(returncode=0, stdout=inside["salida"])
+
+    monkeypatch.setattr(checks, "subprocess", SimpleNamespace(run=run))
+    checks.CACHE.mkdir(parents=True)
+    # Un sello de esta misma imagen que solo cubría el lockfile no ahorra la revisión de git.
+    digest = hashlib.sha256(lockfile.encode()).hexdigest()
+    (checks.CACHE / "imagen-al-dia.txt").write_text(f"sha256:la-imagen {digest}", encoding="utf-8")
+    inside["salida"] = freeze
+    with pytest.raises(checks.CannotCheck, match="no trae git") as problem:
+        checks.image_is_current(None)
+    assert "Reconstrúyela con `docker compose build web`" in str(problem.value)
+    # Control: con git, la misma imagen está al día.
+    inside["salida"] = freeze + "git version 2.47.3\n"
+    checks.image_is_current(None)
 
 
 @pytest.fixture

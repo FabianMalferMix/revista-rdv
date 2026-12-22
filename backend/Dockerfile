@@ -16,6 +16,11 @@ COPY requirements.txt requirements-dev.txt ./
 
 # ── Desarrollo ────────────────────────────────────────────
 FROM base AS dev
+# git, para las pruebas que arman un repositorio temporal (los hooks de Claude Code y la guarda de
+# identificadores): sin él se saltan, y tools/ci/checks.py no vería lo que el CI rechaza en ellas.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/*
 # Lockfile con hashes: instalación reproducible y verificada.
 RUN pip install --require-hashes -r requirements-dev.txt
 COPY . .

@@ -174,6 +174,8 @@ def a_repository(root):
     subprocess.run([*git, "init", "-q"], check=True)
     write(root / "tools" / "ci" / "checks.py", FAKE_CHECKS)
     shutil.copy(locate("tools/ci/decision_refs.py"), root / "tools" / "ci" / "decision_refs.py")
+    # Importa a su vecina, la que escribe las anotaciones del CI, como cuando corre en el repositorio.
+    shutil.copy(locate("tools/ci/annotations.py"), root / "tools" / "ci" / "annotations.py")
     write(root / "tools" / "ci" / "decision_refs_baseline.json", "{}\n")
     write(root / "backend" / "config" / "texto.py", "TEXTO = 1\n")
     subprocess.run([*git, "add", "."], check=True)
