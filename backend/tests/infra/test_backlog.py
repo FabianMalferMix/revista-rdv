@@ -2,8 +2,8 @@
 el mismo tamaño y el mismo lanzamiento; los números van seguidos, y la línea de avance dice cuántos
 tickets hay, cuántos están hechos y cuántos hay de cada tamaño.
 
-Antes se cuadraba a mano. Lee docs/backlog-codigo.md: en el contenedor de desarrollo, que solo
-monta backend/, se salta; la corren el CI y tools/ci/checks.py.
+Lee docs/backlog-codigo.md: en el contenedor de desarrollo, que solo monta backend/, se salta; la
+corren el CI y tools/ci/checks.py.
 """
 
 import re
