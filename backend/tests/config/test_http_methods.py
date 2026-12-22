@@ -61,6 +61,9 @@ def test_the_walk_sees_every_kind_of_route():
 
 @pytest.mark.parametrize(("url", "name"), ROUTES, ids=[url for url, _ in ROUTES])
 def test_each_route_answers_only_its_methods(client, url, name):
+    """Cada dirección fuera del panel atiende solo sus métodos: las de lectura, GET y HEAD; los
+    formularios, también POST, y el alta al boletín, solo POST. Otro método recibe un 405 con
+    Allow, para que no ejecute una vista que no lo espera y un GET no dé de alta una dirección."""
     allowed = FORMS.get(name, READ)
     for method in ["GET", "HEAD", *OTHERS]:
         response = client.generic(method, url)

@@ -39,6 +39,9 @@ def _upload(name, megabytes):
     ],
 )
 def test_each_field_has_a_cap_and_says_how_much_the_file_weighs(validator, name, cap):
+    """El audio, los PDF y las imágenes tienen cada uno su tope: justo en él, el archivo pasa, y por
+    encima, el error dice cuánto pesa y cuál es el máximo. Sin tope, una subida llenaría el disco y
+    los respaldos; sin las cifras, quien edita no sabría cuánto aligerar el archivo."""
     validator(_upload(name, cap))  # justo en el tope, pasa
     with pytest.raises(ValidationError) as error:
         validator(_upload(name, cap + 5))
@@ -46,12 +49,17 @@ def test_each_field_has_a_cap_and_says_how_much_the_file_weighs(validator, name,
 
 
 def test_a_stored_file_is_not_measured_again():
+    """Un archivo ya guardado no se vuelve a medir, aunque pase del tope: editar el resto de la
+    ficha, como el título, no depende de él."""
     stored = _upload("lectura.mp3", validators.MAX_AUDIO_MB + 5)
     stored._committed = True
     validators.validate_audio_size(stored)
 
 
 def test_recordings_take_audio_and_send_video_to_a_link():
+    """Un vídeo no se sube como registro: el error lleva a «Enlace para incrustar», porque los
+    vídeos no se alojan; ocupan disco, respaldo y un proceso del servidor mientras suben. El audio
+    pasa."""
     validators.validate_audio_extension(_upload("lectura.mp3", 1))
     with pytest.raises(ValidationError) as error:
         validators.validate_audio_extension(_upload("recital.mp4", 1))
@@ -59,6 +67,9 @@ def test_recordings_take_audio_and_send_video_to_a_link():
 
 
 def test_the_panel_shows_the_size_error_instead_of_saving(client, editor, monkeypatch):
+    """Con una cuenta de edición, un audio que pasa del tope no crea el registro y el formulario
+    vuelve con el mensaje: el tope se cumple al guardar en el panel, y quien sube sabe por qué no se
+    guardó."""
     client.force_login(editor)
     monkeypatch.setattr(validators.validate_audio_size, "megabytes", 0.001)
     data = {"title": "Lectura", "slug": "lectura", "kind": "audio", "position": 0}
@@ -103,6 +114,9 @@ def test_an_event_with_forty_photos_is_saved(client, editor):
 
 
 def test_the_public_form_help_comes_from_its_limits(client):
+    """La ayuda del formulario público de propuestas nombra los formatos y el tope que el formulario
+    comprueba, con los mismos valores: si se escribieran aparte, quien envía una propuesta leería
+    unos límites y se le aplicarían otros."""
     html = client.get(reverse("submissions:submit")).content.decode()
     for extension in ALLOWED_EXTENSIONS:
         assert extension.upper() in html
@@ -127,6 +141,9 @@ def test_caddy_lets_the_panel_reach_the_form_error():
 
 
 def test_caddy_lets_the_public_form_reach_its_error():
+    """El límite de Caddy fuera del panel pasa del tope del formulario público, para que quien se
+    pase lea el mensaje del formulario y no un 413 sin cuerpo, y queda por debajo del límite del
+    panel: a quien escribe sin cuenta, el borde le admite un cuerpo menor que a quien edita."""
     public = _caddy_limit("fuera_del_panel")
     assert MAX_FILE_MB < public < _caddy_limit("panel")
 

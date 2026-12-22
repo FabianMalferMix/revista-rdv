@@ -40,6 +40,9 @@ def test_byte_nul_no_provoca_un_500(client):
 
 
 def test_byte_nul_intercalado_tampoco_rompe(client):
+    """Un byte NUL en medio de una palabra (`umb%00ral`) tampoco da un 500, sino la página:
+    PostgreSQL no admite NUL en un texto, y sin eso cualquiera provocaría errores del servidor a
+    voluntad."""
     make_article(title="Umbral", status="published")
     resp = client.get(BUSCAR, {"q": "umb\x00ral"})
     assert resp.status_code == 200
@@ -243,6 +246,8 @@ def test_head_counts_towards_the_search_limit(client, frozen_rate_limit_window):
 
 
 def test_search_only_answers_safe_methods(client):
+    """La búsqueda, que solo lee, responde a GET y rechaza un POST con un 405: sin esa guarda, la
+    vista más cara del sitio atendería cualquier método que le llegara."""
     assert client.get(BUSCAR, {"q": "umbral"}).status_code == 200
     assert client.post(BUSCAR, {"q": "umbral"}).status_code == 405
 

@@ -30,6 +30,9 @@ def _target(lib):
 
 
 def test_the_tree_is_exactly_the_manifest():
+    """`static/vendor` tiene exactamente los archivos del manifiesto, ni uno más ni uno menos, cada
+    uno con su sha256: si no, un archivo cambiado o añadido a mano se serviría desde el propio
+    origen, que la CSP deja pasar, sin la verificación contra npm."""
     declared = {
         _target(lib) + relative: sha
         for lib in MANIFEST.values()
@@ -45,6 +48,9 @@ def test_the_tree_is_exactly_the_manifest():
 
 
 def test_the_declared_versions_are_the_ones_inside_the_bundles():
+    """La versión que el manifiesto declara de htmx y de TinyMCE es la que llevan dentro sus
+    archivos: con ella se cotejan los avisos de seguridad, y si no coincidiera, se podría servir una
+    versión vulnerable declarando una corregida."""
     htmx = (VENDOR / _target(MANIFEST["htmx"]) / "htmx.min.js").read_bytes()
     assert re.search(rb'"(\d+\.\d+\.\d+)"', htmx).group(1).decode() == MANIFEST["htmx"]["version"]
     tinymce = (VENDOR / _target(MANIFEST["tinymce"]) / "tinymce.min.js").read_bytes()
@@ -73,16 +79,25 @@ def test_htmx_esta_al_dia_en_su_linea_2_0():
 
 
 def test_dependabot_watches_the_vendored_versions():
+    """`package.json`, que no se instala y que vigila Dependabot, pide exactamente las versiones del
+    manifiesto: pip-audit y trivy no ven lo vendorizado, y si Dependabot vigilara otra versión,
+    nadie avisaría de un arreglo de seguridad."""
     package = json.loads((VENDOR / "package.json").read_text("utf-8"))
     assert package["dependencies"] == {lib["package"]: lib["version"] for lib in MANIFEST.values()}
 
 
 def test_the_tinymce_url_carries_its_version():
+    """La carpeta de TinyMCE, que se sirve sin hash, lleva su versión en la dirección, y el editor
+    del panel carga `tinymce.min.js` de ella: al actualizarlo cambia la URL, y ningún navegador
+    sigue con la copia vieja en su caché."""
     assert TINYMCE_DIR == f"vendor/tinymce-{MANIFEST['tinymce']['version']}/"
     assert f"{TINYMCE_DIR}tinymce.min.js" in str(RichTextWidget().media)
 
 
 def test_every_plugin_the_editor_asks_for_is_vendored():
+    """Cada plugin que pide `richtext_init.js`, y el tema y el modelo que TinyMCE carga por su
+    cuenta, están en el manifiesto: todo el código del editor sale de lo vendorizado y verificado, y
+    si faltara uno, el panel lo pediría y recibiría un 404."""
     init = (STATIC / "admin" / "richtext_init.js").read_text("utf-8")
     plugins = re.search(r'plugins:\s*"([^"]+)"', init).group(1).split()
     assert plugins

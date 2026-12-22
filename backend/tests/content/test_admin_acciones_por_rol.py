@@ -36,6 +36,9 @@ def _ofrecidas(client, modelo):
 
 
 def test_al_autor_solo_le_queda_enviar_a_revision(client, autor):
+    """En la lista de textos del panel, el desplegable de acciones de una autora ofrece «Enviar a
+    revisión» y ninguna transición reservada a la editora: si las ofreciera, elegir varias piezas y
+    «Publicar» le devolvería un aviso de rechazo por cada una."""
     make_article(owner=autor)
     client.force_login(autor)
     acciones = _ofrecidas(client, "article")

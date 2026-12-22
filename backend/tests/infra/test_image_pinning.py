@@ -41,6 +41,9 @@ def _leer(relativa):
 
 @pytest.mark.parametrize("relativa", DOCKERFILES)
 def test_las_imagenes_base_van_por_digest(relativa):
+    """Cada `FROM` de los Dockerfile que nombra una imagen de un registro (con `:` o `/`; las etapas
+    internas no) va fijado por digest: una etiqueta es mutable, y la construcción podría traer otra
+    imagen sin que nadie lo notara."""
     for imagen in _FROM.findall(_leer(relativa)):
         # Los stages internos (`FROM base AS dev`) no son imágenes remotas.
         if "/" not in imagen and ":" not in imagen:
@@ -50,6 +53,9 @@ def test_las_imagenes_base_van_por_digest(relativa):
 
 @pytest.mark.parametrize("relativa", COMPOSES)
 def test_las_imagenes_de_compose_van_por_digest(relativa):
+    """Cada `image:` de los compose va fijada por digest, salvo la que construye el propio compose
+    (`resenas-app`) y las que vienen de una variable: con una etiqueta, el despliegue podría
+    arrancar otra imagen que la probada."""
     for imagen in _IMAGE.findall(_leer(relativa)):
         if imagen.startswith("$") or imagen.startswith(OWN_IMAGE):
             continue

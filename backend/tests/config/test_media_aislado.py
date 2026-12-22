@@ -32,6 +32,9 @@ def test_el_almacen_privado_apunta_al_temporal_del_test(tmp_path):
 
 
 def test_un_adjunto_no_aterriza_en_la_carpeta_privada_real(tmp_path):
+    """El adjunto de un envío creado en una prueba se guarda en el temporal de esa prueba, y fuera
+    de los medios públicos, que se sirven por HTTP: sin la fixture que reapunta el almacén privado,
+    cada corrida de la suite dejaría sus adjuntos en la carpeta privada real del contenedor."""
     envio = Submission.objects.create(
         author_name="Quien Sea",
         author_email="quien@example.com",

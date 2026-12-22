@@ -57,6 +57,9 @@ def _policy(response):
 
 @pytest.mark.django_db
 def test_sets_enforcing_header_by_default(client):
+    """La portada lleva la política en vigor, no en modo de informe, que no bloquea nada. Con sus
+    directivas, lo que se inyecte en la página no ejecuta guiones de otro origen ni en línea sin el
+    nonce, no envía formularios a otro sitio, y ninguna página puede enmarcar la portada."""
     response = client.get(reverse("site:home"))
     assert response.status_code == 200
     assert CSP_RO not in response
@@ -112,6 +115,9 @@ def test_no_nonce_when_template_does_not_use_it(client, name):
 
 @pytest.mark.urls(__name__)
 def test_does_not_override_upstream_policy(client):
+    """Una respuesta que trae su propia política y su Permissions-Policy las conserva: el middleware
+    no las pisa con las generales. Si las pisara, una vista que se protege más que el resto, como
+    esta con `default-src 'none'`, quedaría con la política general, más permisiva."""
     response = client.get("/politica-propia/")
     assert response.status_code == 200
     assert response[CSP] == "default-src 'none'"
@@ -174,6 +180,9 @@ def test_no_static_document_carries_scripts():
 
 @pytest.mark.django_db
 def test_home_carries_csp_and_selfhosts_htmx(client):
+    """La portada, con su política, carga htmx del propio sitio y no de un CDN: así `script-src` se
+    queda en `'self'`, y el navegador de quien visita no se conecta a un tercero, que además podría
+    cambiar el guion que corre en el sitio."""
     resp = client.get(reverse("site:home"))
     assert resp.status_code == 200
     assert CSP in resp
@@ -216,6 +225,9 @@ def test_article_detail_jsonld_carries_matching_nonce(client):
 
 
 def test_admin_article_add_selfhosts_tinymce(admin_client):
+    """El editor del panel carga TinyMCE del propio sitio, no de un CDN, y la página lleva la
+    política: en el panel, un guion ajeno correría con la sesión de quien edita y podría publicar o
+    borrar en su nombre."""
     resp = admin_client.get(reverse("admin:content_article_add"))
     assert resp.status_code == 200
     assert f"{TINYMCE_DIR}tinymce.min.js".encode() in resp.content

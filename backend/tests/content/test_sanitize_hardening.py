@@ -36,6 +36,9 @@ VECTORES = [
 
 @pytest.mark.parametrize(("entrada", "prohibido"), VECTORES)
 def test_el_saneo_elimina_los_vectores_peligrosos(entrada, prohibido):
+    """Ningún vector clásico de XSS sobrevive a `clean_html` (esquemas `javascript:` o `data:`,
+    atributos `on…`, scripts, marcos, formularios, objetos, un `style` que tape la página): si
+    alguno pasara, un cuerpo guardado ejecutaría código en el navegador de quien lo lee."""
     salida = clean_html(entrada)
     assert prohibido.lower() not in salida.lower(), f"sobrevivió {prohibido!r} en {salida!r}"
 
@@ -55,23 +58,33 @@ def test_los_esquemas_permitidos_son_explicitos():
 
 @pytest.mark.parametrize("esquema", ["ssh://host/x", "magnet:?xt=urn:btih:abc", "sms:+56900000"])
 def test_los_esquemas_exoticos_se_descartan(esquema):
+    """Un enlace con un esquema fuera de la lista (`ssh:`, `magnet:`, `sms:`) conserva su texto y
+    pierde el destino: si lo conservara, un texto podría abrir otras aplicaciones en el dispositivo
+    de quien lee."""
     salida = clean_html(f'<a href="{esquema}">x</a>')
     assert "x</a>" in salida  # control: el enlace queda, sin su destino
     assert "href=" not in salida
 
 
 def test_mailto_links_are_allowed():
+    """El esquema `mailto:` sobrevive al saneo: los textos y las páginas dan correos de contacto,
+    que sin él perderían su enlace."""
     salida = clean_html('<a href="mailto:hola@ejemplo.cl">escríbenos</a>')
     assert "mailto:hola@ejemplo.cl" in salida
 
 
 def test_el_saneo_es_idempotente():
+    """Sanear lo ya saneado no lo cambia: el cuerpo se sanea al guardarlo y otra vez al pintarlo, y
+    si cada pasada lo alterara, quien lee no vería lo que se guardó."""
     sucio = '<p>Hola<script>alert(1)</script> <a href="https://x">y</a></p>'
     una = clean_html(sucio)
     assert clean_html(una) == una
 
 
 def test_los_enlaces_salen_con_rel_defensivo():
+    """Cada enlace del HTML de autor sale con `nofollow`, `noopener` y `noreferrer`: el sitio
+    enlazado no recibe de qué página llega quien lee ni acceso a su pestaña, y un enlace colado no
+    se lleva la reputación del sitio."""
     salida = clean_html('<a href="https://externo.example">x</a>')
     for token in ("nofollow", "noopener", "noreferrer"):
         assert token in salida
@@ -112,6 +125,9 @@ def test_el_saneo_se_aplica_al_guardar_el_modelo():
 
 @pytest.mark.django_db
 def test_sanitizer_keeps_allowed_formatting():
+    """Control del saneo: un texto guardado conserva la negrita y el enlace permitidos. Si la lista
+    blanca se estrechara de más, las pruebas de los vectores seguirían pasando mientras el saneo
+    borra el formato real de los textos."""
     article = make_article(
         body='<p><strong>Negrita</strong> y <a href="https://x.cl">enlace</a>.</p>'
     )

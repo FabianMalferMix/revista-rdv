@@ -50,6 +50,9 @@ def ruff(source, where):
 @pytest.mark.parametrize("where", ["sitio", "tools"])
 @pytest.mark.parametrize("source", IMAGEMATH.values(), ids=IMAGEMATH.keys())
 def test_ruff_rejects_imagemath(source, where):
+    """ruff rechaza ImageMath de cualquiera de las cuatro maneras de usarlo (`import`, `from`, desde
+    el módulo o como atributo), en el sitio y en tools/: pip-audit deja pasar su aviso de Pillow
+    porque nada lo usa, y un uso nuevo quedaría expuesto sin que nada lo dijera."""
     result = ruff(source, where)
     assert result.returncode == 1
     assert "TID251 `PIL.ImageMath` is banned" in result.stdout, result.stdout + result.stderr
@@ -57,5 +60,8 @@ def test_ruff_rejects_imagemath(source, where):
 
 @pytest.mark.parametrize("where", ["sitio", "tools"])
 def test_ruff_accepts_the_rest_of_pillow(where):
+    """Control de la anterior: el código que usa el resto de Pillow (`Image`, `ImageOps`) pasa ruff
+    en el sitio y en tools/. Sin él, una prohibición que lo rechazara todo pasaría también la
+    anterior, y frenaría el trabajo con imágenes del sitio."""
     result = ruff(REST_OF_PILLOW, where)
     assert result.returncode == 0, result.stdout + result.stderr
