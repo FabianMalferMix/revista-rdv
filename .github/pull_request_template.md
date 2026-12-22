@@ -14,6 +14,7 @@ Cuenta en prosa qué cambia y por qué: es lo que ya no va en los comentarios de
 - [ ] Las pruebas nuevas comprueban comportamiento, y ninguna copia un literal de CSS o de JS.
 - [ ] Si hay una migración de datos, tiene prueba, y el código anterior sigue funcionando mientras se despliega.
 - [ ] Si toca algo que sale del sistema (logs, Sentry, exportaciones, archivos servidos), aquí se dice qué datos viajan ahora.
+- [ ] Si añade o cambia un chequeo, una guarda o un error esperado, su mensaje dice qué falló, qué protege y cómo se arregla; si el arreglo afloja una guarda, lo dice y pide el motivo.
 - [ ] Se probó también con `DEBUG=0`, en la vista previa de producción, y no solo en desarrollo.
 - [ ] Si cambia algo a la vista, el dueño lo vio y lo aprobó.
 - [ ] «Estado» y el avance del backlog están actualizados.

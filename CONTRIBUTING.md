@@ -145,7 +145,9 @@ vigente más cercano y no se agrava la deuda.
      `{% if %}` o `{% firstof %}`, nunca con `|default`, que con `string_if_invalid` hace fallar
      la suite (`tests/site/test_partial_contracts.py`).
    - Las apps se importan solo por las aristas de hoy: `lint-imports --no-cache` (el contrato, en
-     `backend/pyproject.toml`) falla ante un import nuevo entre dos apps que no se importaban.
+     `backend/pyproject.toml`) falla ante un import nuevo entre dos apps que no se importaban. Lo
+     que dos apps comparten va en `config/` o en `apps/site/`; una arista nueva en
+     `ignored_imports` afloja la guarda, y el PR dice por qué.
 
    Bien: `perform_transition` (`apps/content/workflow.py`) concentra los cambios de estado
    editorial, con su bloqueo y su bitácora. Mal: una vista que cambia el estado y guarda por su
@@ -184,6 +186,15 @@ vigente más cercano y no se agrava la deuda.
    proceso solo declara éxito cuando lo verificó. Mal: en `infra/backup/backup.sh`,
    `tar … 2>/dev/null || echo "(media vacío)"` convierte cualquier fallo en «vacío», y el respaldo
    informa éxito.
+
+   Un mensaje de error que escribe el proyecto (un chequeo de Django, un guion, una guarda del CI,
+   el mensaje de una prueba) dice qué falló y dónde, qué protege y cómo se arregla. Si el arreglo
+   afloja una guarda (una línea base, una excepción, un `nosec`, el valor esperado de una prueba),
+   el mensaje lo dice y pide el motivo; si la guarda es de seguridad o de privacidad, se le
+   pregunta al dueño. Bien: `content.E001` (`apps/content/checks.py`) dice qué página legal falta,
+   que el pie y los formularios enlazan a ella y la orden que la crea con su texto vigente, y su
+   prueba corre esa misma orden. Mal: un guion que termina en «FALLO» a secas, y obliga a leer su
+   código para saber qué arreglar.
 7. **Lo que sale del sistema.** Exportaciones, logs, Sentry y archivos servidos llevan listas
    blancas por fila y por campo, y a las tareas se les pasan identificadores, no datos personales.
    Bien: `datos_de_desarrollo exportar` declara qué filas y qué campos de cada modelo viajan, y un

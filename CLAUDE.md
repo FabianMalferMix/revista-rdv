@@ -29,6 +29,8 @@ Sitio del colectivo de poesía Repitentes del Verso: Django 5.2 LTS, htmx, Postg
    - Nada de `except Exception: return` sin registro: lo esperado, `logger.warning`; lo inesperado, `logger.exception`.
    - Los controles de privacidad fallan cerrados.
    - Un proceso solo declara éxito cuando lo verificó.
+   - Un mensaje de error que escribe el proyecto (un chequeo, un guion, una guarda del CI, el mensaje de una prueba) dice qué falló y dónde, qué protege y cómo se arregla.
+   - Si el arreglo afloja una guarda (una línea base, una excepción, un `nosec`, el valor esperado de una prueba), el mensaje lo dice y pide el motivo. Si la guarda es de seguridad o de privacidad, se le pregunta al dueño.
 7. **Lo que sale del sistema.** Exportaciones, logs, Sentry y archivos servidos, con listas blancas por fila y por campo. A las tareas se les pasan identificadores, no datos personales.
 8. **URL públicas.**
    - Son permanentes: renombrar una ruta exige dejar la vieja con `RedirectView(permanent=True)`.

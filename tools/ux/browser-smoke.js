@@ -15,9 +15,19 @@
 // Usa playwright-core con el Chrome del sistema (variable CHROME para otra ruta) y las páginas
 // de pages.txt, las mismas que mide capture.js. Al panel entra con la cuenta que dicen
 // DJANGO_SUPERUSER_USERNAME y DJANGO_SUPERUSER_PASSWORD; sin ellas, las comprobaciones del panel
-// fallan. Sale con 1 si falla alguna comprobación.
+// fallan. Sale con 1 si falla alguna comprobación, y con 2 si no pudo medir: el sitio no contesta
+// o no hay Chrome.
 const { chromium } = require('playwright-core');
-const { CHROME, enterPanel, measureList, panelLists, readPages, siteBase } = require('./common');
+const {
+  CHROME,
+  cannotRun,
+  enterPanel,
+  measureList,
+  panelLists,
+  readPages,
+  requireSite,
+  siteBase,
+} = require('./common');
 
 const BASE = siteBase(process.argv.slice(2));
 const ORIGIN = new URL(BASE).origin;
@@ -2267,6 +2277,7 @@ const CHECKS = [
 ];
 
 (async () => {
+  await requireSite(BASE);
   const browser = await chromium.launch({ executablePath: CHROME });
   let failures = 0;
   let total = 0;
@@ -2291,7 +2302,4 @@ const CHECKS = [
   await browser.close();
   console.log(`\n${total - failures} de ${total} comprobaciones en verde.`);
   process.exit(failures ? 1 : 0);
-})().catch((error) => {
-  console.error(error);
-  process.exit(2);
-});
+})().catch(cannotRun);

@@ -10,10 +10,11 @@
 // Sale con 1 si axe encuentra algún texto bajo el mínimo, o si una página no responde 200 o no
 // le da nada que medir. Lo que axe deja «por revisar» (texto sobre una imagen o un degradado,
 // letras sueltas) no cuenta como fallo. Se mide con «reducir movimiento», para que ninguna
-// animación deje un texto a medio pintar.
+// animación deje un texto a medio pintar. Sale con 2 si no pudo medir: el sitio no contesta o no
+// hay Chrome.
 const { chromium } = require('playwright-core');
 const fs = require('fs');
-const { CHROME, readPages, siteBase } = require('./common');
+const { CHROME, cannotRun, readPages, requireSite, siteBase } = require('./common');
 
 const BASE = siteBase(process.argv.slice(2));
 // El guion de axe se evalúa por el protocolo del navegador: la CSP del sitio no admite scripts en
@@ -28,6 +29,7 @@ const WINDOWS = {
 const PAGES = readPages().map((page) => page.route);
 
 (async () => {
+  await requireSite(BASE);
   const browser = await chromium.launch({ executablePath: CHROME });
   const failures = [];
   let measured = 0;
@@ -63,7 +65,4 @@ const PAGES = readPages().map((page) => page.route);
   const pages = PAGES.length * Object.keys(WINDOWS).length;
   console.log(`\n${pages} páginas medidas, ${measured} textos con contraste suficiente, ${failures.length} problemas.`);
   process.exit(failures.length ? 1 : 0);
-})().catch((error) => {
-  console.error(error);
-  process.exit(2);
-});
+})().catch(cannotRun);

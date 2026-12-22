@@ -12,7 +12,7 @@ ignore = ["E501"]  # el largo de línea lo gestiona el formateador
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # ImageMath evalúa expresiones sobre los píxeles y ya tuvo varios avisos de seguridad: el sitio no
 # lo usa.
-"PIL.ImageMath".msg = "El sitio no usa ImageMath, el módulo de Pillow que evalúa expresiones."
+"PIL.ImageMath".msg = "ImageMath evalúa expresiones, y ya tuvo avisos de ejecución de código. Para operar con los píxeles usa Image.point, ImageChops o ImageOps. Si de verdad hace falta, pregúntale al dueño antes de quitar esta prohibición de backend/pyproject.toml."
 
 [tool.ruff.lint.per-file-ignores]
 # Una prueba importa arriba lo que usa, a la vista. Fuera de tests/, un import dentro de una
@@ -103,4 +103,4 @@ ignored_imports = [
 broken_contract_guidance = """\
 Un import nuevo entre dos apps que no se importaban. Lo que usan varias apps va en apps/site/ o \
 en config/; si la arista hace falta de verdad, se añade a ignored_imports en \
-backend/pyproject.toml."""
+backend/pyproject.toml, y como eso afloja la guarda, el PR dice por qué."""
