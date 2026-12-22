@@ -26,12 +26,27 @@ import subprocess
 import sys
 from pathlib import Path
 
+from annotations import annotation, in_ci
+
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name("docstrings_baseline.json")
 TESTS = "backend/tests"
 EXAMPLE = '''\
     def test_a_draft_is_not_in_the_feed(client):
         """Un borrador no sale en el feed: si saliera, cualquiera leería un texto sin publicar."""'''
+
+
+def annotate(path, line, name, count, allowed):
+    """En el CI, la anotación de una prueba sin docstring de un archivo que pasó su línea base,
+    junto a su línea."""
+    if in_ci():
+        message = (
+            f"{name} no dice en su docstring qué vigila. En este archivo, sin docstring: {count} "
+            f"(la línea base admite {allowed}). Escríbele, como primera línea, una o dos frases: "
+            "qué comprueba y qué se rompería si fallara.\nEn local lo repite "
+            "python3 tools/ci/docstrings.py."
+        )
+        print(annotation(message, file=path, line=line, title="Prueba sin docstring"))
 
 
 class CannotCount(Exception):
@@ -122,6 +137,7 @@ def main(argv=None):
                 )
                 for line, name in missing[path]:
                     print(f"  {path}:{line}: {name}")
+                    annotate(path, line, name, count, baseline.get(path, 0))
             print(
                 "\nEscribe en cada una, como primera línea, una o dos frases: qué comprueba y qué "
                 f"se rompería si fallara. Por ejemplo:\n{EXAMPLE}\n\nSi el archivo solo se "

@@ -71,6 +71,28 @@ def test_a_new_test_without_a_docstring_fails_and_says_where_and_what_to_write(g
     assert capsys.readouterr().out == ""
 
 
+def test_in_the_ci_each_test_without_a_docstring_is_an_annotation_on_its_line(
+    guard, capsys, monkeypatch
+):
+    """GitHub la enseña junto a la línea de la prueba: quien abre el PR ve cuál es sin leer el
+    registro."""
+    files = {FILE: f"{DOCUMENTED}\n\n{UNDOCUMENTED}"}
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert guard(files, {}) == 1
+    annotations = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::")]
+    assert annotations == [
+        f"::error file={FILE},line=6,title=Prueba sin docstring::test_the_cover_links_to_the_"
+        "catalogue no dice en su docstring qué vigila. En este archivo, sin docstring: 1 (la "
+        "línea base admite 0). Escríbele, como primera línea, una o dos frases: qué comprueba y "
+        "qué se rompería si fallara.%0AEn local lo repite python3 tools/ci/docstrings.py."
+    ]
+    # Control: en local, la misma prueba falla igual, sin anotación.
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert guard(files, {}) == 1
+    out = capsys.readouterr().out
+    assert f"{FILE}:6: test_the_cover_links_to_the_catalogue" in out and "::error" not in out
+
+
 def test_the_old_tests_pass_while_they_stay_in_the_baseline(guard, capsys):
     """Las que ya estaban sin docstring no paran el trabajo: ganan el suyo cuando se tocan."""
     assert guard({FILE: UNDOCUMENTED}, {FILE: 1}) == 0
