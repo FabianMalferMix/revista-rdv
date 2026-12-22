@@ -273,12 +273,13 @@ PARTS = {
             "higiene",
             "hygiene",
             "los espacios al final, el salto de línea final, el YAML, los archivos de más de 2 MB, "
-            "la sintaxis de los guiones y los identificadores de decisión en el código",
+            "la sintaxis de los guiones, los identificadores de decisión en el código y que cada "
+            "prueba nueva diga en su docstring qué vigila",
             "El diff del registro dice qué cambiar. `pre-commit install` hace que los ganchos lo "
             "arreglen solos en cada commit.",
             node=True,
             excerpt=r"Failed|- hook id|- files were modified|^\+|^-[^-]|Identificadores|"
-            r"\(la línea base",
+            r"\(la línea base|sin docstring|^  backend/tests/",
         ),
         Part(
             "eslint",
@@ -383,6 +384,13 @@ FAST_PARTS = {
             "hygiene",
             "que la historia de las decisiones y los tickets vaya en el commit y no en el código",
             "El mensaje de tools/ci/decision_refs.py, arriba, dice dónde están.",
+            excerpt=r".",
+        ),
+        Part(
+            "docstrings",
+            "hygiene",
+            "que cada prueba nueva diga en su docstring qué vigila y por qué importa",
+            "El mensaje de tools/ci/docstrings.py, arriba, dice qué pruebas son y qué escribir.",
             excerpt=r".",
         ),
         Part(
@@ -945,6 +953,7 @@ def fast_runners(files):
         "identificadores": lambda ctx, log: ctx.host(
             log, [sys.executable, CI / "decision_refs.py"]
         ),
+        "docstrings": lambda ctx, log: ctx.host(log, [sys.executable, CI / "docstrings.py"]),
         "django": lambda ctx, log: ctx.image(
             log, ["python", "-c", FAST_DJANGO], workdir="/repo/backend", env=env, services=True
         ),

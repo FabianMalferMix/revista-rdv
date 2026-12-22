@@ -127,12 +127,13 @@ correr donde esté instalado `backend/requirements-dev.txt`. En los guiones de P
 ruff lee `tools/ruff.toml`, que extiende la configuración de `backend/pyproject.toml`: las mismas
 reglas y el mismo ancho, 100. Además de ruff y gitleaks, los ganchos revisan la higiene de los
 archivos (espacios, YAML y archivos de más de 2 MB), la sintaxis de los guiones de
-`backend/static/js/` (`node --check`) y los identificadores de decisión en el código. El CI los
-corre todos en el job `hygiene`, salvo ruff y gitleaks, que tienen sus propios jobs.
-`tools/ci/checks.py` los corre igual, con un pre-commit propio en `~/.cache/resenas-checks/`, sin
-instalarlo. El recuento de identificadores se corre también solo, con
-`python3 tools/ci/decision_refs.py`: su línea base (`tools/ci/decision_refs_baseline.json`) solo
-puede bajar, y tras quitar alguno se baja con `--update`.
+`backend/static/js/` (`node --check`), los identificadores de decisión en el código y las
+pruebas nuevas sin docstring. El CI los corre todos en el job `hygiene`, salvo ruff y gitleaks,
+que tienen sus propios jobs. `tools/ci/checks.py` los corre igual, con un pre-commit propio en
+`~/.cache/resenas-checks/`, sin instalarlo. Los dos recuentos se corren también solos, con
+`python3 tools/ci/decision_refs.py` y `python3 tools/ci/docstrings.py`. Sus líneas base
+(`tools/ci/decision_refs_baseline.json` y `tools/ci/docstrings_baseline.json`) solo pueden bajar:
+tras quitar un identificador o escribir un docstring, se bajan con `--update`.
 
 ## Flujo de trabajo
 
@@ -272,11 +273,15 @@ vigente más cercano y no se agrava la deuda.
       se busca por contexto y selector, nunca cortando el texto.
     - Toda prueba de «no aparece» lleva un control positivo en la misma respuesta.
     - Los permisos se prueban por HTTP, con los grupos reales.
+    - Cada prueba dice en su docstring qué vigila y por qué importa. `tools/ci/docstrings.py`, en
+      pre-commit, lo exige a las pruebas nuevas; las que ya estaban sin él lo ganan cuando se tocan.
 
     Bien: `tests/static/test_contraste_paleta.py` calcula el contraste desde los tokens. Mal:
     afirmar que la hoja contiene `repeat(5, minmax(0, 1fr))`, porque un cambio cosmético la rompe y
     una regresión real la pasa. Si una prueba falla tras un cambio de diseño, no se copia el valor
-    nuevo sin preguntarse qué vigilaba.
+    nuevo sin preguntarse qué vigilaba: su docstring lo dice. Bien:
+    `test_a_warning_from_bandit_fails_even_when_bandit_passes`, en `tests/infra/test_ci_guards.py`,
+    dice qué comprueba y qué problema callaría el `nosec` si la guarda se rompiera.
 11. **Herramientas de desarrollo.** No viven en las apps de producción ni se protegen con
     `--force`, y hay un solo camino para poblar desarrollo. Bien: los comandos de desarrollo
     viven en `apps/devtools`, que solo se instala con `DEBUG` o `DJANGO_DEV_TOOLS=1` y no entra en

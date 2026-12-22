@@ -265,11 +265,11 @@ jobs:
           python-version-file: .python-version
 
       - name: Higiene del repositorio (pre-commit, bloqueante)
-        # Espacios, YAML, archivos de más de 2 MB, la sintaxis de los guiones (node --check)
-        # y los identificadores de decisión en el código (tools/ci/decision_refs.py). ruff y
-        # gitleaks se saltan porque ya corren, bloqueantes, en los jobs test y security. La
-        # versión, la de tools/ci/versions.env, para que el resultado no cambie con la última que
-        # haya ese día.
+        # Espacios, YAML, archivos de más de 2 MB, la sintaxis de los guiones (node --check),
+        # los identificadores de decisión en el código (tools/ci/decision_refs.py) y las pruebas
+        # nuevas sin docstring (tools/ci/docstrings.py). ruff y gitleaks se saltan porque ya
+        # corren, bloqueantes, en los jobs test y security. La versión, la de
+        # tools/ci/versions.env, para que el resultado no cambie con la última que haya ese día.
         env:
           SKIP: ruff-check,ruff-format,gitleaks
         run: |
