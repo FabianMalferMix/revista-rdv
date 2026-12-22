@@ -1,0 +1,26 @@
+2026-12-22T18:04:25.4509236Z ##[group]Run docker compose exec -T web sh -c "printf '<script>alert(document.domain)</script>' > /app/mediafiles/evil.html"
+2026-12-22T18:04:25.4509736Z [36;1mdocker compose exec -T web sh -c "printf '<script>alert(document.domain)</script>' > /app/mediafiles/evil.html"[0m
+2026-12-22T18:04:25.4510085Z [36;1mcurl -fsS -D - -o /dev/null http://127.0.0.1:8080/media/evil.html \[0m
+2026-12-22T18:04:25.4510329Z [36;1m  | tools/ci/defensive_headers.sh "/media/evil.html"[0m
+2026-12-22T18:04:25.4539984Z shell: /usr/bin/bash -e {0}
+2026-12-22T18:04:25.4540151Z ##[endgroup]
+2026-12-22T18:04:25.5327560Z FALLO: /media/evil.html se sirve sin «X-Content-Type-Options: nosniff»
+2026-12-22T18:04:25.5361998Z Estas cabeceras impiden que un archivo subido se abra como una página del sitio o dentro
+2026-12-22T18:04:25.5362635Z de un marco, y que su dirección viaje a otros sitios. Salen de infra/caddy/Caddyfile: el
+2026-12-22T18:04:25.5363369Z bloque «handle_path /media/*» y el «handle_response @archivo_publicado». Llegaron estas:
+2026-12-22T18:04:25.5363746Z HTTP/1.1 200 OK
+2026-12-22T18:04:25.5363953Z Accept-Ranges: bytes
+2026-12-22T18:04:25.5364174Z Content-Length: 39
+2026-12-22T18:04:25.5364423Z Content-Security-Policy: default-src 'none'; sandbox
+2026-12-22T18:04:25.5364726Z Content-Type: text/html; charset=utf-8
+2026-12-22T18:04:25.5364970Z Etag: "dnrgklutfa2b-13"
+2026-12-22T18:04:25.5365191Z Last-Modified: Tue, 22 Dec 2026 18:04:25 GMT
+2026-12-22T18:04:25.5365452Z Referrer-Policy: no-referrer
+2026-12-22T18:04:25.5365863Z Vary: Accept-Encoding
+2026-12-22T18:04:25.5366066Z X-Frame-Options: DENY
+2026-12-22T18:04:25.5366277Z Date: Tue, 22 Dec 2026 18:04:25 GMT
+2026-12-22T18:04:25.5653927Z ##[error]/media/evil.html se sirve sin «X-Content-Type-Options: nosniff».
+Estas cabeceras impiden que un archivo subido se abra como una página del sitio o dentro de un marco, y que su dirección viaje a otros sitios. Salen de infra/caddy/Caddyfile: el bloque «handle_path /media/*» y el «handle_response @archivo_publicado». Las que llegaron, en el registro del paso.
+2026-12-22T18:04:25.5689697Z ##[error]Process completed with exit code 1.
+2026-12-22T18:04:25.5732377Z ##[group]Run docker compose logs --no-color --tail 200 release web worker beat proxy
+2026-12-22T18:04:25.5732714Z [36;1mdocker compose logs --no-color --tail 200 release web worker beat proxy[0m

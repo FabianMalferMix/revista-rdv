@@ -155,7 +155,11 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    contraste con axe, en navegador.
    El arranque de producción tras Caddy (job `prod-runtime`) y el respaldo (job `backup-restore`)
    solo corren allí. El PR está listo cuando el CI está en verde, no cuando pasan las pruebas
-   locales.
+   locales. Tras cada push, `python3 tools/ci/watch.py <sha>` espera el CI de ese commit y, si
+   falla, trae de cada job en rojo sus anotaciones (el archivo, la línea y qué falló) y las últimas
+   líneas del paso que falló. Las mismas anotaciones salen en la portada del run y junto al código
+   del PR: las dejan ruff, pytest, pip-audit, bandit, la guarda de identificadores, ESLint, la
+   prueba de humo, la de contraste y cada paso de los jobs de producción.
 6. **Lo visual.** Si el cambio se ve, el dueño lo revisa antes de fusionar: a 951 px, que es su
    ventana, y en el teléfono, con alternativas si hay más de una manera.
 7. **Fusión** con commit de fusión (no squash) y se borra la rama. En el mismo PR se actualizan

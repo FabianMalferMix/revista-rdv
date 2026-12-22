@@ -8,7 +8,9 @@ su bloque son las líneas que lo siguen con cuatro espacios o más, o en blanco.
 no se resuelven: una prueba que las mire busca el `*ancla` en el bloque.
 """
 
+import importlib.util
 import re
+import sys
 
 import pytest
 from django.conf import settings
@@ -29,6 +31,20 @@ def locate(name):
 def read(name):
     """El texto de un archivo de la raíz; si no está en este árbol, la prueba se salta."""
     return locate(name).read_text(encoding="utf-8")
+
+
+def load(name):
+    """Un guion de la raíz, cargado como módulo; si no está en este árbol, la prueba se salta.
+    Importa a sus vecinos de carpeta como cuando corre, porque Python pone esa carpeta en la ruta."""
+    path = locate(name)
+    spec = importlib.util.spec_from_file_location(f"repo_{path.stem}", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(path.parent))
+    return module
 
 
 def services(name):

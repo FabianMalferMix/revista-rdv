@@ -1,0 +1,15 @@
+{
+ "workflow_runs": [
+  {
+   "id": 51130599753,
+   "run_attempt": 1,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "event": "pull_request",
+   "head_sha": "6525b18f4cc6f7fdc62e32af145494687f01aa86",
+   "status": "completed",
+   "conclusion": "failure",
+   "html_url": "https://github.com/FabianMalferMix/revista-rdv/actions/runs/51130599753"
+  }
+ ]
+}

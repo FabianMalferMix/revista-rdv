@@ -1,0 +1,83 @@
+2026-12-22T18:02:45.6141210Z Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+2026-12-22T18:02:45.6985867Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 59.8 MB/s  0:00:00
+2026-12-22T18:02:45.9114419Z Installing collected packages: pip
+2026-12-22T18:02:45.9115165Z   Attempting uninstall: pip
+2026-12-22T18:02:45.9126349Z     Found existing installation: pip 26.3.1
+2026-12-22T18:02:45.9801918Z     Uninstalling pip-26.3.1:
+2026-12-22T18:02:45.9840315Z       Successfully uninstalled pip-26.3.1
+2026-12-22T18:02:46.5853267Z Successfully installed pip-26.3
+2026-12-22T18:02:47.3982984Z Collecting pre-commit==4.7.0
+2026-12-22T18:02:47.4322293Z   Downloading pre_commit-4.7.0-py2.py3-none-any.whl.metadata (1.2 kB)
+2026-12-22T18:02:47.4467739Z Collecting cfgv>=2.0.0 (from pre-commit==4.7.0)
+2026-12-22T18:02:47.4564493Z   Downloading cfgv-3.5.0-py2.py3-none-any.whl.metadata (8.9 kB)
+2026-12-22T18:02:47.4833906Z Collecting identify>=1.0.0 (from pre-commit==4.7.0)
+2026-12-22T18:02:47.4913358Z   Downloading identify-2.6.20-py2.py3-none-any.whl.metadata (4.4 kB)
+2026-12-22T18:02:47.5082092Z Collecting nodeenv>=0.11.1 (from pre-commit==4.7.0)
+2026-12-22T18:02:47.5169341Z   Downloading nodeenv-1.12.0-py3-none-any.whl.metadata (49 kB)
+2026-12-22T18:02:47.5568881Z Collecting pyyaml>=5.1 (from pre-commit==4.7.0)
+2026-12-22T18:02:47.5651115Z   Downloading pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+2026-12-22T18:02:47.6066780Z Collecting virtualenv>=20.10.0 (from pre-commit==4.7.0)
+2026-12-22T18:02:47.6147969Z   Downloading virtualenv-21.19.0-py3-none-any.whl.metadata (3.9 kB)
+2026-12-22T18:02:47.6312135Z Collecting distlib<1,>=0.4.3 (from virtualenv>=20.10.0->pre-commit==4.7.0)
+2026-12-22T18:02:47.6396039Z   Downloading distlib-0.4.5-py2.py3-none-any.whl.metadata (5.3 kB)
+2026-12-22T18:02:47.6607814Z Collecting filelock<5,>=3.24.2 (from virtualenv>=20.10.0->pre-commit==4.7.0)
+2026-12-22T18:02:47.6694521Z   Downloading filelock-4.7.0-py3-none-any.whl.metadata (2.3 kB)
+2026-12-22T18:02:47.6847580Z Collecting packaging>=26.3 (from virtualenv>=20.10.0->pre-commit==4.7.0)
+2026-12-22T18:02:47.6931351Z   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+2026-12-22T18:02:47.7119407Z Collecting platformdirs<5,>=4.4 (from virtualenv>=20.10.0->pre-commit==4.7.0)
+2026-12-22T18:02:47.7206251Z   Downloading platformdirs-4.16.0-py3-none-any.whl.metadata (5.7 kB)
+2026-12-22T18:02:47.7356277Z Collecting python-discovery>=1.9.2 (from virtualenv>=20.10.0->pre-commit==4.7.0)
+2026-12-22T18:02:47.7435815Z   Downloading python_discovery-1.9.15-py3-none-any.whl.metadata (4.2 kB)
+2026-12-22T18:02:47.7569405Z Downloading pre_commit-4.7.0-py2.py3-none-any.whl (226 kB)
+2026-12-22T18:02:47.7751481Z Downloading cfgv-3.5.0-py2.py3-none-any.whl (7.4 kB)
+2026-12-22T18:02:47.7848876Z Downloading identify-2.6.20-py2.py3-none-any.whl (99 kB)
+2026-12-22T18:02:47.7988405Z Downloading nodeenv-1.12.0-py3-none-any.whl (39 kB)
+2026-12-22T18:02:47.8113321Z Downloading pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)
+2026-12-22T18:02:47.8267089Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 51.5 MB/s  0:00:00
+2026-12-22T18:02:47.8348280Z Downloading virtualenv-21.19.0-py3-none-any.whl (3.0 MB)
+2026-12-22T18:02:47.8495472Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.0/3.0 MB 212.8 MB/s  0:00:00
+2026-12-22T18:02:47.8580710Z Downloading distlib-0.4.5-py2.py3-none-any.whl (474 kB)
+2026-12-22T18:02:47.8681461Z Downloading filelock-4.7.0-py3-none-any.whl (250 kB)
+2026-12-22T18:02:47.8790069Z Downloading platformdirs-4.16.0-py3-none-any.whl (95 kB)
+2026-12-22T18:02:47.8892526Z Downloading packaging-26.4-py3-none-any.whl (140 kB)
+2026-12-22T18:02:47.9001871Z Downloading python_discovery-1.9.15-py3-none-any.whl (101 kB)
+2026-12-22T18:02:47.9521421Z Installing collected packages: distlib, pyyaml, platformdirs, packaging, nodeenv, identify, filelock, cfgv, python-discovery, virtualenv, pre-commit
+2026-12-22T18:02:48.4146056Z 
+2026-12-22T18:02:48.4157045Z Successfully installed cfgv-3.5.0 distlib-0.4.5 filelock-4.7.0 identify-2.6.20 nodeenv-1.12.0 packaging-26.4 platformdirs-4.16.0 pre-commit-4.7.0 python-discovery-1.9.15 pyyaml-6.0.5 virtualenv-21.19.0
+2026-12-22T18:02:48.4162955Z 
+2026-12-22T18:02:48.4163593Z [notice] A new release of pip is available: 26.3 -> 26.3.1
+2026-12-22T18:02:48.4164310Z [notice] To update, run: pip install --upgrade pip
+2026-12-22T18:02:48.8802923Z [INFO] Initializing environment for https://github.com/pre-commit/pre-commit-hooks.
+2026-12-22T18:02:49.3262137Z [INFO] Initializing environment for https://github.com/gitleaks/gitleaks.
+2026-12-22T18:02:49.8202620Z [INFO] Installing environment for https://github.com/pre-commit/pre-commit-hooks.
+2026-12-22T18:02:49.8203093Z [INFO] Once installed this environment will be reused.
+2026-12-22T18:02:49.8203636Z [INFO] This may take a few minutes...
+2026-12-22T18:02:53.5276921Z trim trailing whitespace.................................................Passed
+2026-12-22T18:02:53.6106301Z fix end of files.........................................................Passed
+2026-12-22T18:02:53.7279774Z check yaml...............................................................Passed
+2026-12-22T18:02:53.8165346Z check for merge conflicts................................................Passed
+2026-12-22T18:02:53.9046827Z check for added large files..............................................Passed
+2026-12-22T18:02:53.9050269Z Detect hardcoded secrets................................................Skipped
+2026-12-22T18:02:53.9054259Z ruff check..............................................................Skipped
+2026-12-22T18:02:53.9058275Z ruff format.............................................................Skipped
+2026-12-22T18:02:57.0883156Z sintaxis de los guiones (node --check)...................................Passed
+2026-12-22T18:02:57.7139918Z identificadores de decisión en el código.................................Failed
+2026-12-22T18:02:57.7140645Z - hook id: decision-refs
+2026-12-22T18:02:57.7140939Z - exit code: 1
+2026-12-22T18:02:57.7141362Z 
+2026-12-22T18:02:57.7141707Z Identificadores de decisión, de ticket o de sesión nuevos en el código.
+2026-12-22T18:02:57.7142301Z Esa historia va en el mensaje del commit. Si el archivo solo se renombró,
+2026-12-22T18:02:57.7142849Z renombra también su entrada en tools/ci/decision_refs_baseline.json.
+2026-12-22T18:02:57.7143626Z 
+2026-12-22T18:02:57.7143876Z backend/config/staticfiles.py: 1 (la línea base admite 0)
+2026-12-22T18:02:57.7144842Z   backend/config/staticfiles.py:20: «B999» en: # La carpeta de TinyMCE, sin hash: lo pidió B999.
+2026-12-22T18:02:57.7163481Z ##[error]«B999» es un identificador de decisión, de ticket o de sesión. Esa historia va en el mensaje del commit: quítalo de la línea.
+En local lo repite python3 tools/ci/decision_refs.py.
+2026-12-22T18:02:57.7169603Z backend/tests/infra/test_ci_guards.py: 1 (la línea base admite 0)
+2026-12-22T18:02:57.7170563Z   backend/tests/infra/test_ci_guards.py:227: «hallazgo» en: # Control: en local, el mismo hallazgo falla igual, con su explicación y sin anotación.
+2026-12-22T18:02:57.7172626Z ##[error]«hallazgo» es un identificador de decisión, de ticket o de sesión. Esa historia va en el mensaje del commit: quítalo de la línea.
+En local lo repite python3 tools/ci/decision_refs.py.
+2026-12-22T18:02:57.7173495Z 
+2026-12-22T18:02:57.7334491Z ##[error]Process completed with exit code 1.
+2026-12-22T18:02:57.7455464Z Post job cleanup.
+2026-12-22T18:02:57.8108617Z [command]/usr/bin/git version

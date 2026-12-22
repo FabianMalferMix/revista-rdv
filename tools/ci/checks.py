@@ -952,8 +952,8 @@ def fast_runners(files):
 
 
 def image_is_current(ctx):
-    """La imagen de desarrollo tiene las versiones del lockfile. Lo comprobado se recuerda por la
-    imagen y el lockfile, para no repetirlo."""
+    """La imagen de desarrollo tiene las versiones del lockfile, y git. Lo comprobado se recuerda
+    por la imagen y el lockfile, para no repetirlo."""
     inspect = subprocess.run(
         ["docker", "image", "inspect", "-f", "{{.Id}}", IMAGE], capture_output=True, text=True
     )
@@ -962,12 +962,22 @@ def image_is_current(ctx):
             f"falta la imagen de desarrollo {IMAGE}: constrúyela con `docker compose build web`."
         )
     lockfile = (ROOT / "backend" / "requirements-dev.txt").read_text(encoding="utf-8")
-    stamp = f"{inspect.stdout.strip()} {hashlib.sha256(lockfile.encode()).hexdigest()}"
+    # El sello nombra lo comprobado (la imagen, el lockfile y git): uno escrito cuando se pedía
+    # otra cosa no coincide, y la imagen se vuelve a mirar.
+    stamp = f"{inspect.stdout.strip()} {hashlib.sha256(lockfile.encode()).hexdigest()} git"
     memory = CACHE / "imagen-al-dia.txt"
     if memory.exists() and memory.read_text(encoding="utf-8") == stamp:
         return
     listing = subprocess.run(
-        ["docker", "run", "--rm", IMAGE, "python", "-m", "pip", "list", "--format=freeze"],
+        [
+            "docker",
+            "run",
+            "--rm",
+            IMAGE,
+            "sh",
+            "-c",
+            "python -m pip list --format=freeze; git --version",
+        ],
         capture_output=True,
         text=True,
     )
@@ -988,6 +998,13 @@ def image_is_current(ctx):
             f"backend/requirements-dev.txt: {', '.join(stale[:5])}"
             f"{' y otras' if len(stale) > 5 else ''}. Reconstrúyela con `docker compose build "
             "web`."
+        )
+    if not re.search(r"^git version ", listing.stdout, re.M):
+        raise CannotCheck(
+            f"la imagen de desarrollo {IMAGE} no trae git: sin él se saltan las pruebas que arman "
+            "un repositorio temporal (los hooks de Claude Code y la guarda de identificadores), y "
+            "checks.py daría por bueno lo que el CI rechaza en ellas. Reconstrúyela con `docker "
+            "compose build web`."
         )
     memory.write_text(stamp, encoding="utf-8")
 

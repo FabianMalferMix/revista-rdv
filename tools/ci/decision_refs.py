@@ -10,7 +10,8 @@ base que solo puede bajar.
     python3 tools/ci/decision_refs.py --update   # baja la línea base tras quitar algunos
 
 Si un archivo suma identificadores, la comprobación falla y los muestra. Si resta, también
-falla, para que el PR baje la línea base con --update y no quede margen para volver a subir.
+falla, para que el PR baje la línea base con --update y no quede margen para volver a subir. En el
+CI, cada identificador nuevo deja además una anotación de GitHub en su archivo y su línea.
 
 Cuenta los archivos que git rastrea y también los que aún no rastrea, salvo los que ignora: son lo
 que llegaría al CI con el próximo `git add`, y así un archivo nuevo falla en local igual que allí.
@@ -22,6 +23,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+from annotations import annotation, in_ci
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name("decision_refs_baseline.json")
@@ -61,11 +64,23 @@ EXCLUDED = re.compile(
     r"|/migrations/"
     r"|^backend/static/vendor/"
     r"|^backend/datos_de_desarrollo/"
+    r"|^backend/tests/infra/saved_ci_run/"
     r"|^backend/apps/devtools/management/commands/textos_largos/"
     r"|^tools/ux/(?:linea-base|final)/"
     r"|^tools/ci/decision_refs"
     r"|^backend/tests/infra/test_decision_refs\.py$"
 )
+
+
+def annotate(path, number, token):
+    """En el CI, la anotación de un identificador nuevo, junto a su línea."""
+    if in_ci():
+        message = (
+            f"«{token}» es un identificador de decisión, de ticket o de sesión. Esa historia va en "
+            "el mensaje del commit: quítalo de la línea.\nEn local lo repite "
+            "python3 tools/ci/decision_refs.py."
+        )
+        print(annotation(message, file=path, line=number, title="Identificador en el código"))
 
 
 def git_files(*options):
@@ -120,6 +135,7 @@ def main():
                 print(f"{path}: {count} (la línea base admite {baseline.get(path, 0)}){note}")
                 for number, token, line in refs[path]:
                     print(f"  {path}:{number}: «{token}» en: {line[:100]}")
+                    annotate(path, number, token)
             return 1
 
     if args.update or baseline is None:

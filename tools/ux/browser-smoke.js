@@ -28,6 +28,8 @@
 const { chromium } = require('playwright-core');
 const {
   CHROME,
+  IN_CI,
+  annotation,
   cannotRun,
   enterPanel,
   measureList,
@@ -2381,6 +2383,19 @@ function shellWord(text) {
   return /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`;
 }
 
+// En el CI, la anotación de una pasada en rojo, que GitHub enseña en la portada del run: el ancho
+// y el nombre de la comprobación, las primeras líneas de lo que falló y la orden que la repite en
+// local, con el sitio que levanta checks.py.
+const ANNOTATION_LINES = 12;
+function failureAnnotation(name, width, problems) {
+  const shown = problems.slice(0, ANNOTATION_LINES);
+  if (problems.length > ANNOTATION_LINES) {
+    shown.push(`… y ${problems.length - ANNOTATION_LINES} más, en el registro del job.`);
+  }
+  const repeat = `En local lo repite python3 tools/ci/checks.py --only humo --solo ${shellWord(name)}.`;
+  return annotation([...shown, repeat].join('\n'), 'error', { title: `Humo · ${width} px · ${name}` });
+}
+
 // Lo que correría, por comprobación y con sus anchos: con --lista no se mide nada.
 function list(runs) {
   const widths = new Map();
@@ -2421,6 +2436,7 @@ function list(runs) {
     if (problems.length) {
       failures += 1;
       failed.add(check.name);
+      if (IN_CI) console.log(failureAnnotation(check.name, width, problems));
     }
   }
   await browser.close();
