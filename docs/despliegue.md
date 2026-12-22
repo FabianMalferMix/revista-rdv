@@ -113,6 +113,9 @@ Tres avisos cubren lo que puede fallar sin que nadie lo vea. Las cuentas se crea
   y el log de `web`, por qué.
 - **Respaldo: healthchecks.io.** `BACKUP_PING_URL` (ver «Respaldos»).
 
+Cada aviso y cada error del sitio lleva un código, en Sentry y en el log, y
+[docs/errores.md](errores.md) dice, para cada uno, qué significa y qué hacer.
+
 Docker marca un contenedor como `unhealthy`, pero Compose no lo reinicia: no se usa un
 reiniciador automático, porque exigiría montar el socket de Docker (equivale a ser root en
 el servidor). El monitor avisa y una persona decide.
