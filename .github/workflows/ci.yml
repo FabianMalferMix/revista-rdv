@@ -383,7 +383,7 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${TARBALL}"
           echo "${GITLEAKS_SHA256}  ${TARBALL}" | sha256sum -c -
           tar -xzf "$TARBALL" gitleaks
-          ./gitleaks detect --no-banner --redact -c .gitleaks.toml
+          ./gitleaks detect --no-banner --redact --verbose -c .gitleaks.toml
 
       - name: gitleaks no perdona un secreto por estar en un workflow
         # La allowlist perdona los valores de prueba exactos, no los archivos donde viven. Un

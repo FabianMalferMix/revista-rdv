@@ -1,0 +1,59 @@
+# El proyecto de Compose de tools/ci/checks.py. La base y Redis son los de docker-compose.yml, con
+# sus imágenes y sus chequeos de salud, pero sin puertos publicados: las partes llegan a ellos por
+# la red del proyecto. El sitio de --browser corre como el de desarrollo, con runserver y el código
+# montado, pero en su propio puerto y con el entorno de .env.example y checks.env: nunca lee el
+# .env, que tiene los secretos de quien desarrolla. Las rutas son relativas a esta carpeta.
+name: resenas-checks
+
+services:
+  db:
+    extends:
+      file: ../../docker-compose.yml
+      service: db
+
+  redis:
+    extends:
+      file: ../../docker-compose.yml
+      service: redis
+
+  # Migra la base del sitio de --browser, como el release de desarrollo, sin recoger estáticos.
+  release:
+    image: resenas-app:dev
+    command: ["sh", "release.sh"]
+    env_file: [../../.env.example, checks.env]
+    environment:
+      RELEASE_COLLECTSTATIC: "0"
+    volumes:
+      - ../../backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    image: resenas-app:dev
+    command: python manage.py runserver 0.0.0.0:8000
+    env_file: [../../.env.example, checks.env]
+    environment:
+      # Como en desarrollo: runserver abre un hilo por petición, y con conexiones persistentes
+      # llenaría las de Postgres.
+      DJANGO_CONN_MAX_AGE: "0"
+    volumes:
+      - ../../backend:/app
+      - media:/app/mediafiles
+      - private_media:/app/private_media
+    ports:
+      - "127.0.0.1:${CHECKS_WEB_PORT}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      release:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  redisdata:
+  media:
+  private_media:

@@ -32,7 +32,34 @@ panel. Qué viaja, y cómo se cambia y se exporta la copia: «Los datos de desar
 
 ## Comandos habituales
 
-Todo corre dentro del contenedor `web`:
+Lo que corre el CI se corre en local con un comando, desde la raíz del repositorio:
+
+```bash
+python3 tools/ci/checks.py                # las partes de los jobs test, security y hygiene, y ESLint
+python3 tools/ci/checks.py --browser      # suma la prueba de humo y la de contraste, con su sitio
+python3 tools/ci/checks.py --full         # suma la imagen de producción y trivy
+python3 tools/ci/checks.py --fast         # en segundos, lo que se puede de los archivos cambiados
+python3 tools/ci/checks.py --only bandit  # una parte sola (se repite: --only ruff --only pytest)
+python3 tools/ci/checks.py --stop         # baja el proyecto de Compose de los chequeos
+```
+
+Corre en partes paralelas, en la imagen de desarrollo (`resenas-app:dev`) con el árbol montado en
+solo lectura, y contra una base y un Redis propios: el proyecto de Compose `resenas-checks`, de
+`tools/ci/checks.compose.yml`. No toca la base de desarrollo ni lee el `.env`. Así ve también las
+pruebas que leen archivos de la raíz, que en el contenedor `web` se saltan, y crea la base de
+pruebas cada vez, como el CI. Funciona igual desde una copia de `git worktree`.
+
+Al final dice qué quedó en rojo: qué protege, las primeras líneas del error, cómo se arregla y la
+orden que repite esa parte sola. El registro entero de cada parte queda en
+`~/.cache/resenas-checks/registros/`, con el de las últimas diez corridas. Sale con 0 si todo está
+en verde, con 1 si algo falló y con 2 si no pudo comprobar (Docker apagado, la imagen sin
+construir), y entonces dice qué falta. Si el árbol cambia mientras corre, no da el resultado por
+bueno. pip-audit, pre-commit, gitleaks y trivy se instalan en las versiones de
+`tools/ci/versions.env`, también en `~/.cache/resenas-checks/`, y los binarios se verifican con su
+suma. Lo que solo corre el CI (el arranque de producción tras Caddy y el respaldo) lo nombra al
+final.
+
+Mientras se trabaja, cada orden corre también, una por una, dentro del contenedor `web`:
 
 ```bash
 docker compose exec web pytest                                   # tests
@@ -44,17 +71,9 @@ docker compose exec web lint-imports --no-cache                  # aristas entre
 docker compose exec web python manage.py generate_image_derivatives  # derivados srcset
 ```
 
-Las guardas de bandit y de pip-audit son los guiones de `tools/ci/` que corre el CI, y corren
-desde la raíz del repositorio, en la imagen de desarrollo: el contenedor `web` solo ve
-`backend/`. bandit viene en la imagen, y pip-audit se instala al correrlo, en la versión de
-`tools/ci/versions.env`:
-
-```bash
-docker run --rm -v "$PWD":/repo:ro -w /repo resenas-app:dev python tools/ci/bandit.py
-docker run --rm -v "$PWD":/repo:ro -w /repo resenas-app:dev sh -c '. tools/ci/versions.env &&
-  pip install -q --root-user-action=ignore --disable-pip-version-check "pip-audit==$PIP_AUDIT_VERSION" &&
-  python tools/ci/pip_audit.py'
-```
+Las guardas de bandit y de pip-audit son los guiones de `tools/ci/` que corre el CI, y ven la
+raíz del repositorio, que el contenedor `web` no ve: `python3 tools/ci/checks.py --only bandit` y
+`--only pip-audit` los corren en la imagen de desarrollo.
 
 > El contenedor de desarrollo corre como root: si un comando genera archivos (p. ej.
 > migraciones), ajusta la propiedad con
@@ -94,11 +113,12 @@ pre-commit run --all-files    # opcional: corre los hooks sobre todo el repo
 El gancho de ruff usa el ruff instalado, el del lockfile de desarrollo: pre-commit tiene que
 correr donde esté instalado `backend/requirements-dev.txt`. En los guiones de Python de `tools/`,
 ruff lee `tools/ruff.toml`, que extiende la configuración de `backend/pyproject.toml`: las mismas
-reglas y el mismo ancho, 100. Además de ruff y gitleaks, los
-ganchos revisan la higiene de los archivos (espacios, YAML y archivos de más de 2 MB), la
-sintaxis de los guiones de `backend/static/js/` (`node --check`) y los identificadores de
-decisión en el código. El CI los corre todos en el job `hygiene`, salvo ruff y gitleaks, que
-tienen sus propios jobs. Sin pre-commit instalado, el recuento de identificadores se corre con
+reglas y el mismo ancho, 100. Además de ruff y gitleaks, los ganchos revisan la higiene de los
+archivos (espacios, YAML y archivos de más de 2 MB), la sintaxis de los guiones de
+`backend/static/js/` (`node --check`) y los identificadores de decisión en el código. El CI los
+corre todos en el job `hygiene`, salvo ruff y gitleaks, que tienen sus propios jobs.
+`tools/ci/checks.py` los corre igual, con un pre-commit propio en `~/.cache/resenas-checks/`, sin
+instalarlo. El recuento de identificadores se corre también solo, con
 `python3 tools/ci/decision_refs.py`: su línea base (`tools/ci/decision_refs_baseline.json`) solo
 puede bajar, y tras quitar alguno se baja con `--update`.
 
@@ -108,17 +128,11 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    o un pedido del dueño, en su propia rama desde `main`, en kebab-case descriptivo:
    `git switch -c <rama>`.
 2. **El cambio y sus pruebas.** Las pruebas comprueban comportamiento (ver «Reglas del código»).
-3. **Todo en verde:**
-   - `ruff check .` y `ruff format --check .`
-   - `pytest`
-   - `python manage.py makemigrations --check --dry-run` (sin drift)
-   - `python manage.py check`
-   - `lint-imports --no-cache` (aristas entre apps)
-   - las guardas de bandit y de pip-audit, `tools/ci/bandit.py` y `tools/ci/pip_audit.py`, desde
-     la raíz del repositorio («Comandos habituales»)
-   - si el cambio toca `tools/`, también `ruff check tools` y `ruff format --check tools`, desde la
-     raíz del repositorio (el contenedor `web` solo ve `backend/`; el gancho de pre-commit los
-     corre), y ESLint de las herramientas ([tools/ux/README.md](tools/ux/README.md))
+3. **Todo en verde:** `python3 tools/ci/checks.py`, desde la raíz del repositorio («Comandos
+   habituales»), y con `--browser` si el cambio toca guiones, estilos o plantillas. Corre lo que
+   corre el CI: ruff (también en `tools/`), las aristas entre apps, las migraciones y su ida y
+   vuelta, la suite con su cobertura, `check --deploy`, pip-audit, bandit, gitleaks, la higiene
+   de pre-commit y ESLint.
 4. **Commit.** Cada archivo se añade por su nombre, nunca una carpeta entera: en `docs/` hay un
    documento personal que no es del repositorio. Mensaje: `rama: qué cambia (Bxx)`, y en el
    cuerpo, el porqué del cambio, que es lo que no va en los comentarios del código.
@@ -127,9 +141,9 @@ puede bajar, y tras quitar alguno se baja con `--update`.
    ruff, `pip-audit` (bloqueante), migraciones, tests con cobertura (`--cov-fail-under=80`),
    `check --deploy`, gitleaks, bandit y, en el job `navegador`, ESLint, la prueba de humo y el
    contraste con axe, en navegador.
-   gitleaks solo corre allí; ESLint y la prueba de humo también se corren en local
-   ([tools/ux/README.md](tools/ux/README.md)). El PR está listo cuando el CI está en verde, no
-   cuando pasan las pruebas locales.
+   El arranque de producción tras Caddy (job `prod-runtime`) y el respaldo (job `backup-restore`)
+   solo corren allí. El PR está listo cuando el CI está en verde, no cuando pasan las pruebas
+   locales.
 6. **Lo visual.** Si el cambio se ve, el dueño lo revisa antes de fusionar: a 951 px, que es su
    ventana, y en el teléfono, con alternativas si hay más de una manera.
 7. **Fusión** con commit de fusión (no squash) y se borra la rama. En el mismo PR se actualizan
