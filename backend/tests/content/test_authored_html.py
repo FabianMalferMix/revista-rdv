@@ -40,6 +40,9 @@ def _assert_clean(body):
 
 @pytest.mark.django_db
 def test_a_text_body_written_without_save_is_cleaned_on_the_page(client):
+    """El cuerpo hostil de un texto publicado, escrito sin `save()`, se pinta saneado en un
+    contenedor con `hx-disable`, sin scripts, atributos `hx-` u `on…` ni enlaces `javascript:`: si
+    no, abrir la ficha ejecutaría ese código con la sesión de quien la lee, también la del panel."""
     article = publish(Article.objects.create(slug="cuerpo", title="Cuerpo", body="<p>x</p>"))
     Article.objects.filter(pk=article.pk).update(body=HOSTILE)
     _assert_clean(_body(client.get(reverse("content:article_detail", args=["cuerpo"]))))
@@ -47,12 +50,18 @@ def test_a_text_body_written_without_save_is_cleaned_on_the_page(client):
 
 @pytest.mark.django_db
 def test_a_page_body_written_without_save_is_cleaned_on_the_page(client):
+    """El cuerpo hostil de una página publicada, escrito sin `save()`, también se pinta saneado en
+    un contenedor con `hx-disable`: si no, abrir la página ejecutaría ese código con la sesión de
+    quien la lee, también la del panel."""
     page = Page.objects.create(slug="aviso", title="Aviso", body="<p>x</p>", status="published")
     Page.objects.filter(pk=page.pk).update(body=HOSTILE)
     _assert_clean(_body(client.get(reverse("content:page_detail", args=["aviso"]))))
 
 
 def test_no_template_marks_text_as_safe_by_hand():
+    """Ninguna plantilla usa `|safe`, `|safeseq` ni `{% autoescape off %}`, así que `authored_html`
+    es el único camino del HTML de autor a la página: con uno de ellos, una plantilla podría pintar
+    sin sanear un texto que trae un script."""
     templates = [
         *BACKEND_DIR.glob("templates/**/*.html"),
         *BACKEND_DIR.glob("apps/*/templates/**/*.html"),

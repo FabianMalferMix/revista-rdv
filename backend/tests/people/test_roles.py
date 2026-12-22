@@ -27,6 +27,9 @@ PROJECT_MODELS = {
 
 
 def test_every_project_model_is_in_the_matrix():
+    """Cada modelo de las apps está en una sola lista de la matriz de roles, la del editor o la de
+    solo el admin, y la matriz no nombra modelos que no existen: si no, quién gestiona un modelo
+    nuevo se decidiría por omisión, y una errata dejaría sus permisos sin repartir."""
     assert "content.Article" in PROJECT_MODELS, "control: se leyeron los modelos del proyecto"
     classified = set(roles.EDITOR_PERMISSIONS) | roles.ADMIN_ONLY
     assert PROJECT_MODELS - classified == set(), "modelos sin clasificar en roles.py"
@@ -35,6 +38,9 @@ def test_every_project_model_is_in_the_matrix():
 
 
 def test_the_author_never_gets_more_than_the_editor():
+    """La autora, el rol más bajo, no tiene en la matriz ninguna acción sobre un modelo que el
+    editor no tenga sobre el mismo: si la tuviera, podría hacer en el panel algo que no puede hacer
+    quien revisa su trabajo."""
     for label, actions in roles.AUTHOR_PERMISSIONS.items():
         assert actions <= roles.EDITOR_PERMISSIONS[label], label
 
@@ -48,6 +54,9 @@ def _codes(group):
 
 @pytest.mark.django_db
 def test_the_editor_manages_the_content_but_not_the_profile_nor_the_accounts(groups):
+    """El grupo editor gestiona el contenido, pero no tiene ningún permiso sobre las cuentas
+    (`auth`) ni sobre el perfil del sitio, y no cambia la bitácora editorial: si los tuviera, podría
+    crearse cuentas o darse permisos, o reescribir quién movió cada pieza."""
     codes = _codes(groups[roles.EDITOR])
     assert {
         "agenda.change_event",
@@ -66,6 +75,9 @@ def test_the_editor_manages_the_content_but_not_the_profile_nor_the_accounts(gro
 
 @pytest.mark.django_db
 def test_the_author_writes_texts_and_poems_and_adds_works(groups):
+    """La autora escribe textos y poemas y añade obras, pero no cambia obras existentes ni borra
+    piezas, y no tiene permisos sobre envíos, suscriptores, agenda, catálogo ni cuentas: si no,
+    leería datos personales o tocaría lo que el colectivo publica por su cuenta."""
     codes = _codes(groups[roles.AUTHOR])
     assert {
         "content.add_poem",
@@ -91,12 +103,18 @@ def test_the_author_writes_texts_and_poems_and_adds_works(groups):
     ],
 )
 def test_what_the_editor_opens_in_the_panel(client, editor, url_name, status):
+    """Con su grupo real, el editor abre en el panel la agenda, el catálogo y la página para añadir
+    un poema, y recibe un 403 en el perfil del sitio y en las cuentas: si entrara, podría cambiar el
+    perfil del sitio, y ver y cambiar las cuentas del equipo."""
     client.force_login(editor)
     assert client.get(reverse(url_name)).status_code == status
 
 
 @pytest.mark.django_db
 def test_the_author_creates_a_poem_from_the_panel(client, autor):
+    """Con los permisos reales de su grupo, la autora crea un poema desde el panel y queda como su
+    dueña, que es lo que le deja verlo y editarlo después. Es también el control de sus
+    restricciones: un panel que no la dejara hacer nada las cumpliría todas."""
     client.force_login(autor)
     url = reverse("admin:content_poem_add")
     data = admin_form_fields(client.get(url).content, "poem_form")
@@ -117,6 +135,9 @@ def test_the_author_creates_a_poem_from_the_panel(client, autor):
 
 @pytest.mark.django_db
 def test_the_author_adds_works_but_does_not_edit_them(client, autor):
+    """La autora puede añadir una obra al catálogo de obras reseñadas, pero cambiar una que ya
+    existe le da un 403 y la deja intacta: si pudiera, alteraría la obra que reseñan las piezas de
+    otras personas."""
     client.force_login(autor)
     assert client.get(reverse("admin:reviews_work_add")).status_code == 200
     work = Work.objects.create(slug="obra-ajena", title="Obra ajena")
@@ -128,6 +149,9 @@ def test_the_author_adds_works_but_does_not_edit_them(client, autor):
 
 @pytest.mark.django_db
 def test_the_first_sync_leaves_the_group_as_the_matrix_says():
+    """Un grupo de autoras que existía sin haberse sincronizado nunca, con un permiso que la matriz
+    no le da, queda tras `setup_groups` exactamente como dice la matriz: si conservara el permiso de
+    más, sus autoras podrían cambiar obras reseñadas ya existentes."""
     group = Group.objects.create(name=roles.AUTHOR)
     # Un grupo que nunca se sincronizó (sin registros en RoleGrant), con un permiso que la
     # matriz no le da.
@@ -139,6 +163,9 @@ def test_the_first_sync_leaves_the_group_as_the_matrix_says():
 
 @pytest.mark.django_db
 def test_a_permission_new_in_the_matrix_reaches_an_existing_group(groups):
+    """Un permiso que la matriz gana después llega al grupo ya sincronizado con el siguiente
+    `setup_groups`, que corre en cada release: si no llegara, el editor de un sitio ya desplegado no
+    tendría lo que la matriz le da."""
     editor = groups[roles.EDITOR]
     perm = Permission.objects.get(content_type__app_label="agenda", codename="add_event")
     # Como si la matriz lo hubiera ganado después de repartir lo demás.
@@ -150,5 +177,7 @@ def test_a_permission_new_in_the_matrix_reaches_an_existing_group(groups):
 
 @pytest.mark.django_db
 def test_is_editor_flags(editor, autor):
+    """`is_editor` reconoce al grupo editor y no al de las autoras. De él depende el panel: con un
+    falso positivo, una autora vería y editaría las piezas de cualquiera, en cualquier estado."""
     assert roles.is_editor(editor)
     assert not roles.is_editor(autor)

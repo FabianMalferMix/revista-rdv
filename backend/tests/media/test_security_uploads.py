@@ -33,12 +33,17 @@ def _recording_form(upload):
 
 @pytest.mark.parametrize(("name", "payload"), EJECUTABLES)
 def test_recording_rechaza_archivos_ejecutables(name, payload):
+    """El campo de audio de un registro rechaza un HTML, un SVG o un XHTML con guiones: Caddy los
+    serviría según su extensión, en el origen del sitio, y quien edita podría ejecutar código con la
+    sesión de quien administra."""
     form = _recording_form(SimpleUploadedFile(name, payload, content_type="text/html"))
     assert not form.is_valid()
     assert "file" in form.errors
 
 
 def test_recording_acepta_audio_legitimo():
+    """Control de la anterior: un MP3, el caso de uso real, pasa la validación. Un campo que lo
+    rechazara todo también pasaría la anterior, y nadie podría subir un registro."""
     # La validación no rompe el caso de uso real (un registro de audio).
     form = _recording_form(SimpleUploadedFile("lectura.mp3", b"ID3\x04\x00\x00\x00", "audio/mpeg"))
     assert form.is_valid(), form.errors.as_json()
@@ -46,6 +51,8 @@ def test_recording_acepta_audio_legitimo():
 
 @pytest.mark.parametrize(("name", "payload"), EJECUTABLES)
 def test_publication_pdf_solo_admite_pdf(name, payload):
+    """El PDF de una publicación rechaza un HTML, un SVG o un XHTML con guiones: servido según su
+    extensión, en el origen del sitio, ejecutaría su código con la sesión de quien lo abra."""
     form_cls = modelform_factory(Publication, fields=["slug", "title", "pdf"])
     form = form_cls(
         data={"slug": "p", "title": "p"},
@@ -56,6 +63,8 @@ def test_publication_pdf_solo_admite_pdf(name, payload):
 
 
 def test_dossier_pdf_solo_admite_pdf():
+    """El PDF del dossier rechaza un HTML con un guion: servido según su extensión, en el origen del
+    sitio, ejecutaría su código con la sesión de quien lo abra."""
     form_cls = modelform_factory(SiteProfile, fields=["name", "dossier_pdf"])
     form = form_cls(
         data={"name": "Reseñas"},

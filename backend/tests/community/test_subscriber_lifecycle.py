@@ -20,6 +20,9 @@ S = NewsletterSubscriber.Status
 
 
 def test_two_signups_with_different_case_leave_one_row(client):
+    """Una dirección es una sola fila, aunque llegue con otras mayúsculas o con espacios: se guarda
+    normalizada. Si no, la misma persona estaría dos veces en la lista, y darse de baja desde un
+    correo la dejaría apuntada en la otra fila."""
     for email in ("Ana@Correo.cl", "  ana@correo.CL "):
         response = client.post(reverse("community:subscribe"), {"email": email, "apodo": ""})
         assert response.status_code == 302
@@ -29,6 +32,10 @@ def test_two_signups_with_different_case_leave_one_row(client):
 def test_the_confirmation_is_not_resent_within_ten_minutes(
     client, django_capture_on_commit_callbacks
 ):
+    """Repetir el alta antes de diez minutos no manda otro correo, aunque responde con una
+    redirección como la primera vez; pasado ese plazo, sí lo manda. Así el formulario no sirve para
+    llenar de correos de confirmación el buzón de otra persona."""
+
     def signup():
         with django_capture_on_commit_callbacks(execute=True):
             response = client.post(
@@ -45,6 +52,9 @@ def test_the_confirmation_is_not_resent_within_ten_minutes(
 
 
 def test_unsubscribing_voids_a_pending_confirmation_link(client):
+    """Darse de baja anula el enlace de confirmación pendiente, que pasa a dar 404. Si siguiera
+    valiendo, el correo de confirmación que quedó en el buzón volvería a apuntar en la lista a quien
+    pidió salir."""
     sub = services.subscribe("anula@example.com")
     link = reverse("community:confirm", args=[sub.confirm_token])
     assert client.get(link).status_code == 200
@@ -53,6 +63,9 @@ def test_unsubscribing_voids_a_pending_confirmation_link(client):
 
 
 def test_coming_back_after_unsubscribing_requires_confirming_again():
+    """Quien se dio de baja y vuelve a suscribirse queda pendiente, sin la fecha de su confirmación
+    anterior: tiene que confirmar otra vez. Si no, bastaría escribir su correo en el formulario para
+    volver a apuntar, sin su permiso, a quien pidió salir."""
     sub = services.subscribe("regresa@example.com")
     sub.confirm()
     sub.unsubscribe()

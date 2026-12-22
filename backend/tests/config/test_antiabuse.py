@@ -26,6 +26,9 @@ pytestmark = pytest.mark.django_db
 
 
 def test_subscribe_is_rate_limited_by_ip(client, frozen_rate_limit_window):
+    """Un alta nueva manda un correo de confirmación a la dirección escrita: sin el límite, desde
+    una sola IP se podría mandar ese correo a direcciones ajenas sin fin. La sexta alta de la
+    ventana no se guarda y la página avisa; las cinco primeras, dentro del cupo, sí quedan."""
     url = reverse("community:subscribe")
     for i in range(5):  # rate 5/m: cinco pasan
         client.post(url, {"email": f"ok{i}@example.com", "next": "/"})
@@ -176,6 +179,10 @@ def test_rate_limit_buckets_are_isolated_per_client_ip(client, frozen_rate_limit
 def test_a_private_last_entry_is_the_ip_whatever_the_client_writes(
     client, frozen_rate_limit_window, written_by_the_client
 ):
+    """Tras otro proxy o la red de Docker, la última entrada de X-Forwarded-For es privada, y es la
+    que cuenta: lo que el cliente inventa a su izquierda, o en Client-IP o X-Real-IP, no le da un
+    cupo nuevo en cada intento. Otra dirección privada tiene el suyo: no cuentan todas como una."""
+
     def meta(spoof):
         return {key: value.format(spoof=spoof) for key, value in written_by_the_client.items()}
 
@@ -258,6 +265,9 @@ def two_staff_accounts(db):
 
 @override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=3)
 def test_failed_attempts_lock_the_account_only_from_that_ip(client, two_staff_accounts):
+    """Los intentos fallidos contra una cuenta del panel la bloquean desde esa IP, aunque llegue la
+    contraseña correcta. Desde otra conexión, aunque sea la IPv4 contigua, se sigue entrando en
+    ella, y desde esa IP, en otra cuenta: quien prueba contraseñas no deja a nadie fuera."""
     for _ in range(3):
         _login(client, "duena", "no-es-su-clave", ATTACKER)
     # Desde esa IP, la cuenta queda bloqueada, aunque llegue la contraseña correcta.

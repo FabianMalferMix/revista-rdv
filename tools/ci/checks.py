@@ -279,7 +279,7 @@ PARTS = {
             "arreglen solos en cada commit.",
             node=True,
             excerpt=r"Failed|- hook id|- files were modified|^\+|^-[^-]|Identificadores|"
-            r"\(la línea base|sin docstring|^  backend/tests/",
+            r"\(la línea base|sin docstring|^  backend/tests/|docstrings_guarantees",
         ),
         Part(
             "eslint",

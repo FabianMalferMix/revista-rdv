@@ -30,6 +30,9 @@ def test_un_get_no_confirma_la_suscripcion(client):
 
 
 def test_un_get_no_da_de_baja(client):
+    """Un GET al enlace de baja enseña el botón «Darme de baja» y no da de baja; el POST del botón,
+    sí. Los escáneres de enlaces de los clientes de correo visitan por GET todo lo que llega en un
+    mensaje: si el GET diera de baja, darían de baja a quien no lo pidió."""
     sub = make_pending_subscriber(status=S.CONFIRMED)
     url = reverse("community:unsubscribe", args=[sub.token])
     form = soup(client, url).select_one("form[method=post]")
@@ -43,6 +46,9 @@ def test_un_get_no_da_de_baja(client):
 
 
 def test_el_correo_anuncia_el_un_clic():
+    """El correo de confirmación lleva `List-Unsubscribe`, con la dirección completa de la baja, y
+    `List-Unsubscribe-Post` (RFC 8058), para que el cliente de correo ofrezca darse de baja en un
+    clic. Sin la segunda, el cliente visitaría la dirección por GET, que no da de baja."""
     sub = make_pending_subscriber()
     send_confirmation_email(sub.pk)
     cabeceras = mail.outbox[0].extra_headers
@@ -55,6 +61,9 @@ def test_el_correo_anuncia_el_un_clic():
 
 
 def test_el_enlace_de_confirmacion_caduca(client):
+    """Pasado `CONFIRM_TOKEN_TTL`, el enlace de confirmación da 404 y la suscripción sigue
+    pendiente. Si no caducara, quien tenga un correo viejo o reenviado podría confirmar en cualquier
+    momento la suscripción de esa persona."""
     sub = make_pending_subscriber(
         confirm_token_at=timezone.now() - CONFIRM_TOKEN_TTL - timedelta(minutes=1)
     )
@@ -80,6 +89,9 @@ def test_the_expired_link_page_states_the_real_lifetime(client, monkeypatch):
 
 
 def test_el_token_de_confirmacion_es_de_un_solo_uso(client):
+    """El token de confirmación se gasta al confirmar: el mismo enlace, usado otra vez, da 404. Así
+    deja de ser una credencial en cuanto cumplió su función, aunque el correo se reenvíe o el enlace
+    quede copiado en otra parte."""
     sub = make_pending_subscriber()
     token = sub.confirm_token
     assert client.post(reverse("community:confirm", args=[token])).status_code == 200
@@ -101,6 +113,9 @@ def test_el_enlace_de_baja_no_caduca_nunca(client):
 
 
 def test_reintentar_el_alta_emite_un_token_de_confirmacion_nuevo(client):
+    """Pasado el tope de reenvío, repetir el alta da un token de confirmación nuevo y deja el de
+    baja como estaba. El de baja vale de por vida: si cambiara, dejarían de servir los enlaces de
+    baja de los correos que esa persona ya recibió."""
     # Pasado el tope de reenvío (dentro de él, el alta repetida no reenvía nada).
     sub = make_pending_subscriber(confirm_token_at=timezone.now() - timedelta(minutes=11))
     primero, baja = sub.confirm_token, sub.token

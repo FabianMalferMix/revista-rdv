@@ -32,6 +32,9 @@ def _confirmation(client, url):
 
 
 def test_an_image_used_by_a_published_text_shows_its_uses_and_is_not_deleted(client, editor):
+    """La tapa de un texto publicado no se borra, ni aunque se envíe la confirmación: la página
+    nombra el texto y no ofrece el botón. Si se borrara, el texto perdería su tapa sin que nadie lo
+    decidiera. Control: una imagen que nadie usa se borra."""
     cover = make_image("tapa")
     article = publish(_article("Cartografía del eco", cover_image=cover))
     unused = make_image("suelta")
@@ -52,6 +55,9 @@ def test_an_image_used_by_a_published_text_shows_its_uses_and_is_not_deleted(cli
 
 
 def test_deleting_several_images_at_once_deletes_none_if_one_is_in_use(client, editor):
+    """Borrar varias imágenes a la vez no borra ninguna si una está en uso, aquí la tapa de una
+    publicación: el panel avisa de que no se puede borrar y las dos siguen ahí. Un borrado a medias
+    dejaría a quien edita sin saber qué se borró y qué no."""
     cover, unused = make_image("tapa"), make_image("suelta")
     make_publication(slug="cuaderno", cover=cover)
     client.force_login(editor)
@@ -67,6 +73,9 @@ def test_deleting_several_images_at_once_deletes_none_if_one_is_in_use(client, e
 def test_a_person_who_signs_a_text_is_not_deleted_and_is_asked_to_reassign_it(
     client, editor, published
 ):
+    """Una persona que firma un texto, publicado o en borrador, no se borra: la confirmación nombra
+    lo que firma y pide reasignarlo primero, y el texto conserva su firma. Si se borrara, el texto
+    quedaría sin autoría sin que nadie lo decidiera. Control: quien no firma nada se borra."""
     person = Contributor.objects.create(slug="ana", display_name="Ana Lira")
     article = _article("Correspondencias")
     article.authors.add(person)
@@ -87,6 +96,8 @@ def test_a_person_who_signs_a_text_is_not_deleted_and_is_asked_to_reassign_it(
 
 
 def test_a_reviewed_work_is_not_deleted_from_under_its_review():
+    """Una obra reseñada en un texto no se puede borrar: el borrado falla y la reseña la conserva.
+    Si se borrara, la reseña quedaría sin la obra de la que habla."""
     work = Work.objects.create(slug="antologia", title="Antología del margen")
     article = _article("Sobre la antología")
     article.reviewed_works.add(work)
@@ -96,6 +107,8 @@ def test_a_reviewed_work_is_not_deleted_from_under_its_review():
 
 
 def test_the_image_list_says_where_each_image_is_used(client, editor):
+    """El listado de imágenes dice en qué se usa cada una, con las veces por tipo, y una raya si en
+    nada: quien edita sabe, sin intentarlo, qué imagen se puede borrar."""
     cover, unused = make_image("tapa", alt="Tapa del cuaderno"), make_image("suelta", alt="Suelta")
     _article("Uno", cover_image=cover, og_image=cover)
     make_publication(slug="cuaderno", cover=cover)

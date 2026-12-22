@@ -44,6 +44,10 @@ def _secrets(sub):
 def test_an_error_while_subscribing_reaches_sentry_without_personal_data(
     sentry_events, client, monkeypatch
 ):
+    """El error del alta con el broker caído llega a Sentry sin el correo de quien se suscribe, que
+    va en el cuerpo de la petición, sin sus tokens y sin el de la página de origen, que repiten
+    `Referer` y `HX-Current-URL`: con un token, quien lea Sentry podría dar de baja a alguien."""
+
     def broker_down(*args, **kwargs):
         raise BrokerError("broker inaccesible")
 
@@ -123,6 +127,10 @@ def test_an_error_while_submitting_a_text_reaches_sentry_without_personal_data(
 
 
 def test_an_event_that_cannot_be_cleaned_is_not_sent(sentry_events, monkeypatch):
+    """Si la limpieza falla, el evento no sale (se falla cerrado): uno sin limpiar le llevaría a
+    Sentry, un tercero, el correo que cita el mensaje. El control positivo es
+    `test_a_clean_event_is_sent`."""
+
     def broken(value):
         raise RuntimeError("redacción rota")
 
@@ -162,6 +170,9 @@ def test_la_redaccion_nunca_rompe_el_reporte():
 
 @pytest.mark.parametrize("name", ["community:confirm", "community:unsubscribe"])
 def test_token_pages_send_no_referrer(client, name):
+    """La URL de las páginas de confirmar y de darse de baja lleva el token, y esas páginas piden al
+    navegador que no la mande como `Referer` en ninguna petición: con ella, quien la recibiera
+    podría confirmar o dar de baja esa suscripción. El resto del sitio conserva su política."""
     sub = make_pending_subscriber(email=EMAIL)
     token = sub.confirm_token if name == "community:confirm" else sub.token
     assert client.get(reverse(name, args=[token]))["Referrer-Policy"] == "no-referrer"

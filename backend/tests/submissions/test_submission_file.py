@@ -14,6 +14,9 @@ pytestmark = pytest.mark.django_db
 
 
 def test_submission_file_only_for_editors(client, editor, autor):
+    """El adjunto de un envío, el manuscrito de alguien de fuera, solo lo descarga quien puede ver
+    los envíos: a un anónimo lo redirige y a quien solo es autora en el panel le responde 404, como
+    si no existiera. Si no, cualquiera con su dirección podría leerlo."""
     submission = Submission.objects.create(
         author_name="A",
         author_email="a@a.com",
@@ -83,5 +86,8 @@ def test_the_attachment_is_saved_as_a_file_and_its_type_is_not_guessed(client, e
 
 
 def test_private_storage_has_no_public_url():
+    """El almacén de los adjuntos no da dirección pública: pedírsela es un error, en lugar de la de
+    `/media/` que Django daría y que una plantilla podría enlazar. Al manuscrito solo se llega por
+    la vista que comprueba quién lo pide."""
     with pytest.raises(ValueError, match="no tienen URL pública"):
         private_storage().url("submissions/2026/11/manuscrito.pdf")

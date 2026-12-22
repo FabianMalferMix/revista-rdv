@@ -71,6 +71,9 @@ def other_author(groups):
 def test_the_editor_and_the_owner_preview_a_draft_and_nobody_else(
     client, editor, autor, other_author, model
 ):
+    """Un texto o un poema en revisión lo ven en vista previa (con la franja, sin indexar y sin
+    caché compartida) la editora y su autora, y nadie más: el anónimo y otra autora reciben 404. Si
+    no, la pieza llegaría a quien no debe leerla, o a un buscador."""
     make = make_article if model == "article" else make_poem
     draft = make(owner=autor, status=S.IN_REVIEW)
     url = draft.get_absolute_url()
@@ -105,6 +108,9 @@ def _unpublished():
 
 @pytest.mark.parametrize("kind", ["registro", "actividad", "publicacion", "coleccion", "pagina"])
 def test_the_editor_previews_what_is_not_published_yet(client, editor, kind):
+    """Un registro, una actividad, una publicación, una colección o una página sin publicar da 404
+    al anónimo, y a la editora su vista previa: lo que aún no sale no se ve fuera del equipo, ni se
+    indexa ni queda en una caché compartida."""
     url = _unpublished()[kind].get_absolute_url()
     assert client.get(url).status_code == 404
     client.force_login(editor)
@@ -112,6 +118,9 @@ def test_the_editor_previews_what_is_not_published_yet(client, editor, kind):
 
 
 def test_view_on_site_works_for_a_draft(client, editor):
+    """«Ver en el sitio» lleva a la editora a la vista previa de un borrador, con la franja, sin
+    indexar y sin caché compartida: es como el equipo revisa una pieza antes de publicarla, y sin
+    esto el botón daría un 404."""
     draft = make_article(status=S.DRAFT, published_at=None)
     client.force_login(editor)
     change = client.get(reverse("admin:content_article_change", args=[draft.pk]))
@@ -122,6 +131,9 @@ def test_view_on_site_works_for_a_draft(client, editor):
 
 
 def test_a_scheduled_piece_is_previewed_until_it_is_published(client, editor):
+    """Un texto programado para mañana todavía no está publicado: la editora lo ve en vista previa,
+    con la franja, sin indexar y sin caché compartida. Si contara como publicado, cualquiera lo
+    leería antes de su fecha."""
     scheduled = make_article(status=S.SCHEDULED, published_at=timezone.now() + timedelta(days=1))
     client.force_login(editor)
     assert _is_preview(client.get(scheduled.get_absolute_url()))

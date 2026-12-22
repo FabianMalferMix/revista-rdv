@@ -71,6 +71,9 @@ def test_la_tarjeta_del_listado_no_anuncia_registros_ineditos(client, publicado)
 
 
 def test_published_recording_es_none_sin_grabacion():
+    """Sin registro, `published_recording` da `None`, lo mismo que con uno inédito: es por donde la
+    ficha y el listado llegan al registro de un poema, y no puede fallar con los poemas que no
+    tienen ninguno."""
     poem = Poem.objects.create(
         slug="sin-registro",
         title="Sin registro",

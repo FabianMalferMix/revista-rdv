@@ -244,7 +244,9 @@ vigente más cercano y no se agrava la deuda.
    cuentan qué se hizo en cada sesión o citan una decisión o un ticket («D23», «paso 18»): esa
    historia va en el commit, y el CI falla si un archivo suma identificadores de esos
    (`tools/ci/decision_refs.py`). Una garantía de seguridad o de privacidad se escribe como
-   prueba, no como comentario.
+   prueba, no como comentario, y esa prueba dice en su docstring qué protege: en los archivos de
+   `tools/ci/docstrings_guarantees.txt`, `tools/ci/docstrings.py` lo exige sin línea base. Un
+   archivo nuevo de garantías se suma a esa lista.
 6. **Errores.** Nada de `except Exception: return` sin registro: lo esperado, `logger.warning`
    sin traza; lo inesperado, `logger.exception`. Los controles de privacidad fallan cerrados, y un
    proceso solo declara éxito cuando lo verificó. Mal: en `infra/backup/backup.sh`,

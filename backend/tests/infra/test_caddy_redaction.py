@@ -28,6 +28,9 @@ def _filters():
 
 
 def test_each_log_redacts_the_uri_and_both_headers():
+    """Los dos logs de Caddy, el de errores y el de acceso, tapan el token en la URI y en las dos
+    cabeceras que repiten la URL de la página, `Referer` y `Hx-Current-Url`. Sin uno de esos
+    filtros, ese log guardaría en claro tokens con los que dar de baja a quien se suscribió."""
     fields = [field for field, _, _ in _filters()]
     # Dos logs: el de errores (global) y el de acceso del sitio.
     assert sorted(fields) == sorted(FIELDS * 2)
@@ -35,6 +38,9 @@ def test_each_log_redacts_the_uri_and_both_headers():
 
 @pytest.mark.parametrize("prefix", token_route_prefixes())
 def test_every_token_route_is_redacted_by_caddy(prefix):
+    """Los filtros de Caddy son expresiones escritas a mano, y cada uno tapa el token de toda ruta
+    que lo lleva según el URLconf. Renombrar una ruta del boletín o añadir otra con token hace
+    fallar esto hasta que el Caddyfile la cubra, en vez de dejar su token en claro en los logs."""
     for field, pattern, replacement in _filters():
         # La sintaxis de estas expresiones es la misma en Go y en Python, salvo $1.
         redacted = re.sub(

@@ -44,6 +44,9 @@ def _age(obj, days):
 
 
 def test_purge_removes_stale_and_keeps_active():
+    """La purga borra las suscripciones nunca confirmadas y los envíos rechazados que pasaron el
+    plazo de `--days`, con los correos y los textos de esas personas, que si no se guardarían sin
+    fin. Conserva lo confirmado, lo aceptado y lo reciente, que siguen en uso."""
     old_pending = NewsletterSubscriber.objects.create(email="viejo@x.cl", status=NS.PENDING)
     _age(old_pending, 200)
     confirmed = NewsletterSubscriber.objects.create(email="ok@x.cl", status=NS.CONFIRMED)
@@ -65,6 +68,9 @@ def test_purge_removes_stale_and_keeps_active():
 
 
 def test_la_purga_respeta_lo_reciente():
+    """Contra-prueba de la purga: una baja de hoy sigue en la base, porque solo se borra lo que
+    lleva más de `--days` días en su estado. Si borrara por el estado y no por el plazo, se llevaría
+    también lo que aún no venció."""
     NewsletterSubscriber.objects.create(email="reciente@example.com", status=NS.UNSUBSCRIBED)
     call_command("purge_stale_data", days=180, verbosity=0)
     assert NewsletterSubscriber.objects.filter(email="reciente@example.com").exists()
@@ -95,6 +101,8 @@ def test_la_purga_borra_los_intentos_de_acceso_caducados(model, fields):
 
 
 def test_purge_dry_run_deletes_nothing():
+    """Con `--dry-run`, la purga no borra: un suscriptor pendiente de hace 300 días sigue en la
+    base. Es el modo de revisar qué se llevaría una corrida sin perder ningún dato."""
     old = NewsletterSubscriber.objects.create(email="dry@x.cl", status=NS.PENDING)
     _age(old, 300)
     call_command("purge_stale_data", days=180, dry_run=True)
@@ -102,6 +110,9 @@ def test_purge_dry_run_deletes_nothing():
 
 
 def test_purge_task_wraps_command():
+    """La tarea `purge_stale_pii`, la que corre programada, borra lo caducado con el plazo por
+    omisión del comando: un suscriptor pendiente de hace 300 días ya no está. Si no lo hiciera, los
+    datos solo se borrarían cuando alguien corriera la purga a mano."""
     # La tarea Celery (programada en beat, semanal) ejecuta la purga.
     old = NewsletterSubscriber.objects.create(email="task@x.cl", status=NS.PENDING)
     _age(old, 300)
@@ -140,6 +151,9 @@ def _gone(*rows):
 
 @pytest.mark.django_db(transaction=True)
 def test_the_purge_deletes_the_manuscript_with_its_submission():
+    """Un envío rechazado se va con su manuscrito: la purga borra la fila y el archivo del almacén
+    privado, además de la suscripción y el intento de acceso caducados. Si el archivo quedara, el
+    texto inédito de su autora seguiría en el disco sin fila que lleve a él."""
     sub, pending, attempt = _stale()
     storage, name = sub.file.storage, sub.file.name
     assert storage.exists(name)  # control: el manuscrito estaba guardado
@@ -150,6 +164,9 @@ def test_the_purge_deletes_the_manuscript_with_its_submission():
 
 @pytest.mark.django_db(transaction=True)
 def test_a_manuscript_that_cannot_be_deleted_does_not_stop_the_purge(monkeypatch):
+    """Un manuscrito que no se puede borrar no frena la purga: las filas caducadas se borran igual,
+    y el comando termina con un error que nombra el envío cuyo adjunto quedó en el disco. Sin ese
+    error, el texto se quedaría ahí y la purga se daría por buena."""
     sub, pending, attempt = _stale()
     storage, name = sub.file.storage, sub.file.name
 
@@ -165,6 +182,9 @@ def test_a_manuscript_that_cannot_be_deleted_does_not_stop_the_purge(monkeypatch
 
 @pytest.mark.parametrize("error", [RuntimeError, OperationalError])
 def test_a_group_that_fails_does_not_stop_the_others(monkeypatch, caplog, error):
+    """Una tabla que no se deja borrar no frena a las demás: el envío y el intento de acceso
+    caducados se borran igual, cada grupo que falla deja un ERROR con su traza, y la purga sale con
+    error (el de la base, si no responde, para que la tarea la reintente)."""
     sub, pending, attempt = _stale()
     original = QuerySet.delete
 

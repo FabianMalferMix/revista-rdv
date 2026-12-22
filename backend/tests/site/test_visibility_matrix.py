@@ -196,6 +196,9 @@ POEM_SURFACES = {
 @pytest.mark.parametrize("surface", ARTICLE_SURFACES)
 @pytest.mark.parametrize("status", HIDDEN_STATES)
 def test_a_hidden_article_stays_off_every_surface(client, status, surface):
+    """Un texto en cualquier estado no publicado, y quien solo firma ese texto, no aparecen en
+    ninguna superficie pública que lista o enlaza textos, cada una con su control a la vista: si
+    aparecieran, el público leería lo que la editora no ha publicado."""
     w = _editorial_world(Article, status)
     _check(client, ARTICLE_SURFACES[surface](w), w.hidden_items)
 
@@ -203,6 +206,9 @@ def test_a_hidden_article_stays_off_every_surface(client, status, surface):
 @pytest.mark.parametrize("surface", POEM_SURFACES)
 @pytest.mark.parametrize("status", HIDDEN_STATES)
 def test_a_hidden_poem_stays_off_every_surface(client, status, surface):
+    """Un poema en cualquier estado no publicado, y quien solo firma ese poema, no aparecen en
+    ninguna superficie pública que lista o enlaza poemas, cada una con su control a la vista: si
+    aparecieran, el público leería lo que la editora no ha publicado."""
     w = _editorial_world(Poem, status)
     _check(client, POEM_SURFACES[surface](w), w.hidden_items)
 
@@ -210,6 +216,9 @@ def test_a_hidden_poem_stays_off_every_surface(client, status, surface):
 @pytest.mark.parametrize("model", [Article, Poem], ids=["article", "poem"])
 @pytest.mark.parametrize("status", HIDDEN_STATES)
 def test_a_hidden_piece_has_no_page(client, model, status):
+    """Un texto o un poema en cualquier estado no publicado no tiene ficha para el público: su
+    dirección da 404, y la de uno publicado, 200. Si respondiera, bastaría conocer o conservar la
+    dirección para leer lo que no se ha publicado."""
     w = _editorial_world(model, status)
     assert client.get(w.other.get_absolute_url()).status_code == 200
     assert client.get(w.hidden.get_absolute_url()).status_code == 404
@@ -217,6 +226,9 @@ def test_a_hidden_piece_has_no_page(client, model, status):
 
 @pytest.mark.parametrize("status", HIDDEN_STATES)
 def test_the_home_features_a_poem_only_if_it_is_published(client, status):
+    """La portada destaca el poema que elige el perfil solo si está publicado: con uno oculto no
+    pinta el bloque destacado ni lo nombra, y sigue enseñando sus poemas publicados. Si no, elegir
+    un borrador en el perfil lo publicaría en la portada."""
     w = _editorial_world(Poem, status)
     # Sin registros destacados, la portada destaca el poema del perfil.
     w.recording.featured = False
@@ -297,6 +309,9 @@ def _unfeature(recording):
 @pytest.mark.parametrize("hiding", BOOK_HIDING)
 @pytest.mark.parametrize(("model", "surface"), EVERY_SURFACE)
 def test_a_published_piece_of_a_hidden_book_stays_off_every_surface(client, model, surface, hiding):
+    """Un texto o un poema publicado, pero en un libro sin publicar o cuya publicación del catálogo
+    no lo está, no aparece en ninguna superficie, ni quien solo lo firma: si no, el libro se leería
+    por partes antes de que la editora lo publique."""
     w = _editorial_world(model, S.PUBLISHED)
     _put_in_a_book(w.hidden, **BOOK_HIDING[hiding])
     _check(client, SURFACES[model][surface](w), w.hidden_items)
@@ -305,6 +320,9 @@ def test_a_published_piece_of_a_hidden_book_stays_off_every_surface(client, mode
 @pytest.mark.parametrize("hiding", BOOK_HIDING)
 @pytest.mark.parametrize("model", [Article, Poem], ids=["article", "poem"])
 def test_a_published_piece_of_a_hidden_book_has_no_page(client, model, hiding):
+    """La pieza publicada de un libro que no se ve no tiene ficha: su dirección da 404, y la de una
+    pieza suelta publicada, 200. Si respondiera, el libro se leería pieza a pieza antes de
+    publicarse."""
     w = _editorial_world(model, S.PUBLISHED)
     _put_in_a_book(w.hidden, **BOOK_HIDING[hiding])
     assert client.get(w.other.get_absolute_url()).status_code == 200
@@ -328,6 +346,9 @@ def test_a_piece_of_a_published_book_is_found_but_not_listed(client, model, surf
 
 @pytest.mark.parametrize(("model", "surface"), EVERY_LIST)
 def test_a_piece_of_a_published_book_with_its_box_is_also_listed(client, model, surface):
+    """Con la casilla `in_listings`, la pieza de un libro publicado sale también en las listas por
+    fecha y como vecina por fecha, junto al control: si la casilla no surtiera efecto, la editora no
+    podría llevar a las listas una pieza de su libro."""
     w = _editorial_world(model, S.PUBLISHED)
     _put_in_a_book(w.hidden, in_listings=True)
     _unfeature(w.recording)
@@ -619,6 +640,9 @@ WORLDS = {
     [(model, surface) for model, (_, surfaces) in WORLDS.items() for surface in surfaces],
 )
 def test_an_unpublished_object_stays_off_every_surface(client, model, surface):
+    """Una actividad, un registro, una publicación, una página, una colección, una mención de prensa
+    o un aliado sin publicar no aparece en ninguna superficie que lo lista o lo enlaza, cada una con
+    su control: si no, el público lo vería antes de que se publique."""
     build, surfaces = WORLDS[model]
     w = build()
     _check(client, surfaces[surface](w), w.hidden)
@@ -626,6 +650,9 @@ def test_an_unpublished_object_stays_off_every_surface(client, model, surface):
 
 @pytest.mark.parametrize("model", ["Event", "Recording", "Publication", "Page", "Collection"])
 def test_an_unpublished_object_has_no_page(client, model):
+    """Una actividad, un registro, una publicación, una página o una colección sin publicar no tiene
+    ficha para el público: da 404, y la de uno publicado, 200. Si respondiera, bastaría conocer su
+    dirección para verla antes de tiempo."""
     w = WORLDS[model][0]()
     other = w.other_future if model == "Event" else w.other
     assert client.get(other.get_absolute_url()).status_code == 200
@@ -643,5 +670,7 @@ def test_the_trajectory_numbers_count_only_what_is_published():
 
 
 def test_the_last_publication_date_skips_hidden_recordings():
+    """El «Actualizado el…» de la portada y del dossier no cuenta un registro sin publicar, aunque
+    sea el más reciente: si lo contara, la fecha delataría algo que el público aún no puede ver."""
     w = _recording_world()
     assert ultima_publicacion() == w.shown.published_at

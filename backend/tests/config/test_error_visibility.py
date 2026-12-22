@@ -29,6 +29,9 @@ def _search(client, monkeypatch, error):
 def test_a_programming_error_in_search_reaches_sentry_as_an_error(
     sentry_events, client, monkeypatch
 ):
+    """Un error de programación en el buscador no se disfraza de «sin resultados»: responde un 500 y
+    llega a Sentry como error, con su tipo. Si se tragara, el buscador dejaría de encontrar nada sin
+    que nadie del equipo se enterara."""
     response = _search(client, monkeypatch, ProgrammingError('column "titulo" does not exist'))
     assert response.status_code == 500
     events = sentry_events()
@@ -39,6 +42,9 @@ def test_a_programming_error_in_search_reaches_sentry_as_an_error(
 def test_a_dropped_connection_in_search_shows_no_results_and_is_an_error(
     sentry_events, client, monkeypatch
 ):
+    """Una conexión caída en mitad de la búsqueda deja a quien busca una página sin resultados, y no
+    un 500, y a Sentry le llega un solo evento de error con su tipo: la página sigue en pie y el
+    equipo se entera de la caída."""
     response = _search(client, monkeypatch, OperationalError("server closed the connection"))
     assert response.status_code == 200
     (event,) = sentry_events()
@@ -47,6 +53,9 @@ def test_a_dropped_connection_in_search_shows_no_results_and_is_an_error(
 
 
 def test_the_cache_reports_one_error_per_interval(monkeypatch, caplog):
+    """Con Redis caído, la caché responde como una vacía, y el primer fallo del intervalo va como
+    ERROR con su traza, que llega a Sentry; los siguientes, como un WARNING de una línea: el equipo
+    se entera de la caída sin que cada visita gaste la cuota de Sentry."""
     monkeypatch.setattr(resilient._error_due, "last", None)
     store = resilient.ResilientRedisCache("redis://127.0.0.1:1/0", {})
     assert store.get("clave", "por defecto") == "por defecto"
@@ -61,6 +70,9 @@ def test_the_cache_reports_one_error_per_interval(monkeypatch, caplog):
 def test_a_file_that_cannot_be_deleted_is_an_error_naming_its_row(
     monkeypatch, caplog, django_capture_on_commit_callbacks
 ):
+    """Si el disco no deja borrar el archivo de una imagen borrada, el fallo va como ERROR con su
+    traza y nombra el archivo y la fila: el archivo seguiría servido en /media/, y sin esos datos
+    nadie sabría cuál quitar a mano."""
     asset = make_image("huerfana")
     pk, name = asset.pk, asset.file.name
 

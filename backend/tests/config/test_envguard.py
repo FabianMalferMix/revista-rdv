@@ -59,6 +59,9 @@ def _check(values_extra=None, secret=CLAVE_BUENA, origins=None):
 
 
 def test_configuracion_correcta_no_da_problemas():
+    """La configuración de la que parten las demás pruebas pasa el guard sin ningún problema: es su
+    control positivo. Si el guard la rechazara, ningún despliegue correcto arrancaría, y los
+    rechazos de las otras pruebas no probarían nada."""
     assert _check() == []
 
 
@@ -73,6 +76,9 @@ def test_placeholder_de_la_plantilla_de_produccion_es_rechazado():
 
 
 def test_secretos_vacios_de_la_plantilla_son_rechazados():
+    """La plantilla de producción deja vacíos la clave secreta, la contraseña de la base de datos y
+    la de Redis, y el guard nombra las tres: una copia sin rellenar no arranca, en vez de dejar la
+    base de datos y Redis sin contraseña, abiertos a quien llegue a ellos por la red."""
     # La plantilla deja los secretos vacíos: el guard los atrapa igual.
     sin_clave = {"CELERY_BROKER_URL": "redis://redis:6379/0", "CACHE_URL": "redis://cache:6379/0"}
     problemas = _check({"POSTGRES_PASSWORD": "", **sin_clave}, secret="")
@@ -82,11 +88,17 @@ def test_secretos_vacios_de_la_plantilla_son_rechazados():
 
 
 def test_clave_secreta_corta_o_poco_variada_es_rechazada():
+    """De la clave secreta depende todo lo que firma Django: una corta, o larga pero de un solo
+    carácter, se puede adivinar, y con ella se falsificaría lo firmado. El guard la llama débil en
+    los dos casos."""
     assert any("débil" in p for p in _check(secret="corta"))
     assert any("débil" in p for p in _check(secret="a" * 60))  # larga pero un solo carácter
 
 
 def test_the_development_values_are_refused():
+    """La clave, la contraseña de la base de datos y los hosts que desarrollo usa por defecto se
+    rechazan en producción: están escritos en el código, a la vista de quien lo lea, y delatan una
+    variable que falta en el entorno."""
     assert any("DJANGO_SECRET_KEY" in p for p in _check(secret="dev-insecure-change-me"))
     assert any("POSTGRES_PASSWORD" in p for p in _check({"POSTGRES_PASSWORD": "resenas"}))
     assert any(
@@ -96,11 +108,15 @@ def test_the_development_values_are_refused():
 
 
 def test_comodin_en_allowed_hosts_es_rechazado():
+    """El comodín «*» en DJANGO_ALLOWED_HOSTS se rechaza aunque lo acompañe el dominio: apagaría la
+    validación de la cabecera Host, y Django aceptaría cualquier Host que escriba el cliente."""
     problemas = _check({"DJANGO_ALLOWED_HOSTS": ["midominio.cl", "*"]})
     assert any("comodín" in p for p in problemas)
 
 
 def test_origen_csrf_sin_https_es_rechazado():
+    """Un origen de confianza para CSRF con http:// se rechaza: daría por legítimo un POST llegado
+    en texto plano, que cualquiera en el camino puede leer o alterar."""
     problemas = _check(origins=["http://revista.midominio.cl"])
     assert any("https" in p for p in problemas)
 
@@ -139,6 +155,9 @@ def test_example_com_no_se_considera_placeholder():
 
 @pytest.mark.parametrize("name", sorted(WEAKENABLE_DEFENSES))
 def test_each_weakened_defense_is_refused_unless_named(name):
+    """Apagar el bloqueo del panel, el límite de peticiones, HSTS o Sentry se rechaza si la variable
+    no está nombrada en DJANGO_ALLOW_WEAKENED, y nombrarla basta: un interruptor que quedó puesto
+    tras una prueba no deja producción sin esa defensa en silencio."""
     off = {
         "AXES_ENABLED": False,
         "RATELIMIT_ENABLE": False,
@@ -160,6 +179,9 @@ def test_allow_weakened_rejects_names_it_does_not_know():
 
 
 def test_private_media_inside_public_media_is_refused(tmp_path):
+    """La carpeta privada, la de los adjuntos de las propuestas, no puede quedar dentro de
+    MEDIA_ROOT, ni en una subcarpeta ni en la misma: Caddy sirve MEDIA_ROOT en /media/ a cualquiera,
+    y los adjuntos se descargarían por su ruta. Control: dos carpetas hermanas pasan."""
     media = tmp_path / "mediafiles"
     assert check_storage_separation(media, media / "submissions")
     assert check_storage_separation(media, media)
@@ -178,6 +200,9 @@ def test_private_media_inside_public_media_is_refused(tmp_path):
     ],
 )
 def test_site_url_must_be_the_https_origin_of_an_allowed_host(site_url, reason):
+    """SITE_URL es el origen de las URL absolutas, también las de los correos, que llevan un token:
+    se rechaza vacía, sin https, con ruta, con www o con un dominio que Django no atiende. Con
+    cualquiera de ellas, los enlaces saldrían sin origen, en texto plano o hacia otra dirección."""
     extra = {"SITE_URL": site_url}
     if "www." in site_url:
         extra["DJANGO_ALLOWED_HOSTS"] = ["www.revista.midominio.cl"]
@@ -185,6 +210,9 @@ def test_site_url_must_be_the_https_origin_of_an_allowed_host(site_url, reason):
 
 
 def test_site_url_must_be_the_domain_caddy_serves():
+    """SITE_URL tiene que nombrar el dominio que sirve Caddy (SITE_ADDRESS): si no, los enlaces de
+    los correos y de los feeds llevarían a un dominio donde el sitio no está. Sin SITE_ADDRESS no
+    hay con qué comparar, y se rechaza; el mismo dominio, o «:80» en las pruebas locales, pasan."""
     problems = _check({"SITE_ADDRESS": "otra.midominio.cl"})
     assert any("no es el dominio que sirve Caddy" in p for p in problems)
     # Sin el dominio no hay con qué comparar: el arranque se niega, como el compose.
@@ -215,6 +243,9 @@ def test_the_guard_and_the_production_compose_agree_on_requiring_the_domain():
     ],
 )
 def test_the_mail_settings_cannot_keep_the_template_values(name, value):
+    """El remitente vacío, o el remitente, el servidor o la contraseña de ejemplo de la plantilla,
+    se rechazan: con ellos el sitio arrancaría, y cada correo de confirmación fallaría después en
+    el worker mientras el formulario responde que se envió."""
     assert any(p.startswith(name) for p in _check({name: value}))
 
 
@@ -311,6 +342,9 @@ ENTORNOS_CI = {
 
 @pytest.mark.parametrize("nombre", sorted(ENTORNOS_CI))
 def test_los_entornos_debug0_del_ci_pasan_el_guard(nombre):
+    """Cada arranque con DJANGO_DEBUG=0 del CI carga los ajustes reales con el entorno que declara:
+    es el control positivo de los rechazos de abajo, y si el guard se endurece sin tocar esos
+    entornos, la suite lo dice en local, sin esperar a que el CI quede en rojo."""
     result = _load_settings(ENTORNOS_CI[nombre])
     assert result.returncode == 0, f"{nombre} quedaría en rojo: {result.stderr[-500:]}"
 
@@ -420,6 +454,9 @@ def test_the_ci_production_environment_passes_the_guard():
 
 
 def test_settings_refuse_a_weakened_defense_unless_authorized():
+    """Con los ajustes reales, apagar el límite de peticiones sin autorizarlo detiene el arranque y
+    nombra la variable. Nombrado en DJANGO_ALLOW_WEAKENED, arranca con la defensa apagada y lo deja
+    dicho en la salida de errores: nadie apaga una defensa sin decirlo, ni sin que se vea."""
     env = {**ENTORNOS_CI["build-prod / collectstatic"], "RATELIMIT_ENABLE": "off"}
     refused = _load_settings(env)
     assert refused.returncode != 0
@@ -442,6 +479,9 @@ def test_settings_refuse_a_weakened_defense_unless_authorized():
 
 
 def test_settings_name_the_variable_of_an_unknown_boolean():
+    """Un sí o no que no se entiende («verdadero» en AXES_ENABLED) detiene el arranque, y el error
+    cita la variable con lo escrito: una errata en el interruptor de una defensa no se toma en
+    silencio por sí ni por no, y quien despliega sabe qué corregir."""
     env = {**ENTORNOS_CI["build-prod / collectstatic"], "AXES_ENABLED": "verdadero"}
     result = _load_settings(env)
     assert result.returncode != 0
@@ -458,6 +498,9 @@ def test_settings_refuse_to_start_without_a_sender():
 
 
 def test_settings_refuse_to_start_without_site_url():
+    """Sin SITE_URL, los ajustes reales no cargan y el error la nombra: las URL absolutas, también
+    las de los correos, saldrían sin origen. El control positivo son los entornos del CI, que la
+    traen y arrancan."""
     env = dict(ENTORNOS_CI["build-prod / collectstatic"])
     del env["SITE_URL"]
     result = _load_settings(env)

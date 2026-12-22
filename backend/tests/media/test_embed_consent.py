@@ -52,12 +52,17 @@ def _iframes(html):
 
 
 def test_el_reproductor_no_trae_iframe_de_entrada():
+    """El reproductor llega sin iframe: la dirección del proveedor espera en `data-embed-src`, que
+    el navegador no descarga. Con el iframe en la página, YouTube recibiría la IP y el agente de
+    usuario de quien la abre sin que haya pulsado nada."""
     html = _render(_recording())
     assert _iframes(html) == [], "el iframe se carga sin que nadie lo pida"
     assert "data-embed-src" in html
 
 
 def test_el_reproductor_ofrece_el_boton_y_avisa_del_tercero():
+    """La placa ofrece el botón de reproducir y nombra al proveedor con el que se conectará: pulsar
+    es el permiso, y solo vale si quien pulsa sabe a quién le llegará su visita."""
     html = _render(_recording())
     assert "embed-play" in html
     assert "data-embed-src" in html
@@ -65,6 +70,8 @@ def test_el_reproductor_ofrece_el_boton_y_avisa_del_tercero():
 
 
 def test_reconoce_vimeo_como_proveedor():
+    """Un registro de Vimeo también avisa a quién se conectará: la placa nombra a Vimeo, y el
+    reproductor no trae ningún iframe que lo contacte antes del clic."""
     html = _render(_recording(embed_url=VIMEO))
     assert "Vimeo" in html
     assert "<iframe" not in html
@@ -93,6 +100,8 @@ def test_la_portada_no_contacta_con_terceros(client):
 
 
 def test_la_ficha_del_registro_tampoco(client):
+    """La ficha del registro, donde está el reproductor, tampoco trae el iframe con la página:
+    ofrece el botón, y el proveedor solo recibe la visita de quien lo pulsa."""
     rec = _recording()
     resp = client.get(reverse("media:recording_detail", args=[rec.slug]))
     assert resp.status_code == 200
@@ -184,6 +193,9 @@ def test_con_poster_la_placa_lo_ensena_y_es_propio():
 
 
 def test_sin_poster_la_placa_lleva_su_caratula():
+    """Sin póster, la placa no queda vacía: lleva la carátula del sitio, con el título y un rótulo
+    que dice qué es, de qué y de cuándo; sin ella, sería un recuadro que no dice qué registro es. Es
+    un adorno que el lector de pantalla no lee: el título ya está en la página."""
     evento = make_event(title="Recital de la placa")
     placa = BeautifulSoup(
         _render(_recording(title="Lectura sin cartel", event=evento)), "html.parser"

@@ -44,6 +44,9 @@ def _delete_article(client, article):
 
 
 def test_uploaded_by_no_se_elige_en_la_ficha(client, autor):
+    """La ficha de un recurso no ofrece elegir quién lo subió: el campo sería un desplegable con
+    todas las cuentas del sistema, que le enumeraría a una autora los nombres de usuario del equipo
+    y le dejaría atribuir una subida a otra persona."""
     client.force_login(autor)
     form = soup(client, reverse("admin:media_mediaasset_add")).select_one("form#mediaasset_form")
     # Control: la ficha que se mira es la del recurso, con sus campos.
@@ -52,6 +55,9 @@ def test_uploaded_by_no_se_elige_en_la_ficha(client, autor):
 
 
 def test_uploaded_by_se_asigna_solo_a_quien_sube(client, autor):
+    """Lo que una autora sube desde el panel queda a su nombre sin que nadie lo elija: como la ficha
+    no tiene ese campo, lo asigna el guardado, y si no lo hiciera no se sabría quién subió cada
+    recurso."""
     client.force_login(autor)
     photo = SimpleUploadedFile("ensayo.jpg", image_bytes(), content_type="image/jpeg")
     response = client.post(
@@ -63,6 +69,8 @@ def test_uploaded_by_se_asigna_solo_a_quien_sube(client, autor):
 
 
 def test_no_se_reasigna_la_autoria_existente(client, autor, editor):
+    """Cuando la editora corrige un recurso que subió una autora, la subida sigue a nombre de la
+    autora: si el guardado la reasignara a quien edita, se perdería quién subió cada imagen."""
     asset = make_image("ensayo", alt="Foto del ensayo")
     MediaAsset.objects.filter(pk=asset.pk).update(uploaded_by=autor)
     client.force_login(editor)
@@ -140,6 +148,9 @@ def test_setup_groups_no_restaura_un_permiso_retirado_a_mano():
 
 
 def test_setup_groups_seeds_the_permissions_of_every_role():
+    """`setup_groups`, que corre en cada release, deja los tres grupos (admin, editor y autor)
+    creados y con permisos: sin él, en un despliegue nuevo las cuentas de esos grupos no tendrían
+    ningún permiso en el panel."""
     call_command("setup_groups", verbosity=0)
     for nombre in ["admin", "editor", "autor"]:
         assert Group.objects.get(name=nombre).permissions.exists()

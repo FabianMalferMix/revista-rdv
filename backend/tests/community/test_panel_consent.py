@@ -28,6 +28,9 @@ def panel(client, editor):
 
 
 def test_the_panel_cannot_mark_a_subscriber_as_confirmed(panel):
+    """En la ficha de un suscriptor, el estado no es un campo, un POST que lo pide confirmado lo
+    deja pendiente y los tokens no se ven. El doble opt-in es la única prueba del consentimiento: si
+    el equipo pudiera confirmar por su cuenta, la lista tendría personas que nunca lo dieron."""
     sub = make_pending_subscriber(email="ana@example.com")
     page = panel.get(f"{SUBSCRIBERS}{sub.pk}/change/").content.decode()
     assert "ana@example.com" in page  # control positivo: es la ficha de Ana
@@ -56,6 +59,9 @@ def test_the_panel_cannot_change_a_subscribers_email(panel):
 def test_adding_a_subscriber_by_hand_sends_the_confirmation(
     panel, django_capture_on_commit_callbacks
 ):
+    """Un alta desde el panel pasa por el mismo doble opt-in que la del sitio: el correo se
+    normaliza, la suscripción queda pendiente y la confirmación sale a esa dirección. Si no, el
+    equipo podría apuntar en la lista a alguien que nunca dio su consentimiento."""
     with django_capture_on_commit_callbacks(execute=True):
         response = panel.post(f"{SUBSCRIBERS}add/", {"email": " Nuevo@Example.com "})
     assert response.status_code == 302
@@ -65,6 +71,9 @@ def test_adding_a_subscriber_by_hand_sends_the_confirmation(
 
 
 def test_unsubscribing_from_the_panel_leaves_a_record(panel):
+    """La baja que hace el equipo desde el panel deja la suscripción dada de baja y, en el
+    historial, una entrada con el estado que tenía: el consentimiento de una persona no cambia en el
+    panel sin dejar rastro."""
     sub = make_pending_subscriber(email="ana@example.com")
     sub.confirm()
     response = panel.post(SUBSCRIBERS, {"action": "do_unsubscribe", "_selected_action": [sub.pk]})
@@ -77,6 +86,9 @@ def test_unsubscribing_from_the_panel_leaves_a_record(panel):
 
 
 def test_the_panel_does_not_rewrite_what_the_author_sent(panel):
+    """Lo que mandó la autora (su nombre, su correo, el título y el texto) y el estado del envío no
+    son campos de la ficha, y un POST con otro correo no lo cambia; las notas del equipo sí se
+    guardan. Así el envío sigue diciendo lo que ella mandó y adónde responderle."""
     submission = make_submission()
     page = panel.get(f"{SUBMISSIONS}{submission.pk}/change/").content.decode()
     for field in ("author_name", "author_email", "title", "body", "status"):
@@ -90,6 +102,9 @@ def test_the_panel_does_not_rewrite_what_the_author_sent(panel):
 
 
 def test_rejecting_from_the_panel_dates_it_and_records_the_previous_state(panel, editor):
+    """Rechazar un envío desde el panel le pone la fecha de resolución, desde la que la purga cuenta
+    el plazo para borrar los datos de su autora, lo deja a nombre de quien lo revisó y anota en el
+    historial el estado anterior. Sin esa fecha, el envío no se purgaría nunca."""
     submission = make_submission()
     response = panel.post(
         SUBMISSIONS, {"action": "move_to_rejected", "_selected_action": [submission.pk]}
@@ -109,6 +124,9 @@ def _messages(page):
 
 
 def test_moving_submissions_says_how_many_moved(panel):
+    """El aviso que sigue a una acción sobre los envíos dice cuántos cambiaron de estado, en
+    singular o en plural: quien la usa sabe a cuántos alcanzó sin tener que revisarlos uno por
+    uno."""
     one, two, three = make_submission(), make_submission(), make_submission()
     panel.post(SUBMISSIONS, {"action": "move_to_rejected", "_selected_action": [one.pk]})
     assert _messages(soup(panel, SUBMISSIONS)) == ["1 envío pasó a «Rechazado»."]

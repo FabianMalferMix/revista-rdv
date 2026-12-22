@@ -44,6 +44,9 @@ def _offers(client, url, action):
 def test_withdrawing_a_permission_takes_its_action_away(
     client, groups, editor, dotted, model, status, transition
 ):
+    """Retirarle al grupo editor el permiso de publicar o de revisar un tipo de pieza le quita la
+    acción del panel, su POST no mueve la pieza y `perform_transition` la rechaza: si el panel
+    mirara el nombre del grupo, retirar el permiso tras un incidente no serviría de nada."""
     piece = (make_article if model == "article" else make_poem)(status=status)
     url = reverse(f"admin:content_{model}_changelist")
     client.force_login(editor)
@@ -58,6 +61,9 @@ def test_withdrawing_a_permission_takes_its_action_away(
 
 
 def test_withdrawing_view_submission_hides_the_attachments(client, groups, editor):
+    """Retirarle al grupo editor `submissions.view_submission` le corta la descarga de los adjuntos
+    de los envíos, que responde 404 aunque siga en el grupo: son material privado de quien propone,
+    y si no, retirar el permiso no le quitaría el acceso."""
     submission = Submission.objects.create(
         author_name="A",
         author_email="a@a.com",

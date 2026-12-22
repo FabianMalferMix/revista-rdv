@@ -63,6 +63,9 @@ def etiqueta(fila):
 
 
 def test_en_el_repositorio_solo_viaja_el_contenido_publico():
+    """La copia del repositorio, que es público, solo trae los modelos que viajan: ni cuentas,
+    sesiones, historial del panel o intentos de acceso, ni suscriptores, envíos a convocatorias,
+    bitácora editorial o la marca de la base, que quedarían publicados con sus datos."""
     modelos = {fila["model"] for fila in DATOS}
     assert modelos <= {m.lower() for m in comando.MODELOS}
     privadas = {"auth", "sessions", "admin", "axes", "community", "devtools"}
@@ -84,6 +87,9 @@ def test_nothing_that_travels_points_to_what_travels_by_slug(monkeypatch):
 
 
 def test_solo_viaja_lo_publicado_y_las_piezas_de_demostracion():
+    """En la copia solo hay lo publicado, más las piezas de demostración del flujo editorial, y de
+    los aliados, solo los activos. Un borrador o un texto en revisión que viajara quedaría publicado
+    en el repositorio antes de que su autora decidiera publicarlo."""
     for fila in DATOS:
         campos = fila["fields"]
         if "status" in campos:
@@ -96,6 +102,9 @@ def test_solo_viaja_lo_publicado_y_las_piezas_de_demostracion():
 
 
 def test_sin_campos_privados():
+    """Ninguna fila de la copia trae un campo que la exportación declara privado, como la cuenta del
+    panel que subió una imagen o la que es dueña de un texto. Si viajaran, la copia pública ataría
+    cada pieza a una cuenta del equipo."""
     # Control: viajan filas de modelos que tienen campos privados, así que hay algo que mirar.
     assert any(comando.PRIVATE_FIELDS.get(etiqueta(fila)) for fila in DATOS)
     for fila in DATOS:
@@ -134,6 +143,9 @@ def test_nothing_the_database_computes_travels():
 
 
 def test_the_copy_leaves_the_legal_pages_to_migrate_and_names_the_others_by_slug():
+    """La copia no trae las páginas legales, y las demás viajan sin clave primaria, por su slug: así
+    cargarla no pisa la política de privacidad ni las otras páginas legales que `migrate` dejó con
+    su texto vigente, aunque las bases numeren distinto sus páginas."""
     pages = [row for row in DATOS if row["model"] == "content.page"]
     assert pages, "control: las demás páginas viajan"
     assert not {row["fields"]["slug"] for row in pages} & set(LEGAL_PAGES)
@@ -165,6 +177,9 @@ def test_cada_imagen_que_viaja_la_usa_algo_que_viaja():
 
 
 def test_sin_contrasenas_ni_cuentas_ni_correos_privados():
+    """La copia no trae contraseñas ni más correos que el público del colectivo y uno inventado, y
+    ninguna de sus filas apunta a una cuenta del panel. Si no, el repositorio público expondría los
+    hashes de las contraseñas, las cuentas del equipo o los correos de otras personas."""
     assert "pbkdf2" not in TEXTO and '"password"' not in TEXTO
     assert set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", TEXTO)) <= CORREOS_PUBLICOS
     # Las referencias a cuentas, leídas de los modelos: `author` de una mención en prensa es el
@@ -180,6 +195,9 @@ def test_sin_contrasenas_ni_cuentas_ni_correos_privados():
 
 
 def test_cada_archivo_que_nombra_viaja_con_el():
+    """Cada archivo que nombra una fila de la copia (una imagen, un audio, un PDF) está en la
+    carpeta de la copia. Si faltara, la base que se puebla con ella tendría imágenes rotas y enlaces
+    a archivos que no existen."""
     for fila in DATOS:
         campo = ARCHIVOS.get(fila["model"])
         if campo and fila["fields"][campo]:
@@ -280,6 +298,9 @@ def exported(carpeta):
 
 @pytest.mark.django_db
 def test_de_ida_y_vuelta_sin_la_cuenta(development_base, django_user_model):
+    """Una imagen subida por una cuenta del panel hace el viaje de ida y vuelta sin ella: la copia
+    no nombra la cuenta, y al cargarla la imagen vuelve con su archivo y sin quién la subió. Si no,
+    la copia pública ataría cada imagen a una cuenta del equipo."""
     carpeta = development_base
     tapa = make_image("tapa-ida-y-vuelta")
     tapa.uploaded_by = django_user_model.objects.create_user("alguien", "alguien@ejemplo.cl")
@@ -325,6 +346,9 @@ def test_an_image_only_a_body_shows_travels_with_it_and_loading_notes_it(develop
 
 @pytest.mark.django_db
 def test_lo_no_publicado_y_lo_que_nadie_usa_no_viajan(development_base):
+    """La exportación deja fuera los borradores, lo no publicado y las imágenes que nada usa, con
+    sus archivos; la tapa de lo publicado viaja. Si no, un borrador o una imagen que nunca se
+    publicó acabarían en el repositorio público."""
     carpeta = development_base
     Article.objects.create(
         slug="a-la-vista",
@@ -348,6 +372,8 @@ def test_lo_no_publicado_y_lo_que_nadie_usa_no_viajan(development_base):
 
 @pytest.mark.django_db
 def test_exporting_writes_the_texts_without_their_search_vector(exported):
+    """La exportación escribe los textos y los poemas sin el vector de búsqueda, que la base calcula
+    al guardar cada uno: en la copia del repositorio sería peso muerto."""
     rows = exported(
         lambda: (
             make_published_article(slug="texto-con-vector", title="Un texto que se busca"),
@@ -362,6 +388,9 @@ def test_exporting_writes_the_texts_without_their_search_vector(exported):
 
 @pytest.mark.django_db
 def test_exporting_leaves_the_legal_pages_home(exported, legal_pages):
+    """La exportación deja fuera las páginas legales y escribe las demás sin su clave primaria, para
+    que cargar la copia no pise el texto legal que cada base recibe de sus migraciones con el de la
+    base de la que salió."""
     rows = exported(
         lambda: Page.objects.create(
             slug="quienes-somos",
@@ -448,6 +477,9 @@ def test_loading_moves_the_dates_to_today(exported, client):
 
 @pytest.mark.django_db
 def test_loading_puts_the_identity_of_the_collective(exported, client):
+    """Cargar la copia pone la identidad del colectivo desde su única fuente,
+    `apps/devtools/identity.py`: la portada lleva su nombre y sus redes. La copia no la trae, y sin
+    este paso cada base de desarrollo se vería con otra identidad."""
     exported(lambda: make_publication(slug="una-publicacion", title="Una publicación"))
     assert identity.differences(SiteProfile.load()), "control: la base no tiene la identidad"
 
@@ -482,6 +514,9 @@ def test_what_loads_published_keeps_its_address_once_unpublished(exported, clien
 
 @pytest.mark.django_db
 def test_exporting_requires_the_identity_of_the_module(development_base):
+    """`exportar` se niega si la identidad de la base no es la de `apps/devtools/identity.py`, dice
+    en qué difiere y no escribe nada: la copia no lleva la identidad, y en otro equipo se vería una
+    distinta de la de la base exportada."""
     SiteProfile.objects.filter(pk=1).update(name="Otro colectivo")
     with pytest.raises(CommandError, match="name: 'Otro colectivo' en la base"):
         call_command("datos_de_desarrollo", "exportar", verbosity=0)
@@ -490,6 +525,10 @@ def test_exporting_requires_the_identity_of_the_module(development_base):
 
 @pytest.mark.django_db
 def test_loading_never_overwrites_a_row_already_there(exported):
+    """Si una fila de la copia tiene la clave de una que ya está en la base, `cargar` se niega,
+    nombra el modelo y no carga nada: la que estaba sigue igual. Si no, la carga pisaría en silencio
+    lo que ya había."""
+
     def build():
         text = make_published_article(slug="texto-con-etiqueta", title="Con etiqueta")
         text.tags.add(Tag.objects.create(slug="poesia", name="poesía"))
@@ -505,6 +544,9 @@ def test_loading_never_overwrites_a_row_already_there(exported):
 
 @pytest.mark.django_db
 def test_exportar_exige_una_base_marcada_como_de_desarrollo(carpeta):
+    """`exportar` se niega a correr en una base sin la marca de desarrollo y no escribe nada. Una
+    copia de producción restaurada en local no la tiene: sin esta guarda, su contenido podría acabar
+    en el repositorio público."""
     with pytest.raises(CommandError, match="no está marcada como de desarrollo"):
         call_command("datos_de_desarrollo", "exportar", verbosity=0)
     assert not carpeta.exists()
@@ -512,6 +554,9 @@ def test_exportar_exige_una_base_marcada_como_de_desarrollo(carpeta):
 
 @pytest.mark.django_db
 def test_un_fallo_a_mitad_deja_la_copia_anterior(development_base):
+    """Si la exportación falla a mitad, como con un archivo que falta en el disco, la copia anterior
+    queda intacta: la nueva se escribe aparte y solo la sustituye al terminar. Si no, el repositorio
+    quedaría con una copia a medias."""
     carpeta = development_base
     carpeta.mkdir()
     (carpeta / "datos.json").write_text("la copia anterior", encoding="utf-8")
@@ -525,6 +570,8 @@ def test_un_fallo_a_mitad_deja_la_copia_anterior(development_base):
 
 @pytest.mark.django_db
 def test_marcar_deja_la_base_lista_para_exportar(settings):
+    """Una base que no se pobló con `cargar` empieza sin la marca de desarrollo, y `marcar` se la
+    pone: es la manera explícita de declarar que su contenido puede ir al repositorio público."""
     settings.DEBUG = True
     assert not DevelopmentMarker.is_marked()
     call_command("datos_de_desarrollo", "marcar", verbosity=0)
@@ -533,6 +580,9 @@ def test_marcar_deja_la_base_lista_para_exportar(settings):
 
 @pytest.mark.django_db
 def test_cargar_no_pisa_una_base_con_contenido(settings):
+    """En una base con contenido que no está marcada como de desarrollo, como una copia de
+    producción restaurada en local, `cargar` se niega y deja lo que había. Si cargara, mezclaría los
+    datos de desarrollo con el contenido real."""
     settings.DEBUG = True
     make_publication(slug="ya-estaba")
     with pytest.raises(CommandError, match="ya tiene contenido"):
