@@ -42,6 +42,9 @@ curl -s https://<dominio>/readyz/
   con el log vacío. Lo de antes solo queda en Sentry, y solo si era un ERROR.
 - `docker compose $COMPOSE exec web python manage.py …` corre en el contenedor en marcha, con su
   código y su configuración. Lo que registra sale en tu terminal, no en `docker compose logs`.
+- `docker compose $COMPOSE ps -a <servicio>` dice en la columna STATUS si el contenedor está en
+  marcha (`Up … (healthy)`), arrancando (`health: starting`) o parado (`Exited (…)`). Sin `-a`,
+  uno parado no sale en la lista.
 - `up -d` recrea los contenedores cuya configuración cambió. Dale la versión en marcha: sin
   `APP_VERSION`, Compose buscaría la imagen `resenas-app:local`, que no es la desplegada. La
   etiqueta está en la columna IMAGE de `docker compose $COMPOSE ps web`
@@ -131,7 +134,7 @@ dice con `"broker": false`.
 
 ```bash
 curl -s https://<dominio>/readyz/
-docker compose $COMPOSE ps redis
+docker compose $COMPOSE ps -a redis
 ```
 
 Si no responde, sigue `readyz.broker`. Cuando responda, reenvía la confirmación desde el panel:
@@ -371,11 +374,14 @@ sudo tar tzf <BACKUP_DIR>/<marca>/private_media.tar.gz | grep -F <ruta>
 ```
 
 Si está, sácalo a una carpeta vacía y cópialo a su sitio. `restore.sh --media-only` no sirve para
-un solo archivo: reemplaza enteros los dos volúmenes de medios.
+un solo archivo: reemplaza enteros los dos volúmenes de medios. `cp` no crea carpetas: si se
+perdió también la del archivo, la crea la segunda orden, que no hace nada si ya está.
 
 ```bash
 # Cambia estado: escribe el archivo en una carpeta vacía del servidor.
 sudo tar xzf <BACKUP_DIR>/<marca>/private_media.tar.gz -C <carpeta-vacía> ./<ruta>
+# Cambia estado: crea la carpeta del archivo en el volumen, a nombre del usuario del sitio.
+docker compose $COMPOSE exec web mkdir -p "/app/private_media/$(dirname <ruta>)"
 # Cambia estado: devuelve el archivo al volumen de los medios privados.
 docker compose $COMPOSE cp <carpeta-vacía>/<ruta> web:/app/private_media/<ruta>
 ```
@@ -431,7 +437,7 @@ crearse, y un cambio en `.env` no les llega hasta recrearlos.
 **Qué hacer.** Mira el estado del contenedor y su log:
 
 ```bash
-docker compose $COMPOSE ps cache
+docker compose $COMPOSE ps -a cache
 docker compose $COMPOSE logs --since 1h cache | tail -n 50
 ```
 
@@ -461,7 +467,7 @@ servicio no está disponible en este momento. Prueba en unos minutos.». Sentry 
 
 ```bash
 curl -s https://<dominio>/readyz/
-docker compose $COMPOSE ps cache
+docker compose $COMPOSE ps -a cache
 ```
 
 **Urgencia:** ahora. Mientras la caché no responda, esas tres vistas no atienden a nadie.
@@ -640,6 +646,8 @@ versión anterior (`docs/despliegue.md`, «Volver atrás») y avisa a quien mant
 
 **Qué significa.** `/readyz/` no pudo consultar la base de datos: el JSON dice
 `"database": false`, y responde 503. Sin base, casi todas las páginas del sitio dan error.
+`"scheduled"` y `"migrations"`, que también consultan la base, salen en `false` con ella, y
+vuelven cuando vuelva.
 
 **Causa probable.** El contenedor `db` parado o reiniciándose, sin memoria (`DB_MEM_LIMIT`, 1 GB
 por defecto) o sin disco. El motivo, visto desde el sitio, va en el log de `web`; el de
@@ -648,7 +656,7 @@ PostgreSQL, en el de `db`.
 **Qué hacer.** Mira el contenedor y los dos logs:
 
 ```bash
-docker compose $COMPOSE ps db
+docker compose $COMPOSE ps -a db
 docker compose $COMPOSE logs --since 1h web | grep -F readyz.database | tail -n 1
 docker compose $COMPOSE logs --since 1h db | tail -n 50
 ```
@@ -682,7 +690,7 @@ sin recrear los contenedores. El motivo va en el log de `web`.
 **Qué hacer.** Mira el contenedor, el motivo y el log de Redis:
 
 ```bash
-docker compose $COMPOSE ps redis
+docker compose $COMPOSE ps -a redis
 docker compose $COMPOSE logs --since 1h web | grep -F readyz.broker | tail -n 1
 docker compose $COMPOSE logs --since 1h redis | tail -n 50
 ```
@@ -713,7 +721,7 @@ contraseña que ya no coincide.
 **Qué hacer.** Mira el motivo y sigue `cache.unavailable`:
 
 ```bash
-docker compose $COMPOSE ps cache
+docker compose $COMPOSE ps -a cache
 docker compose $COMPOSE logs --since 1h web | grep -F readyz.cache | tail -n 1
 ```
 
@@ -737,7 +745,7 @@ leer el latido de las tareas» (el broker).
 
 ```bash
 curl -s https://<dominio>/readyz/
-docker compose $COMPOSE ps worker beat
+docker compose $COMPOSE ps -a worker beat
 docker compose $COMPOSE logs --since 1h beat | tail -n 20
 docker compose $COMPOSE logs --since 1h worker | grep -F publish_due_items | tail -n 5
 ```
@@ -761,7 +769,9 @@ tampoco.
 
 **Qué significa.** Hay piezas (artículos, poemas o libros) programadas cuya fecha venció hace más
 de cinco minutos y siguen sin publicar: `"scheduled": false`, y `/readyz/` responde 503. El
-mensaje dice cuántas: «N pieza(s) programada(s) vencida(s) sin publicar».
+mensaje dice cuántas: «N pieza(s) programada(s) vencida(s) sin publicar». Si dice «no se pudieron
+contar las piezas programadas», no las pudo mirar: la base no respondió (`"database": false`), y
+la entrada es `readyz.database`.
 
 **Causa probable.** La publicación programada no corre, o falla en cada corrida: entonces también
 falla `heartbeat`, y la causa es la suya. Si el latido está al día, la tarea corrió sin publicar
@@ -795,7 +805,9 @@ puede avisar de otra caída.
 
 **Qué significa.** El código en marcha trae migraciones que la base no tiene aplicadas:
 `"migrations": false`, y `/readyz/` responde 503. El mensaje dice cuántas. Las páginas que usan
-lo que crean esas migraciones dan error.
+lo que crean esas migraciones dan error. Si dice «no se pudieron leer las migraciones aplicadas»,
+la base no respondió (`"database": false`): sigue `readyz.database`, y no corras el `release`
+hasta que vuelva.
 
 **Causa probable.** El servicio `release`, que migra en cada despliegue, no corrió con este
 código: se restauró la base de un respaldo más viejo después de desplegar, o se revirtió una
