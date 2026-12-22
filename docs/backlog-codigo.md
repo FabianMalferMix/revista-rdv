@@ -2,7 +2,7 @@
 
 > **Fuente:** [`docs/auditoria-codigo.md`](auditoria-codigo.md), commit `38fdf03` (2026-10-27), con 113 hallazgos.
 > **Decisiones:** C1 a C29, tomadas por el dueño el 2026-10-28; C30, el 2026-10-29, C31 a C33, el 2026-11-04; C34, el 2026-11-05; C35, el 2026-11-11; C36, el 2026-11-10; C37, el 2026-12-14, y C38 a C48, el 2026-12-16. El porqué de cada una está en [`docs/deferidos-y-decisiones.md`](deferidos-y-decisiones.md) §1, y lo diferido, en su §3.
-> **Avance:** 146 de 148 tickets cerrados (de los 148: 79 S, 65 M y 4 L). Antes del lanzamiento son imprescindibles 41: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346). B118 se añadió al cerrar B116, porque el bloqueo del panel cuenta cada dirección IPv6 por separado. B119 a B125 se añadieron el 2026-12-16, para llevar al sitio los libros del colectivo (C38 a C48). B126 se añadió el mismo día, porque al armarlos se vio que la guarda de los identificadores en el código no reconoce los de tres cifras. B127 se añadió al cerrar B120, porque a 951 px las listas del panel cortan sus últimas columnas. B128 se añadió al cerrar B127, porque la prueba de selectores no revisa la hoja del libro en el panel. B129 y B130 se añadieron el 2026-12-17, por lo que el dueño vio al probar a mano los seis casos visuales de la guía: B129, porque los números bajo los pliegos de la tirada no le sirven a quien navega, y B130, porque las palabras grandes de los sellos del cierre de la portada no caben y se cortan. B131 se añadió el 2026-12-21, porque el dueño vio en las fichas que la de una persona calla las publicaciones en que participa y enseña como suyo el libro de otra. B132 se añadió el mismo día, porque al poner al día TinyMCE se vio que el editor del panel habla inglés. B133 se añadió al cerrar B132, porque el editor calla cuando un enlace queda roto o una foto no entra, y tiene apagado el corrector ortográfico. B134 se añadió el 2026-12-22, porque un aviso de seguridad contra Pillow, aún sin versión que lo corrija, deja en rojo el CI de todos los PR. B135 a B146 se añadieron el mismo día, por la consulta del dueño sobre cómo maneja el proyecto los errores: que el proyecto diga qué falló y cómo se arregla, y que lo diga en el acto. B147 se añadió con ellos, porque al explorarla se vio que el CI calla un aviso crítico de npm. B148 se añadió el mismo día, porque un aviso de seguridad contra sqlparse, que llega con Django, deja en rojo el CI de todos los PR.
+> **Avance:** 146 de 152 tickets cerrados (de los 152: 83 S, 65 M y 4 L). Antes del lanzamiento son imprescindibles 41: los marcados «sí», más B07, que es urgente. B80 se añadió al cerrar la tanda 4, B81 a B84 al cerrar la tanda 5 y B85 al cerrar la tanda 6, por hallazgos que la auditoría no tenía, y B86 a B92 en la tanda 7: B86, por una decisión del dueño en B68; B87, por lo que se vio al hacerla; B88, por lo que se vio en B72; B89 y B90, por la ronda de vistos buenos; B91, por lo que se vio en B77, y B92, por lo que se vio en B78. B93 a B101 se añadieron al cerrar la tanda 7, con lo que el dueño decidió sobre su informe final el 2026-11-19: B93 a B99, por los hallazgos sin ticket, y B100 y B101, por dos de sus preguntas. B102 se añadió el mismo día, porque al registrar D39 se vio que el icono seguía en Syne. B103 y B104 se añadieron al cerrar B93, por dos de sus hallazgos; el tercero entró en B97. Al cerrar B94, B97 sumó otras dos tareas sin sus límites. B105 se añadió al cerrar B101, porque el dueño pidió que la nota del reproductor lleve a la política de cookies. B106 se añadió al cerrar B97, porque el logo de las menciones en prensa no se pinta en ninguna página. B107 se añadió al cerrar B105, porque el mando de la placa tapa el título largo de una carátula. B108 se añadió al cerrar B99, porque ni ruff ni ESLint revisan en el CI las herramientas de `tools/`. B109 se añadió al cerrar B95, porque la editora no puede buscar cuentas en el panel y la autora lee las ajenas en dos listas. B110 se añadió al cerrar B96, porque un registro con archivo y tipo «Video» no suena en producción. B111 a B114 se añadieron el 2026-12-14, por lo que el dueño vio al probar el panel a mano: B111, por dos detalles de las notas editoriales; B112, porque la dirección de lo que ya fue público vuelve a ser editable al despublicarlo (C37); B113, porque borrar una convocatoria deja sus propuestas sin ella y no avisa, y B114, por los textos de Django que no concuerdan en género y número. B115 se añadió al cerrar B114, el 2026-12-15, porque la selección de las listas sigue en masculino y las confirmaciones de borrar arrastran dos erratas de la traducción de Django. B116 y B117 se añadieron el mismo día, por dos PR de Dependabot que no se pueden fusionar tal cual: B116, porque django-ipware 9 declara obsoleto el algoritmo con el que se resuelve la IP del cliente (#345), y B117, porque sentry-sdk 3 quita la lista de claves sobre la que se arma la redacción (#346). B118 se añadió al cerrar B116, porque el bloqueo del panel cuenta cada dirección IPv6 por separado. B119 a B125 se añadieron el 2026-12-16, para llevar al sitio los libros del colectivo (C38 a C48). B126 se añadió el mismo día, porque al armarlos se vio que la guarda de los identificadores en el código no reconoce los de tres cifras. B127 se añadió al cerrar B120, porque a 951 px las listas del panel cortan sus últimas columnas. B128 se añadió al cerrar B127, porque la prueba de selectores no revisa la hoja del libro en el panel. B129 y B130 se añadieron el 2026-12-17, por lo que el dueño vio al probar a mano los seis casos visuales de la guía: B129, porque los números bajo los pliegos de la tirada no le sirven a quien navega, y B130, porque las palabras grandes de los sellos del cierre de la portada no caben y se cortan. B131 se añadió el 2026-12-21, porque el dueño vio en las fichas que la de una persona calla las publicaciones en que participa y enseña como suyo el libro de otra. B132 se añadió el mismo día, porque al poner al día TinyMCE se vio que el editor del panel habla inglés. B133 se añadió al cerrar B132, porque el editor calla cuando un enlace queda roto o una foto no entra, y tiene apagado el corrector ortográfico. B134 se añadió el 2026-12-22, porque un aviso de seguridad contra Pillow, aún sin versión que lo corrija, deja en rojo el CI de todos los PR. B135 a B146 se añadieron el mismo día, por la consulta del dueño sobre cómo maneja el proyecto los errores: que el proyecto diga qué falló y cómo se arregla, y que lo diga en el acto. B147 se añadió con ellos, porque al explorarla se vio que el CI calla un aviso crítico de npm. B148 se añadió el mismo día, porque un aviso de seguridad contra sqlparse, que llega con Django, deja en rojo el CI de todos los PR. B149 a B152 se añadieron al cerrar B144, por lo que se vio al leer las pruebas de las garantías: B149, porque la guarda de las imágenes fijadas deja pasar una imagen sin digest; B150, porque siete pruebas de privacidad o de seguridad pasarían con la garantía rota; B151, porque los permisos de la autora sobre su pieza no se prueban por HTTP en cada estado, y B152, porque tres pruebas copian a mano un dato que tiene su fuente.
 
 ## Cómo se usa
 
@@ -319,6 +319,10 @@
 | B146 | El catálogo de los errores de operación | B145 | S | no | pendiente |
 | B147 | Los avisos de seguridad de npm detienen el CI, como los de pip | B136 | S | no | hecho (#398) |
 | B148 | sqlparse pasa a la 0.6.1, que corrige un aviso de seguridad | — | S | no | hecho (#400) |
+| B149 | La guarda de las imágenes fijadas deja pasar una imagen sin digest | B144 | S | no | pendiente |
+| B150 | Las pruebas de privacidad que pasarían con la garantía rota | B144 | S | no | pendiente |
+| B151 | Los permisos de la autora sobre su pieza, por HTTP en cada estado | B144 | S | no | pendiente |
+| B152 | Las pruebas que copian a mano un dato que tiene su fuente | B144 | S | no | pendiente |
 
 ## 3. Tickets
 
@@ -3080,6 +3084,8 @@ La tanda trabaja en lo que rodea al código: los mensajes, los chequeos en local
 
 B148 se sumó a la tanda cuando ya corría. Va antes que los pendientes, porque sin él el CI de todo PR queda en rojo.
 
+B149 a B152 se sumaron al cerrar B144, por lo que se vio al leer las pruebas de las garantías. Van después de B144, en cualquier orden.
+
 Coordinación:
 
 - B136, B137, B140, B142 y B147 tocan `.github/workflows/ci.yml`. Si dos van a la vez, el segundo se pone al día con `main` antes de fusionar.
@@ -3825,6 +3831,131 @@ Por archivo, las que no lo tienen, sobre el total:
 - `python3 tools/ci/checks.py`, en verde en 10 min 55 s.
 - La imagen de desarrollo (`resenas-app:dev`) se reconstruyó con el lockfile nuevo antes de esa corrida, porque `checks.py` no corre si no coinciden. Los contenedores del sitio de desarrollo siguen con la anterior hasta que se recreen.
 
+#### B149 · La guarda de las imágenes fijadas deja pasar una imagen sin digest
+
+**Hallazgos:** fuera de la auditoría: visto en B144, al leer las pruebas de las garantías, el 2026-12-22 · **Depende de:** B144 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`a78b01d`), pasando Dockerfiles de ensayo por la lógica de la prueba:
+
+- `tests/infra/test_image_pinning.py::test_las_imagenes_base_van_por_digest` salta todo `FROM` cuya imagen no lleve `:` ni `/`, porque la toma por una etapa interna (`FROM base AS dev`). Así pasan sin digest:
+  - `FROM alpine`, sin etiqueta: la `latest` del día;
+  - `from python:3.12-slim`: Docker acepta las instrucciones en minúsculas, y la expresión solo busca `FROM`;
+  - `FROM --platform=$BUILDPLATFORM python:3.12-slim`: toma la opción por la imagen;
+  - `FROM ${BASE}`, con la imagen en un `ARG`.
+- Nada exige haber revisado alguna imagen. Si la expresión dejara de encontrar los `FROM`, la prueba pasaría sin mirar nada. En los compose pasa lo mismo: `docker-compose.override.yml` solo nombra la imagen propia, y su caso pasa sin revisar ninguna.
+- Hoy los dos Dockerfile y los tres compose están bien fijados: el hueco es de la guarda, no de las imágenes.
+
+**Alcance.**
+
+- La prueba lee los `FROM` sin distinguir mayúsculas y salta las opciones (`--platform=…`). Solo toma por etapa interna un nombre declarado antes con `AS`.
+- Una imagen que sale de un `ARG` se comprueba con su valor por omisión; sin valor, se rechaza.
+- Cada Dockerfile tiene al menos una imagen de registro revisada, y los compose, entre todos, al menos una (control).
+- La lógica se prueba con Dockerfiles de ensayo. Los cuatro casos de arriba fallan, con el archivo y la imagen; una etapa interna y una imagen con digest pasan.
+- El mensaje dice cómo sacar el digest de una imagen (`docker buildx imagetools inspect <imagen>`), y que Dependabot propone después cada digest nuevo.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- La lectura de los `FROM` queda en la prueba, sin dependencia nueva: un analizador completo de Dockerfile es más de lo que hacen falta estos casos.
+
+**Hecho cuando.**
+
+- Los cuatro casos de ensayo ponen la prueba en rojo, con un mensaje que nombra el archivo, la imagen y cómo sacar su digest. Los Dockerfile y los compose del repositorio pasan.
+- Con la expresión de los `FROM` rota a propósito, la prueba falla por el control de «al menos una imagen».
+
+#### B150 · Las pruebas de privacidad que pasarían con la garantía rota
+
+**Hallazgos:** fuera de la auditoría: visto en B144, al leer las pruebas de las garantías, el 2026-12-22 · **Depende de:** B144 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`a78b01d`). Siete pruebas de privacidad o de seguridad seguirían en verde con la garantía rota:
+
+- **El token en el log.** `tests/config/test_log_redaccion_extra.py::test_ambas_rutas_del_boletin` comprueba que la petición formateada lleve `<redactado>`, pero no que el token (`abc123`) falte. La pasaría una redacción que tapara solo una parte del token, o una de dos apariciones.
+- **A quién llega la visita.** `tests/media/test_embed_consent.py::test_el_reproductor_ofrece_el_boton_y_avisa_del_tercero` y `::test_reconoce_vimeo_como_proveedor` buscan «YouTube» y «Vimeo» en toda la placa, y el enlace de `<noscript>` («Ver en YouTube ↗») ya los trae. Si el aviso «Al reproducir se conecta con…» dejara de nombrar al proveedor, quien pulsa no sabría a quién llega su visita, y las dos seguirían en verde.
+- **La purga en seco.** `tests/submissions/test_retention.py::test_purge_dry_run_deletes_nothing` comprueba que el suscriptor siga en la base tras la corrida en seco, pero no que la corrida lo habría borrado. La pasaría una purga que no seleccionara nada.
+- **Quién está en la lista.** En `tests/community/test_subscriber_lifecycle.py::test_the_confirmation_is_not_resent_within_ten_minutes`, un comentario dice «la misma respuesta», pero la prueba solo compara el código 302. Si quien ya está pendiente recibiera otra redirección, cualquiera podría saber qué direcciones están en la lista.
+- **El audio despublicado tras Caddy.** `tests/media/test_unpublished_files.py::test_behind_caddy_django_only_names_the_file` solo comprueba el 404 una vez despublicado el registro. Caddy sirve el archivo de toda respuesta con `X-Accel-Redirect`, sea cual sea su código (`infra/caddy/Caddyfile:122`), así que lo que protege es que esa cabecera falte.
+  - Hoy la vista lanza el 404 antes de ponerla, y el job `prod-runtime` lo prueba de punta a punta tras Caddy.
+  - En local, nada lo vigila.
+- **Los PDF.** `tests/media/test_security_uploads.py::test_publication_pdf_solo_admite_pdf` y `::test_dossier_pdf_solo_admite_pdf` comprueban que un HTML no pase, pero no tienen control. También las pasaría un validador que rechazara todo archivo. La del audio tiene el suyo (`test_recording_acepta_audio_legitimo`).
+- **La miniatura del proveedor.** `tests/media/test_embed_consent.py::test_sin_poster_la_placa_lleva_su_caratula` no comprueba que la placa sin póster no pida la miniatura del proveedor. La placa con póster sí lo comprueba (`test_con_poster_la_placa_lo_ensena_y_es_propio`). Es el hueco menor de los siete: la CSP (`img-src 'self' data:`) bloquearía la miniatura igual.
+
+**Alcance.** Cada prueba suma, en ella misma, la aserción o el control que le falta:
+
+- el token falta de la salida, en las dos rutas;
+- el nombre del proveedor está en el aviso, fuera de `<noscript>`;
+- la corrida en seco cuenta al suscriptor en su salida, y la corrida real, después, lo borra;
+- las dos respuestas del alta repetida llevan a la misma dirección, con el mismo aviso;
+- despublicado el registro, la respuesta no trae `X-Accel-Redirect`;
+- un PDF de verdad pasa los dos formularios;
+- sin póster, la placa no pide imágenes a `ytimg` ni a la de Vimeo.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- Cada aserción va en la prueba que vigila la garantía, y no en una nueva: el docstring que escribió B144 ya dice qué protege.
+- El Caddyfile no pasa a exigir un 200 además de la cabecera. La aserción local y el paso de `prod-runtime` vigilan la misma garantía, y un cambio en Caddy pediría su propio ensayo.
+
+**Hecho cuando.**
+
+- Cada aserción nueva pasa con el código de hoy y falla con su garantía rota a propósito, una mutación por prueba:
+  - la redacción deja el token;
+  - el aviso no nombra al proveedor;
+  - la purga no selecciona nada;
+  - la redirección cambia para quien ya está pendiente;
+  - el 404 lleva la cabecera;
+  - el validador rechaza todo archivo;
+  - la placa pide la miniatura.
+
+#### B151 · Los permisos de la autora sobre su pieza, por HTTP en cada estado
+
+**Hallazgos:** fuera de la auditoría: visto en B144, al leer las pruebas de las garantías, el 2026-12-22 · **Depende de:** B144 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`a78b01d`):
+
+- La regla 10 pide probar los permisos por HTTP, con los grupos reales. `tests/content/test_permissions.py` prueba quién edita una pieza según su estado, pero llama a `can_edit_item` directamente, en sus seis pruebas.
+- La regla vive en `apps/content/permissions.py`. La autora edita lo suyo en dos de los ocho estados de `EditorialStatus`: «Borrador» y «Cambios pedidos» (`EDITABLE_BY_OWNER`). El panel la aplica en `EditorialItemAdmin.has_change_permission`, que comparten los textos, los poemas y los libros.
+- Por HTTP, `tests/content/test_admin.py::test_change_permission_state_scoped_for_author` solo cubre dos casos de la autora con un texto: lo guarda si es borrador y recibe un 403 si está publicado. Nadie prueba por HTTP los otros seis estados, ni los poemas ni los libros.
+- `test_non_owner_cannot_edit` usa una cuenta sin grupo. No prueba que otra autora, con los permisos reales de su grupo, no edite la pieza ajena.
+
+**Alcance.**
+
+- Una prueba por HTTP recorre cada estado de `EditorialStatus` con la autora del grupo real, en un texto, un poema y un libro suyos:
+  - en «Borrador» y «Cambios pedidos», guardar desde el panel la cambia;
+  - en los demás, responde 403 y no la cambia.
+- Otra autora del mismo grupo no cambia la pieza ajena en ningún estado. La editora la cambia en todos.
+- Las pruebas de `can_edit_item` se quedan como prueba de la regla, y las de HTTP prueban que el panel la aplica.
+
+**Decisiones técnicas propuestas, para el veto del dueño.**
+
+- La prueba escribe a mano en qué estados edita la autora, sin leer `EDITABLE_BY_OWNER`: es la regla que se prueba. Los estados los recorre todos desde `EditorialStatus`, así que uno nuevo cae del lado de «no edita» hasta que alguien decida otra cosa.
+
+**Hecho cuando.**
+
+- La prueba pasa con el código de hoy.
+- Falla si `EDITABLE_BY_OWNER` gana «En revisión» o pierde «Cambios pedidos», y si `has_change_permission` deja de mirar el estado (tres mutaciones).
+
+#### B152 · Las pruebas que copian a mano un dato que tiene su fuente
+
+**Hallazgos:** fuera de la auditoría: visto en B144, al leer las pruebas de las garantías, el 2026-12-22 · **Depende de:** B144 · **Tamaño:** S · **Lanzamiento:** no · **Decisiones:** —
+
+**Qué pasa.** Comprobado sobre `main` (`a78b01d`). Tres pruebas comprueban contra una copia a mano, o buscan en toda la página, y seguirían en verde aunque cambie lo que vigilan (regla 3):
+
+- **Las páginas legales.** `tests/content/test_legal_pages_protected.py::test_legal_pages_published` escribe a mano las tres páginas, en vez de recorrer `LEGAL_PAGES` (`apps/content/models.py:972`). Una página legal nueva quedaría sin prueba de que se lee sin sesión.
+- **Los archivos de la copia de desarrollo.** `tests/devtools/test_datos_de_desarrollo.py::test_cada_archivo_que_nombra_viaja_con_el` toma los campos de archivo de `ARCHIVOS`, una copia a mano.
+  - Hoy coincide con los modelos que viajan, pero un campo de archivo nuevo en uno de ellos quedaría sin revisar.
+  - Tampoco comprueba que alguna fila nombre un archivo: con una copia sin archivos, pasaría sin mirar nada.
+- **Los formatos del formulario público.** `tests/media/test_upload_limits.py::test_the_public_form_help_comes_from_its_limits` busca cada formato, en mayúsculas, en toda la página. «DOC» lo encuentra dentro de «DOCX», y cualquier formato puede aparecer en otro texto de la página. Si la ayuda dejara de nombrar uno, la prueba seguiría en verde.
+
+**Alcance.**
+
+- La prueba de las páginas legales recorre `LEGAL_PAGES`.
+- Los campos de archivo salen de los modelos que viajan (sus `FileField`, por `_meta`), y la prueba exige que al menos una fila nombre un archivo.
+- Los formatos se buscan como palabras, en el texto de ayuda del campo.
+
+**Hecho cuando.** Cada prueba pasa con el código de hoy y falla en su caso:
+
+- una página legal más en `LEGAL_PAGES`, sin publicar;
+- un campo de archivo nuevo en un modelo que viaja, con su archivo fuera de la copia;
+- la ayuda sin «DOC».
+
 ## 4. Cobertura de los hallazgos
 
 Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda cerrado cuando todos sus tickets lo están. Si un ticket cubre solo una parte, su ficha dice cuál.
@@ -3844,7 +3975,7 @@ Cada hallazgo de la auditoría y los tickets que lo cierran. Un hallazgo queda c
 - **Dominio editorial: flujo de estados, visibilidad, permisos y admin (DOM):** DOM-1 → B17 · DOM-2 → B16 · DOM-3 → B18 · DOM-4 → B37 · DOM-5 → B39 · DOM-6 → B48
 - **Herramientas de desarrollo, datos de demostración y salud del repositorio (HER):** HER-1 → B07 · HER-2 → B07, B63 · HER-3 → B64 · HER-4 → B52 · HER-5 → B64 · HER-6 → B62 · HER-7 → B01, B62 · HER-8 → B01, B03, B41, B65
 - **Auditorías complementarias: accesibilidad y permanencia de las URL (COM):** COM-1 → B28 · COM-2 → B55 · COM-3 → B51 · COM-4 → B54 · COM-5 → B28 · COM-6 → B29 · COM-7 → B54 · COM-8 → B28 · COM-9 → B28, B29 · COM-10 → B54 · COM-11 → B56 · COM-12 → B02, B28
-- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117 · las IPv6 que el bloqueo del panel cuenta una por una, vistas en B116 → B118 · los libros en el sitio, decididos por el dueño el 2026-12-16 (C38 a C48) → B119 a B125 · la guarda de los identificadores en el código, que no reconoce los de tres cifras, vista al armar la tanda 12 → B126 · las listas del panel que no caben a 951 px, vistas en B120 → B127 · la hoja del libro en el panel, que la prueba de selectores no revisa, vista en B127 → B128 · los números bajo los pliegos de la tirada, vistos por el dueño al probarla a mano → B129 · las palabras de los sellos del cierre, que se parten, vistas al probarlos a mano con el dueño → B130 · las publicaciones en que participa una persona, que su ficha calla, y el libro ajeno que enseña como suyo, vistos por el dueño en las fichas → B131 · el editor del panel, que habla inglés, visto al poner al día TinyMCE (#388) → B132 · los enlaces sin «https://», las fotos que se pierden sin aviso y el corrector apagado, en el mismo editor, vistos en B132 → B133 · el aviso de seguridad contra `ImageMath` de Pillow 13.0.0, aún sin versión que lo corrija, visto en el CI de B133 → B134 · la consulta del dueño sobre cómo maneja el proyecto los errores, el 2026-12-22 → B135 a B146 · el aviso crítico de npm que el CI calla, visto al explorarla → B147 · el aviso de seguridad contra sqlparse 0.6.0, visto en el CI de `main` al fusionar B141 → B148
+- **Fuera de la auditoría:** la dirección rechazada en el log del worker, vista al cerrar la tanda 4 → B80 · la dirección del PDF que cambia con cada reemplazo, vista al cerrar B42 → B81 · el epígrafe fuera de la búsqueda → B82 · las notas ajenas que no dicen por qué no se pueden cambiar, vistas al cerrar B48 → B83 · TinyMCE 8 y su licencia (PR #233) → B84 · el recorte de la búsqueda a mitad de palabra, visto en B61 → B85 · las imágenes de otro sitio en el HTML de autor, decididas en B68 → B86 · los enlaces de YouTube que el patrón no reconocía, vistos en B68 → B87 · la cápsula abierta con el teclado que buscaba en 167 px, vista en B72 → B88 · los cuatro detalles a la vista de la ronda de vistos buenos → B89 · los enlaces de la vista previa que llevaban a un 404 → B90 · los avisos, los estados y los selectores del panel que se leían mal, y las notas editoriales que no caben a 951 px, vistos en B77 → B91 · el reproductor de YouTube que no cargaba tras el clic, visto en B78 → B92 · el filtro de redacción que falla abierto y las garantías sin prueba, vistos en B78 y B79 → B93 · los reintentos y los avisos del correo del boletín, vistos en B79 → B94 · los nombres internos y los textos de Django que quedan en el panel, vistos en B91 → B95 · lo que B79 vio en la suite y no le tocaba cambiar → B96 · lo que no cumple las reglas 1, 2, 6 y 9, visto en B78 y B79, la copia de los entornos del CI, vista en B93, y las dos tareas sin sus límites, vistas en B94 → B97 · lo que pide de más `sizes`, medido en B76, y los cabos de la copia de imágenes, vistos en B86 → B98 · los detalles de las herramientas, vistos en la tanda 7 → B99 · los dos huecos de la agenda y del dossier → B100 · los reproductores que las páginas legales no nombran → B101 · el icono y la tarjeta para compartir, todavía en Syne, vistos al registrar D39 → B102 · los handlers que escriben sin el filtro de redacción, vistos en B93 → B103 · el respaldo con las capacidades por defecto, visto en B93 → B104 · la nota del reproductor, que no lleva a la política de cookies, vista al cerrar B101 → B105 · el logo de las menciones en prensa, que no se pinta, visto en B97 → B106 · el título de la carátula que tapan el mando y la marca, visto en B105 → B107 · las herramientas de `tools/`, que ni ruff ni ESLint revisan en el CI, vistas en B99 → B108 · las cuentas que la editora no puede buscar y las ajenas que la autora lee en las listas, vistas en B95 → B109 · el registro con archivo y tipo «Video», que no suena en producción, visto en B96 → B110 · el cuadro de nota sin botón de la ficha de solo lectura y la fecha en inglés del «Histórico», vistos al probar el panel → B111 · la dirección que vuelve a ser editable al despublicar, vista al probar el panel → B112 · las propuestas que pierden su convocatoria sin aviso, vistas al probar el panel → B113 · los textos de Django que no concuerdan en género y número, vistos al probar el panel → B114 · la selección de las listas, en masculino, y las dos erratas de las confirmaciones de borrar, vistas al cerrar B114 → B115 · el algoritmo que django-ipware 9 declara obsoleto y la IP que puede salir de una cabecera del cliente, vistos en el PR #345 de Dependabot → B116 · la lista de claves que sentry-sdk 3 quita y lo que deja de llegar a Sentry, vistos en el PR #346 de Dependabot → B117 · las IPv6 que el bloqueo del panel cuenta una por una, vistas en B116 → B118 · los libros en el sitio, decididos por el dueño el 2026-12-16 (C38 a C48) → B119 a B125 · la guarda de los identificadores en el código, que no reconoce los de tres cifras, vista al armar la tanda 12 → B126 · las listas del panel que no caben a 951 px, vistas en B120 → B127 · la hoja del libro en el panel, que la prueba de selectores no revisa, vista en B127 → B128 · los números bajo los pliegos de la tirada, vistos por el dueño al probarla a mano → B129 · las palabras de los sellos del cierre, que se parten, vistas al probarlos a mano con el dueño → B130 · las publicaciones en que participa una persona, que su ficha calla, y el libro ajeno que enseña como suyo, vistos por el dueño en las fichas → B131 · el editor del panel, que habla inglés, visto al poner al día TinyMCE (#388) → B132 · los enlaces sin «https://», las fotos que se pierden sin aviso y el corrector apagado, en el mismo editor, vistos en B132 → B133 · el aviso de seguridad contra `ImageMath` de Pillow 13.0.0, aún sin versión que lo corrija, visto en el CI de B133 → B134 · la consulta del dueño sobre cómo maneja el proyecto los errores, el 2026-12-22 → B135 a B146 · el aviso crítico de npm que el CI calla, visto al explorarla → B147 · el aviso de seguridad contra sqlparse 0.6.0, visto en el CI de `main` al fusionar B141 → B148 · la guarda de las imágenes fijadas, que deja pasar una imagen sin digest, vista en B144 → B149 · siete pruebas de privacidad o de seguridad que pasarían con la garantía rota, vistas en B144 → B150 · los permisos de la autora sobre su pieza, que no se prueban por HTTP en cada estado, vistos en B144 → B151 · tres pruebas que copian a mano un dato que tiene su fuente, vistas en B144 → B152
 
 ## 5. Lo diferido
 
