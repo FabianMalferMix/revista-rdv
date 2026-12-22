@@ -46,6 +46,7 @@ Sitio del colectivo de poesía Repitentes del Verso: Django 5.2 LTS, htmx, Postg
     - Un `.css` o un `.js` solo se lee para afirmar una invariante, nunca para buscar el literal que se acaba de escribir.
     - Toda prueba de «no aparece» lleva un control positivo.
     - Los permisos se prueban por HTTP, con los grupos reales.
+    - Cada prueba dice en su docstring qué vigila y por qué importa (`tools/ci/docstrings.py` lo exige a las nuevas).
     - Si una prueba falla tras un cambio de diseño, no se copia el valor nuevo sin preguntarse qué vigilaba.
 11. **Herramientas de desarrollo.** No van en las apps de producción ni se protegen con `--force`. Hay un solo camino para poblar desarrollo.
 
