@@ -226,10 +226,14 @@ def test_the_browser_runs_last_with_the_machine_quiet(docker_up, monkeypatch):
     def suite(ctx, log):
         time.sleep(0.3)
         events.append("pytest terminó")
+        # Control: antes del navegador, el candado no lo dice.
+        events.append(docker_up.browser_running() != "")
         return 0
 
     def smoke(ctx, log):
         events.append("humo empezó")
+        # Lo dice en el candado, para que --fast no cree contenedores mientras tanto.
+        events.append(docker_up.browser_running() != "")
         return 0
 
     runners = {"migraciones": migrations, "pytest": suite, "humo": smoke}
@@ -237,7 +241,35 @@ def test_the_browser_runs_last_with_the_machine_quiet(docker_up, monkeypatch):
     for name, runner in runners.items():
         monkeypatch.setitem(docker_up.RUNNERS, name, runner)
     assert docker_up.main(["--only", "migraciones", "--only", "pytest", "--only", "humo"]) == 0
-    assert events == ["migraciones terminó", "pytest terminó", "humo empezó"]
+    assert events == ["migraciones terminó", "pytest terminó", False, "humo empezó", True]
+
+
+def test_fast_does_not_start_containers_while_another_run_uses_the_browser(
+    docker_up, monkeypatch, capsys
+):
+    """Un contenedor nuevo cambia la red de la máquina, y Chrome corta lo que carga
+    (net::ERR_NETWORK_CHANGED): el hook del final del turno corre --fast en cualquier momento."""
+    started = []
+    real_run = docker_up.subprocess.run
+
+    def run(command, *args, **kwargs):
+        started.append(command)
+        return real_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(docker_up.subprocess, "run", run)
+    monkeypatch.setattr(docker_up, "changed_files", lambda: ["backend/config/text.py"])
+    monkeypatch.setattr(docker_up, "services_healthy", lambda: True)
+    other = docker_up.hold_lock()
+    other.write(f"; {docker_up.BROWSER_PHASE}")
+    other.flush()
+    assert docker_up.main(["--fast", "--only", "ruff", "--only", "django"]) == 2
+    out = capsys.readouterr().out
+    assert "otra corrida del comando está en la prueba de humo o en la de contraste" in out
+    assert not [command for command in started if command[:2] == ["docker", "run"]]
+    # Control: cuando esa corrida termina, sí los crea.
+    other.close()
+    assert docker_up.main(["--fast", "--only", "ruff", "--only", "django"]) == 0
+    assert [command for command in started if command[:2] == ["docker", "run"]]
 
 
 def test_the_smoke_runs_in_three_parts_and_repeats_only_what_failed(docker_up, monkeypatch, capsys):
