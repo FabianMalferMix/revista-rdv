@@ -298,6 +298,9 @@ jobs:
       - name: Herramientas de Node (playwright-core, axe-core y ESLint, del lockfile de tools/ux)
         run: npm ci --prefix tools/ux
 
+      - name: Avisos de seguridad de las herramientas de Node (npm audit, bloqueante)
+        run: python3 tools/ci/npm_audit.py
+
       - name: ESLint de los guiones (ES2020, sin módulos)
         run: tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/js backend/static/admin
 

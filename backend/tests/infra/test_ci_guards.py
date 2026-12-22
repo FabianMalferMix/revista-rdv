@@ -1,13 +1,15 @@
-"""Las guardas del CI que viven en guiones (tools/ci/pip_audit.py y tools/ci/bandit.py), y el CI,
-que los llama en vez de llevar su lógica.
+"""Las guardas del CI que viven en guiones (tools/ci/pip_audit.py, tools/ci/bandit.py y
+tools/ci/npm_audit.py), y el CI, que los llama en vez de llevar su lógica.
 
-Los guiones se cargan como módulos sobre un árbol de prueba, y lo que corren (pip-audit, que la
-imagen no trae, y bandit) se cambia por un doble con una salida guardada, como en
+Los guiones se cargan como módulos sobre un árbol de prueba, y lo que corren (pip-audit y npm, que
+la imagen no trae, y bandit) se cambia por un doble con una salida guardada, como en
 test_decision_refs.py. Viven en la raíz del repositorio: en el contenedor de desarrollo, que solo
 monta backend/, estas pruebas se saltan.
 """
 
 import importlib.util
+import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -217,12 +219,98 @@ def test_when_bandit_cannot_run_it_says_so(bandit, capsys):
 def test_the_ci_runs_the_guards_instead_of_carrying_their_logic():
     """La lógica de las guardas vive en los guiones, que corren igual en local."""
     workflow = read(".github/workflows/ci.yml")
-    # Control positivo: el CI corre los dos guiones.
+    # Control positivo: el CI corre los tres guiones.
     assert "python tools/ci/pip_audit.py" in workflow
     assert "python tools/ci/bandit.py" in workflow
-    for logic in ("--ignore-vuln", "pip-audit -r", "bandit -r", "WARNING|ERROR"):
+    assert "python3 tools/ci/npm_audit.py" in workflow
+    # npm audit, como orden: en una línea de un `run:`, no en el nombre de un paso.
+    called = re.findall(r"^\s+(?:run: )?(npm audit\b.*)$", workflow, re.M)
+    for logic in ("--ignore-vuln", "pip-audit -r", "bandit -r", "WARNING|ERROR", *called):
         assert logic not in workflow, (
             f"«{logic}» está en .github/workflows/ci.yml, pero la lógica de las guardas de "
-            "pip-audit y de bandit vive en tools/ci/pip_audit.py y tools/ci/bandit.py, para que "
-            "corra igual en local: llévala al guion."
+            "pip-audit, bandit y npm audit vive en tools/ci/pip_audit.py, tools/ci/bandit.py y "
+            "tools/ci/npm_audit.py, para que corra igual en local: llévala al guion."
         )
+
+
+NPM_ADVISORY = "GHSA-ghv9-86vm-4v8m"
+NPM_EXCEPTION = f"{NPM_ADVISORY} cross-spawn==7.0.6 Es de Windows, y tools/ux corre en Linux.\n"
+
+
+def npm_report(severity):
+    """Un informe de npm audit, con la forma de su --json: un aviso de cross-spawn 7.0.6."""
+    advisory = {
+        "source": 1,
+        "name": "cross-spawn",
+        "title": "Command injection on Windows",
+        "url": f"https://github.com/advisories/{NPM_ADVISORY}",
+        "severity": severity,
+        "range": ">=7.0.0 <7.1.0",
+    }
+    entry = {"name": "cross-spawn", "severity": severity, "via": [advisory]}
+    entry["nodes"] = ["node_modules/cross-spawn"]
+    return json.dumps({"auditReportVersion": 2, "vulnerabilities": {"cross-spawn": entry}})
+
+
+@pytest.fixture
+def npm_audit(tmp_path, monkeypatch):
+    """`npm_audit(excepciones, versión, gravedad)`: el guion sobre un árbol cuyo lockfile fija esa
+    versión de cross-spawn, con un npm doble que da un aviso de esa gravedad si es la 7.0.6.
+    Devuelve con qué código sale el guion."""
+    module = load("npm_audit")
+    (tmp_path / "tools" / "ux").mkdir(parents=True)
+    (tmp_path / "tools" / "ci").mkdir(parents=True)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "TOOLS", tmp_path / "tools" / "ux")
+    monkeypatch.setattr(module, "LOCKFILE", tmp_path / "tools/ux/package-lock.json")
+    monkeypatch.setattr(module, "EXCEPTIONS", tmp_path / "tools/ci/npm_audit_exceptions.txt")
+    monkeypatch.setattr(module, "shutil", SimpleNamespace(which=lambda name: "/usr/bin/npm"))
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+    def run(exceptions="", version="7.0.6", severity="critical"):
+        lockfile = {"packages": {"": {}, "node_modules/cross-spawn": {"version": version}}}
+        module.LOCKFILE.write_text(json.dumps(lockfile), encoding="utf-8")
+        module.EXCEPTIONS.write_text("# Los avisos que npm deja pasar.\n" + exceptions, "utf-8")
+        report = npm_report(severity) if version == "7.0.6" else '{"vulnerabilities": {}}'
+        result = SimpleNamespace(returncode=1, stdout=report, stderr="")
+        monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=lambda *a, **k: result))
+        return module.main()
+
+    return run
+
+
+def test_a_high_or_critical_npm_advisory_without_exception_fails_and_says_how(npm_audit, capsys):
+    assert npm_audit() == 1
+    out = capsys.readouterr().out
+    assert (
+        "tools/ux/package-lock.json fija cross-spawn==7.0.6, con un aviso crítico: "
+        f"{NPM_ADVISORY}" in out
+    )
+    assert "`npm audit fix --package-lock-only` en tools/ux" in out
+    assert "antes pregúntale al dueño" in out
+    # Control: con la versión corregida, no hay aviso.
+    assert npm_audit(version="7.1.2") == 0
+    assert "ningún aviso alto ni crítico" in capsys.readouterr().out
+
+
+def test_an_npm_exception_with_the_exact_version_lets_its_advisory_through(npm_audit, capsys):
+    assert npm_audit(NPM_EXCEPTION) == 0
+    assert f"Exceptuado: {NPM_ADVISORY} en cross-spawn==7.0.6" in capsys.readouterr().out
+
+
+def test_an_npm_exception_for_another_version_fails_and_asks_to_remove_it(npm_audit, capsys):
+    """Como las de pip-audit: una excepción solo vale para la versión que la justifica."""
+    assert npm_audit(NPM_EXCEPTION.replace("7.0.6", "7.0.5")) == 1
+    out = capsys.readouterr().out
+    assert (
+        f"tools/ci/npm_audit_exceptions.txt:2: la excepción de {NPM_ADVISORY} vale para "
+        "cross-spawn==7.0.5, pero tools/ux/package-lock.json fija cross-spawn 7.0.6" in out
+    )
+    assert "quita esa línea" in out
+
+
+def test_a_moderate_npm_advisory_is_listed_without_stopping_the_ci(npm_audit, capsys):
+    """tools/ux no se despliega: un aviso moderado se ve, pero no detiene nada."""
+    assert npm_audit(severity="moderate") == 0
+    out = capsys.readouterr().out
+    assert "con un aviso moderado" in out and "No detiene el CI" in out

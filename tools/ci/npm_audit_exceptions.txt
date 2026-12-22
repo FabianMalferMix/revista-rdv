@@ -1,0 +1,5 @@
+# Los avisos de seguridad que npm audit deja pasar en tools/ux (tools/ci/npm_audit.py). Una
+# excepción por línea: el aviso (GHSA-…), el paquete con la versión exacta que fija
+# tools/ux/package-lock.json y el motivo. Vale mientras el lockfile fije esa versión: con otra, el
+# guion falla y pide quitarla, para que no sobreviva a su motivo. Añadir una afloja una guarda de
+# seguridad: antes, se le pregunta al dueño.

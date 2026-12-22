@@ -286,6 +286,14 @@ PARTS = {
             excerpt=r"^\s+\d+:\d+|^/|problems?",
         ),
         Part(
+            "npm-audit",
+            "navegador",
+            "que ninguna herramienta de Node de tools/ux tenga un aviso de seguridad alto o crítico",
+            "El mensaje de tools/ci/npm_audit.py, arriba, dice cómo.",
+            node=True,
+            excerpt=r"npm audit|GHSA-|aviso",
+        ),
+        Part(
             "sitio",
             "navegador",
             "que el sitio arranque y se pueble con los datos de desarrollo, como en el CI",
@@ -343,7 +351,7 @@ PARTS = {
     )
 }
 BASE = ("ruff", "imports", "migraciones", "pytest", "deploy", "pip-audit", "bandit")
-BASE += ("gitleaks", "higiene", "eslint")
+BASE += ("gitleaks", "higiene", "eslint", "npm-audit")
 BROWSER = ("sitio", "humo", "contraste")
 FULL = ("imagen", "trivy")
 
@@ -853,6 +861,7 @@ RUNNERS = {
     "gitleaks": run_gitleaks,
     "higiene": run_hygiene,
     "eslint": run_eslint,
+    "npm-audit": lambda ctx, log: ctx.host(log, [sys.executable, CI / "npm_audit.py"]),
     "sitio": run_site,
     "humo": lambda ctx, log: run_browser_tool(ctx, log, "tools/ux/browser-smoke.js"),
     "contraste": lambda ctx, log: run_browser_tool(ctx, log, "tools/ux/contraste.js"),
