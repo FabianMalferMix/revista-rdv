@@ -58,8 +58,28 @@ en verde, con 1 si algo falló y con 2 si no pudo comprobar (Docker apagado, la 
 construir), y entonces dice qué falta. Si el árbol cambia mientras corre, no da el resultado por
 bueno. pip-audit, pre-commit, gitleaks y trivy se instalan en las versiones de
 `tools/ci/versions.env`, también en `~/.cache/resenas-checks/`, y los binarios se verifican con su
-suma. Lo que solo corre el CI (el arranque de producción tras Caddy y el respaldo) lo nombra al
-final.
+suma. Al final nombra lo que no corrió y da la orden que ensaya el arranque de producción y el
+respaldo.
+
+El arranque de producción tras Caddy (job `prod-runtime`) y el respaldo (job `backup-restore`) se
+ensayan en local, con sus pasos tal como están en `.github/workflows/ci.yml`:
+
+```bash
+python3 tools/ci/run_step.py prod-runtime                          # el job entero
+python3 tools/ci/run_step.py prod-runtime "Cabeceras defensivas"   # un paso: basta un trozo del nombre
+python3 tools/ci/run_step.py backup-restore
+python3 tools/ci/run_step.py --lista                               # los pasos de cada job
+python3 tools/ci/run_step.py --desarmar                            # baja lo suyo, y nada más
+```
+
+Cada corrida empieza de cero, como un runner nuevo: copia el árbol, con lo que no tiene commit, a
+`~/.cache/resenas-run-step/` y corre cada `run:` con `bash -e`. Con un paso nombrado, antes corren
+los que preparan el job. Todo va en su propio proyecto de Compose, `resenas-ensayo`, con los
+puertos de `ci/prod.env` solo en 127.0.0.1. Antes de correr le pregunta a Compose qué proyecto
+usarían los pasos y se niega si no es ese: `ci/prod.env` trae `resenas`, el del sitio de
+desarrollo, y un `down -v` de un paso borraría su base. Al terminar deja el proyecto arriba, para
+mirarlo, y `--desarmar` lo baja tras comprobar que lo que borra es suyo. En el CI, cada anotación
+de esos dos jobs termina con la orden que repite su paso.
 
 Mientras se trabaja, cada orden corre también, una por una, dentro del contenedor `web`:
 
@@ -155,8 +175,9 @@ tras quitar un identificador o escribir un docstring, se bajan con `--update`.
    `check --deploy`, gitleaks, bandit y, en el job `navegador`, ESLint, la prueba de humo y el
    contraste con axe, en navegador.
    El arranque de producción tras Caddy (job `prod-runtime`) y el respaldo (job `backup-restore`)
-   solo corren allí. El PR está listo cuando el CI está en verde, no cuando pasan las pruebas
-   locales. Tras cada push, `python3 tools/ci/watch.py <sha>` espera el CI de ese commit y, si
+   no los corre `checks.py`: si el cambio los toca, `tools/ci/run_step.py` los ensaya en local
+   («Comandos habituales»). El PR está listo cuando el CI está en verde, no cuando pasan las
+   pruebas locales. Tras cada push, `python3 tools/ci/watch.py <sha>` espera el CI de ese commit y, si
    falla, trae de cada job en rojo sus anotaciones (el archivo, la línea y qué falló) y las últimas
    líneas del paso que falló. Las mismas anotaciones salen en la portada del run y junto al código
    del PR: las dejan ruff, pytest, pip-audit, bandit, la guarda de identificadores, ESLint, la

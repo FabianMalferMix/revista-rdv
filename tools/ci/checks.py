@@ -1185,9 +1185,11 @@ def summarize(results, logs, elapsed, changed, fast=False, only=False):
         if missing:
             say(f"No corrieron: {'; '.join(missing)}.")
         say(
-            "Solo los corre el CI: el arranque de producción tras Caddy (job prod-runtime), el "
-            "respaldo (job backup-restore), y en build-prod, el arranque de gunicorn y los "
-            "estáticos de producción."
+            "Fuera de este comando: el arranque de producción tras Caddy (job prod-runtime) y el "
+            "respaldo (job backup-restore) se ensayan en local con python3 tools/ci/run_step.py "
+            "prod-runtime y python3 tools/ci/run_step.py backup-restore, en su propio proyecto de "
+            "Docker; el arranque de gunicorn y los estáticos de producción (job build-prod) solo "
+            "los corre el CI."
         )
     reds = any(result.status == "rojo" for result in results)
     unchecked = any(result.status == "sin comprobar" for result in results)

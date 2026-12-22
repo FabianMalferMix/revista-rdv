@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.repo_root import locate, read
+from tests.repo_root import load, locate, read
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def checks(tmp_path, monkeypatch):
 
 
 def _step(ci, title):
-    """El bloque de un paso de ci.yml, por su sangría: la imagen no trae PyYAML."""
+    """El bloque de un paso de ci.yml, por su sangría: PyYAML solo llega a la imagen de rebote."""
     match = re.search(
         rf"^      - name: {re.escape(title)}[^\n]*\n((?:(?:        .*)?\n)*)", ci, re.M
     )
@@ -465,3 +465,16 @@ def test_an_unknown_part_is_rejected_with_the_list_of_parts(checks, capsys):
     assert checks.main(["--only", "pytets"]) == 2
     out = capsys.readouterr().out
     assert "no hay partes llamadas pytets" in out and "pytest" in out
+
+
+def test_a_full_run_says_how_to_rehearse_the_jobs_it_does_not_run(checks, capsys):
+    """El arranque de producción y el respaldo no caben en este comando: la corrida entera da la
+    orden que ensaya en local cada job de tools/ci/run_step.py."""
+    run_step = load("tools/ci/run_step.py")
+    assert checks.summarize([], Path("registros"), 1.0, changed=False) == 0
+    out = capsys.readouterr().out
+    for job in run_step.JOBS:
+        assert f"python3 tools/ci/run_step.py {job}" in out, job
+    # Control: con --fast, que corre lo que puede, lo que falta no se dice.
+    checks.summarize([], Path("registros"), 1.0, changed=False, fast=True)
+    assert "run_step.py" not in capsys.readouterr().out
