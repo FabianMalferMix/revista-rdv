@@ -13,9 +13,11 @@ from bs4 import BeautifulSoup
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.checks import run_checks
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
+from apps.content.checks import CREATE_LEGAL_PAGES, publish_legal_page
 from apps.content.models import LEGAL_PAGES, Page, PublishStatus
 from config.content_policy import EMBED_PROVIDERS
 
@@ -155,6 +157,25 @@ def test_deploy_check_fails_if_a_legal_page_is_missing_or_unpublished(legal_page
     assert [slug in e.msg for e in _legal_page_errors()] == [True]
     Page.objects.filter(slug=slug).delete()
     assert [slug in e.msg for e in _legal_page_errors()] == [True]
+
+
+@pytest.mark.parametrize("slug", LEGAL_PAGES)
+def test_the_commands_in_the_hint_repair_the_legal_page(legal_pages, slug):
+    """El aviso de una página legal que falta o no está publicada da las órdenes que la arreglan,
+    y esas órdenes funcionan: sin ellas, quien despliega tendría que leer el código para saber qué
+    correr, porque el panel no deja cambiar el estado de una página legal."""
+    Page.objects.filter(slug=slug).update(status=PublishStatus.DRAFT)
+    [error] = _legal_page_errors()
+    assert publish_legal_page(slug) in error.hint
+    call_command("shell", command=publish_legal_page(slug))
+    assert _legal_page_errors() == []
+
+    Page.objects.filter(slug=slug).delete()
+    [error] = _legal_page_errors()
+    assert CREATE_LEGAL_PAGES in error.hint
+    call_command("shell", command=CREATE_LEGAL_PAGES)
+    assert _legal_page_errors() == []
+    assert Page.objects.get(slug=slug).body.strip()
 
 
 def test_legal_pages_published(legal_pages):

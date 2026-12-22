@@ -1,6 +1,7 @@
 // Lo que comparten las herramientas de tools/ux/: la dirección del sitio que se mide, el
-// Chrome con que se mide, las páginas de pages.txt, la fuente de titulares del sitio, y en el
-// panel, la entrada con su cuenta, sus listas y lo que mide cada una.
+// Chrome con que se mide, lo que dicen cuando no pueden empezar, las páginas de pages.txt, la
+// fuente de titulares del sitio, y en el panel, la entrada con su cuenta, sus listas y lo que mide
+// cada una.
 const fs = require('fs');
 const path = require('path');
 
@@ -23,6 +24,34 @@ function siteBase(args = []) {
     process.exit(2);
   }
   return base;
+}
+
+// Antes de medir: que el sitio conteste en `base`. Si no contesta, la herramienta no puede
+// comprobar nada; sale con 2, que distingue «no se pudo comprobar» de «falló una comprobación»,
+// y dice cómo se arregla.
+async function requireSite(base) {
+  try {
+    await fetch(base, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+  } catch (error) {
+    const cause = error.cause ? error.cause.code || error.cause.message : error.message;
+    console.error(
+      `El sitio no contesta en ${base} (${cause}): no se midió nada. Levántalo ` +
+        '(docker compose up -d), o pasa la dirección donde está con --base.'
+    );
+    process.exit(2);
+  }
+}
+
+// Cuando una herramienta no puede ni empezar: enseña el error y, si es la causa de siempre, cómo se
+// arregla. Sale con 2, como `requireSite`.
+function cannotRun(error) {
+  console.error(error);
+  if (/executable doesn't exist|Failed to launch/i.test(String(error && error.message))) {
+    console.error(
+      `\nNo se pudo abrir Chrome en ${CHROME}: instálalo, o di dónde está con la variable CHROME.`
+    );
+  }
+  process.exit(2);
 }
 
 // Las páginas de pages.txt, en su orden: una por línea, «nombre ruta [ancho]», donde «ancho»
@@ -80,7 +109,13 @@ async function enterPanel(page, base, route) {
   ]).then(() => true, () => false);
   if (!entered) {
     const note = (await page.locator('.errornote').allTextContents()).join(' ').trim();
-    throw new Error(`no entró al panel como ${username}: ${note || `quedó en ${new URL(page.url()).pathname}`}`);
+    const reason = (note || `quedó en ${new URL(page.url()).pathname}`).replace(/\.$/, '');
+    throw new Error(
+      `no entró al panel como ${username}: ${reason}. ` +
+        `Revisa ${PANEL_ACCOUNT.join(' y ')}: cada intento fallido cuenta para el bloqueo del ` +
+        'panel, y si la cuenta quedó bloqueada, «python manage.py axes_reset», en el contenedor ' +
+        'web, levanta los bloqueos.'
+    );
   }
 }
 
@@ -164,10 +199,12 @@ function measureList() {
 module.exports = {
   CHROME,
   REPO_ROOT,
+  cannotRun,
   displayFamily,
   enterPanel,
   measureList,
   panelLists,
   readPages,
+  requireSite,
   siteBase,
 };

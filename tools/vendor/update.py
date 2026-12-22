@@ -70,7 +70,14 @@ def check():
                 problems.append(f"{name}: {relative} no coincide con {package}")
     for problem in problems:
         print(problem)
-    print("OK: lo vendorizado es lo publicado en npm" if not problems else "FALLO")
+    if problems:
+        print(
+            "FALLO: lo vendorizado no es lo publicado en npm, y el navegador correría otro código."
+            " Si nadie lo cambió a propósito, vuelve a bajar cada librería de arriba, en la"
+            " versión del manifiesto: python3 tools/vendor/update.py update <librería> <versión>."
+        )
+    else:
+        print("OK: lo vendorizado es lo publicado en npm")
     return 1 if problems else 0
 
 

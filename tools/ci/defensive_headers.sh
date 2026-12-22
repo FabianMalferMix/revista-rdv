@@ -22,6 +22,9 @@ for expected in \
     || { echo "FALLO: $1 se sirve sin «$expected»"; status=1; }
 done
 if [ "$status" != 0 ]; then
+  echo "Estas cabeceras impiden que un archivo subido se abra como una página del sitio o dentro"
+  echo "de un marco, y que su dirección viaje a otros sitios. Salen de infra/caddy/Caddyfile: el"
+  echo "bloque «handle_path /media/*» y el «handle_response @archivo_publicado». Llegaron estas:"
   printf '%s\n' "$headers"
   exit 1
 fi
