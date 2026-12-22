@@ -247,3 +247,73 @@ def test_eslint_writes_each_problem_on_its_line_and_as_an_annotation(tmp_path):
     ]
     # Control: sin problemas, no escribe nada.
     assert eslint_output(tmp_path, [ESLINT_RESULTS[1]]) == ""
+
+
+def test_a_bash_script_writes_its_annotation_with_the_python_source():
+    """Los guiones de bash del CI no llevan su copia del escape: piden la línea a
+    tools/ci/annotations.py. Si su orden escribiera otra cosa que la función, se cortaría ahí."""
+    for (message, level, properties), expected in CASES:
+        options = [f"--{name}={value}" for name, value in properties.items() if value is not None]
+        written = subprocess.run(
+            [
+                sys.executable,
+                locate("tools/ci/annotations.py"),
+                f"--level={level}",
+                *options,
+                message,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        ).stdout
+        assert written == expected + "\n"
+
+
+HEADERS = (
+    "HTTP/1.1 200 OK\r\n"
+    "X-Content-Type-Options: nosniff\r\n"
+    "Content-Security-Policy: default-src 'none'; sandbox\r\n"
+    "Referrer-Policy: no-referrer\r\n"
+    "X-Frame-Options: DENY\r\n"
+)
+
+
+def defensive_headers(headers, *, ci):
+    """Lo que dice tools/ci/defensive_headers.sh de esas cabeceras, dentro del CI o fuera."""
+    env = {key: value for key, value in os.environ.items() if key != "GITHUB_ACTIONS"}
+    if ci:
+        env["GITHUB_ACTIONS"] = "true"
+    return subprocess.run(
+        ["bash", locate("tools/ci/defensive_headers.sh"), "/media/evil.html"],
+        input=headers,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=env,
+    )
+
+
+def test_the_defensive_headers_check_leaves_an_annotation_in_the_ci():
+    """Un archivo de /media/ sin nosniff se abriría como una página del sitio: en el CI, el paso
+    que lo ve deja una anotación que dice cuál falta y de dónde sale. Fuera del CI, la salida no
+    cambia."""
+    without = HEADERS.replace("X-Content-Type-Options: nosniff\r\n", "")
+    in_ci = defensive_headers(without, ci=True)
+    assert in_ci.returncode == 1
+    notes = [line for line in in_ci.stdout.splitlines() if line.startswith("::")]
+    assert len(notes) == 1, in_ci.stdout
+    assert notes[0].startswith(
+        "::error title=Cabeceras defensivas::/media/evil.html se sirve sin «X-Content-Type-Options"
+        ": nosniff».%0A"
+    ), notes[0]
+    assert "infra/caddy/Caddyfile" in notes[0]
+
+    local = defensive_headers(without, ci=False)
+    assert local.returncode == 1
+    assert "FALLO: /media/evil.html se sirve sin «X-Content-Type-Options: nosniff»" in local.stdout
+    assert "::" not in local.stdout
+    # Control: con las cuatro cabeceras, pasa y no anota nada.
+    whole = defensive_headers(HEADERS, ci=True)
+    assert whole.returncode == 0, whole.stdout
+    assert "::" not in whole.stdout
