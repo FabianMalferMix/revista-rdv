@@ -83,6 +83,8 @@ def write(path, text):
 
 
 def test_an_edit_the_ci_would_reject_comes_back_with_its_file_line_and_rule(tmp_path):
+    """El agente se entera en la misma edición, con el archivo, la línea y la regla, de lo que
+    el CI rechazaría minutos después del push; y de cómo se arregla."""
     tree = a_tree(tmp_path / "arbol")
     module = write(tree / "backend" / "apps" / "nuevo.py", "import os\n")
     result = hook("after_edit.py", edited(module), tmp_path)
@@ -99,6 +101,8 @@ def test_an_edit_the_ci_would_reject_comes_back_with_its_file_line_and_rule(tmp_
 
 
 def test_a_file_without_a_check_passes_in_silence_and_the_tree_is_remembered(tmp_path):
+    """Un archivo que nada revisa no interrumpe al agente; su árbol queda anotado para que el
+    hook del final del turno lo revise entero."""
     tree = a_tree(tmp_path / "arbol")
     # Un documento con lo que en Python sería un error.
     note = write(tree / "docs" / "nota.md", "import os\n")
@@ -110,6 +114,8 @@ def test_a_file_without_a_check_passes_in_silence_and_the_tree_is_remembered(tmp
 
 
 def test_a_worktree_copy_is_checked_with_its_own_configuration(tmp_path):
+    """Una copia de `git worktree` puede llevar otra configuración de ruff que la principal:
+    revisarla con la de la principal daría errores que su CI no da, o callaría los que sí."""
     rules = '[tool.ruff]\nline-length = 100\n\n[tool.ruff.lint]\nselect = ["F"]\n'
     main = a_tree(tmp_path / "principal", pyproject=rules)
     copy = a_tree(tmp_path / "copia", pyproject=rules + 'ignore = ["F401"]\n', gitfile=True)
@@ -124,6 +130,8 @@ def test_a_worktree_copy_is_checked_with_its_own_configuration(tmp_path):
 
 
 def test_when_it_cannot_check_it_does_not_block_and_tells_the_agent_why(tmp_path):
+    """Sin ESLint instalado, bloquear dejaría al agente sin poder editar: el hook lo deja
+    seguir y le dice qué falta y cómo se instala."""
     tree = a_tree(tmp_path / "arbol")
     script = write(tree / "backend" / "static" / "js" / "nuevo.js", "var a = 1;\n")
     result = hook("after_edit.py", edited(script), tmp_path)
@@ -175,6 +183,8 @@ def a_repository(root):
 
 @needs_git
 def test_at_the_end_without_changes_it_lets_the_turn_end_in_under_a_second(tmp_path):
+    """Sin cambios que revisar, el final del turno no espera a checks.py: si esperara, cada
+    respuesta corta tardaría lo que tarda una corrida."""
     repository = a_repository(tmp_path / "repo")
     started = time.monotonic()
     result = hook("before_stop.py", stopping(repository), tmp_path)
@@ -189,6 +199,8 @@ def test_at_the_end_without_changes_it_lets_the_turn_end_in_under_a_second(tmp_p
 
 @needs_git
 def test_at_the_end_a_change_the_ci_would_reject_keeps_the_turn_going(tmp_path):
+    """El agente no da por terminado un turno que el CI rechazaría: sigue, con el motivo, y lo
+    arregla antes de contestar."""
     repository = a_repository(tmp_path / "repo")
     write(repository / "backend" / "config" / "texto.py", f"TEXTO = 1  # Lo decidió la D{18}.\n")
     result = hook("before_stop.py", stopping(repository), tmp_path)
@@ -203,6 +215,8 @@ def test_at_the_end_a_change_the_ci_would_reject_keeps_the_turn_going(tmp_path):
 
 @needs_git
 def test_the_same_failure_after_going_on_lets_the_turn_end_and_tells_the_person(tmp_path):
+    """Si el agente siguió y no lo arregló, otra vuelta no lo arreglaría: el turno termina, y
+    la persona lo sabe, en vez de un bucle sin fin."""
     repository = a_repository(tmp_path / "repo")
     write(repository / "backend" / "config" / "texto.py", f"TEXTO = 1  # D{18}\n")
     assert hook("before_stop.py", stopping(repository), tmp_path).returncode == 2
@@ -218,6 +232,8 @@ def test_the_same_failure_after_going_on_lets_the_turn_end_and_tells_the_person(
 
 @needs_git
 def test_without_docker_it_lets_the_turn_end_and_says_so(tmp_path):
+    """Sin Docker no se puede comprobar: bloquear dejaría el turno sin fin, y callarlo lo
+    daría por bueno. El turno termina y la persona sabe que quedó sin revisar."""
     repository = a_repository(tmp_path / "repo")
     write(repository / "backend" / "config" / "texto.py", "TEXTO = 2\n")
     write(repository / "docker-apagado", "")
