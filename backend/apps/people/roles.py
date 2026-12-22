@@ -39,6 +39,11 @@ ADMIN_ONLY = frozenset(
         # cuerpo, y no se gestionan en el panel.
         "content.ArticleBodyImage",
         "content.PageBodyImage",
+        # Los archivos que no se pudieron borrar: los anota el borrado que falla y los vuelve a
+        # intentar la purga (config/undeleted_files.py). No se gestionan en el panel, y no se
+        # reparten a ningún rol: ni al editor ni a la autora, y el admin solo los tiene porque lo
+        # tiene todo.
+        "media.UndeletedFile",
     }
 )
 

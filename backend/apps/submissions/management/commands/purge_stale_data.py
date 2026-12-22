@@ -10,11 +10,14 @@ Minimización de datos (Ley 21.719). Cubre cuatro grupos:
     usuario tecleado (ambos son datos personales): axes no borra por antigüedad sus
     registros de accesos ni de fallos.
 
+Antes, vuelve a intentar borrar los archivos que no se pudieron borrar y quedaron anotados
+(config/undeleted_files.py), sean de la purga anterior, del panel o de un guardado que se deshizo.
+
 Correr periódicamente (cron/beat) o a mano. `--days` fija la antigüedad mínima.
 
 Cada grupo se purga por separado: si uno falla, los demás se purgan igual, y el comando sale
 con error al final. Los adjuntos los borra la señal de apps.media.filecleanup al confirmar;
-uno que siga en el disco cuenta como fallo.
+uno que siga en el disco cuenta como fallo, y queda anotado para la purga siguiente.
 """
 
 import logging
@@ -26,6 +29,7 @@ from django.utils import timezone
 
 from apps.community.models import NewsletterSubscriber
 from apps.submissions.models import Submission
+from config import undeleted_files
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +64,26 @@ class Command(BaseCommand):
         if options["dry_run"]:
             self.stdout.write(
                 f"[dry-run] se borrarían {n_pending} suscriptores PENDING, "
-                f"{n_unsub} dados de baja, {n_subm} envíos y {n_axes['count']} intentos de acceso."
+                f"{n_unsub} dados de baja, {n_subm} envíos y {n_axes['count']} intentos de acceso, "
+                f"y se volverían a intentar {undeleted_files.pending()} archivos sin borrar."
             )
             return
+
+        errors = []
+        retried = 0
+        try:
+            retried, still_undeleted = undeleted_files.retry()
+        except Exception as exc:
+            logger.exception(
+                "La purga de %s falló",
+                "archivos sin borrar",
+                extra={"event": "submissions.purge_failed"},
+            )
+            errors.append(("archivos sin borrar", exc))
+        else:
+            if still_undeleted:
+                # El ERROR de config/undeleted_files.py dice de qué campos son y por qué siguen.
+                errors.append((f"{still_undeleted} archivos sin borrar", None))
 
         attachments = [(sub.pk, sub.file.storage, sub.file.name) for sub in resolved if sub.file]
         left = []
@@ -81,7 +102,6 @@ class Command(BaseCommand):
                 for queryset in n_axes["querysets"]
             ),
         ]
-        errors = []
         for label, queryset in groups:
             try:
                 queryset.delete()
@@ -110,7 +130,7 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"Purgados: {n_pending} suscriptores PENDING, {n_unsub} dados de baja, "
                 f"{n_subm} envíos ({len(attachments)} adjuntos), {n_axes['count']} intentos de "
-                "acceso."
+                f"acceso y {retried} archivos que no se habían podido borrar."
             )
         )
 

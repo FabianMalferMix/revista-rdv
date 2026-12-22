@@ -19,6 +19,7 @@ def purge_stale_pii():
 
     Envuelve el comando `purge_stale_data` para poder programarlo en Celery beat:
     elimina suscriptores nunca confirmados o dados de baja, envíos resueltos con su
-    adjunto y los registros de acceso de django-axes.
+    adjunto y los registros de acceso de django-axes, y vuelve a intentar borrar los
+    archivos que no se pudieron borrar.
     """
     call_command("purge_stale_data")

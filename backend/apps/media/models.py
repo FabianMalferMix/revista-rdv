@@ -485,3 +485,28 @@ class Recording(publishing.WasPublishedModel, TimestampedModel):
                     f"La tirada de la portada ya tiene sus {TIRADA_SIZE} registros destacados: "
                     "quita uno antes de destacar este."
                 )
+
+
+class UndeletedFile(models.Model):
+    """Un archivo que se tenía que borrar y no se pudo: el de una fila borrada o reemplazada
+    (apps/media/filecleanup.py) o el que escribió un guardado que se deshizo
+    (config/uncommitted_files.py). La purga semanal lo vuelve a intentar y quita la anotación
+    cuando el archivo ya no está (config/undeleted_files.py).
+
+    El nombre, que en un adjunto puso quien lo envió, se guarda aquí, en la base, como en la fila
+    que lo nombraba; el registro del fallo dice el campo y la carpeta
+    (tests/config/test_undeleted_files.py). No se gestiona en el panel."""
+
+    field = models.CharField("campo de origen", max_length=255)
+    name = models.TextField("nombre del archivo")
+    created_at = models.DateTimeField("anotado el", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "archivo sin borrar"
+        verbose_name_plural = "archivos sin borrar"
+        constraints = [
+            models.UniqueConstraint(fields=["field", "name"], name="undeleted_file_once"),
+        ]
+
+    def __str__(self):
+        return f"Archivo sin borrar de {self.field}"
