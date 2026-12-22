@@ -40,6 +40,9 @@ def feeds_with_items(settings):
 
 @pytest.mark.parametrize("path", ["/feed/", "/feed/registros/"])
 def test_the_feed_is_the_same_whatever_the_host(feeds_with_items, path):
+    """Cada feed responde lo mismo con cualquier Host, sin ese Host dentro y con enlaces absolutos
+    de SITE_URL: si los tomara de la petición, quien cambia la cabecera haría que lectores de feeds
+    y aplicaciones de pódcast recibieran direcciones de otro sitio."""
     bodies = {Client(HTTP_HOST=host).get(path).content.decode() for host in HOSTS}
     assert len(bodies) == 1
     body = bodies.pop()
@@ -49,6 +52,9 @@ def test_the_feed_is_the_same_whatever_the_host(feeds_with_items, path):
 
 
 def test_the_podcast_enclosure_comes_from_the_site_url(feeds_with_items):
+    """El enclosure de cada episodio apunta a SITE_URL, aunque la petición llegue con otro Host, y a
+    `/archivo/registro/…`, la ruta que entrega el audio solo mientras el registro está publicado: si
+    no, la aplicación de pódcast bajaría el audio de otro sitio o sin esa regla."""
     body = Client(HTTP_HOST=HOSTS[0]).get("/feed/registros/").content.decode()
     # La vista que entrega el audio solo mientras el registro está publicado.
     assert re.search(

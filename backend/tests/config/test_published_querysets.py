@@ -122,6 +122,9 @@ def _looks_publishable(model):
 
 
 def test_every_publishable_model_has_its_queryset_and_its_canary():
+    """Todo modelo que parece publicable (casilla `published` o «publicado» entre sus estados) usa
+    un QuerySet de config/publishing.py, y cada uno tiene aquí su canario: si no, un modelo nuevo
+    filtraría lo publicado a su manera, o sus estados ocultos quedarían sin probar."""
     publishable = {model._meta.label for model in apps.get_models() if _looks_publishable(model)}
     with_queryset = {m._meta.label for m in apps.get_models() if _uses_publishing_queryset(m)}
     assert publishable <= with_queryset, (
@@ -149,6 +152,9 @@ def _canaries(label):
 @pytest.mark.django_db
 @pytest.mark.parametrize("label", BUILDERS)
 def test_published_leaves_out_every_hidden_state(label):
+    """De los objetos del canario, `published()` devuelve solo el publicado: deja fuera cada estado
+    oculto y lo que esconde otra pieza (un libro sin publicar o cuya publicación no lo está). Si
+    dejara pasar uno, lo enseñaría al público cada superficie que lo usa."""
     shown, hidden = _canaries(label)
     # Solo los objetos del canario: las migraciones siembran páginas legales publicadas.
     mine = apps.get_model(label).objects.filter(pk__in=[shown.pk, *(item.pk for item in hidden)])
@@ -184,6 +190,9 @@ def test_nothing_is_not_published():
 
 @pytest.mark.django_db
 def test_published_works_from_the_relations():
+    """Desde una relación (los textos y las actividades de una integrante), `published()` y `past()`
+    dejan fuera el borrador y la actividad sin publicar: si el filtro no viajara por las relaciones,
+    lo que se lista desde otra pieza enseñaría lo no publicado."""
     member = Contributor.objects.create(
         slug="integrante", display_name="Integrante", is_member=True
     )
@@ -388,6 +397,9 @@ class EventQuerySet(publishing.PublishableQuerySet):
 
 
 def test_no_publishing_filter_is_written_by_hand():
+    """En apps/ y config/, fuera de una clase QuerySet, ningún filtro escribe a mano la regla de lo
+    publicado (`published=True`, `active=True`, `status=…PUBLISHED`): uno así olvidaría lo que
+    esconde un libro y enseñaría lo que `published()` deja fuera."""
     found = [
         hit for source, name in _project_sources() for hit in hand_written_filters(source, name)
     ]
@@ -421,6 +433,9 @@ class EventQuerySet(publishing.PublishableQuerySet):
 
 
 def test_no_publishing_read_is_written_by_hand():
+    """En apps/ y config/, fuera de una clase QuerySet, nada pregunta a mano si una pieza está
+    publicada (`.published`, `.active`, `status == …PUBLISHED`): sin `is_published`, esa pregunta
+    olvidaría lo que esconde un libro y enlazaría lo que no se ve."""
     found = [hit for source, name in _project_sources() for hit in hand_written_reads(source, name)]
     assert found == [], (
         "lecturas de lo publicado escritas a mano (usa publishing.is_published()):\n"

@@ -36,6 +36,9 @@ def _status(client, url):
 
 
 def test_a_published_recording_serves_its_audio(client):
+    """Control de las demás: el audio de un registro publicado se sirve entero, a cualquiera, por la
+    dirección que da el registro. Si no se sirviera, los 404 de las otras no probarían que es
+    despublicar lo que lo retira."""
     recording = _recording()
     response = client.get(recording.file_url())
     assert response.status_code == 200
@@ -43,6 +46,9 @@ def test_a_published_recording_serves_its_audio(client):
 
 
 def test_unpublishing_a_recording_stops_serving_its_audio(client):
+    """Despublicar un registro retira su audio también de la dirección que ya se repartió, la que
+    publica el feed de pódcast: si la siguiera sirviendo, despublicar no lo retiraría de quien ya
+    la tiene. Control: publicado, la misma dirección lo sirve."""
     recording = _recording()
     url = recording.file_url()
     assert _status(client, url) == 200
@@ -51,6 +57,9 @@ def test_unpublishing_a_recording_stops_serving_its_audio(client):
 
 
 def test_the_team_still_hears_an_unpublished_recording(client, editor):
+    """El equipo sigue oyendo el audio de un registro sin publicar, como vista previa, con
+    `private, no-store`: ninguna caché compartida guarda esa respuesta para servírsela después a
+    quien no es del equipo."""
     recording = _recording(published=False)
     client.force_login(editor)
     response = client.get(recording.file_url())
@@ -59,6 +68,9 @@ def test_the_team_still_hears_an_unpublished_recording(client, editor):
 
 
 def test_a_replaced_file_is_not_served_by_its_old_name(client):
+    """Al reemplazar el audio de un registro, la dirección del archivo viejo da 404 y la nueva sirve
+    el nuevo: la toma sustituida no sigue al alcance de quien guardó su dirección, que el feed ya
+    pudo repartir."""
     recording = _recording()
     old_url = recording.file_url()
     recording.file = SimpleUploadedFile(
@@ -70,6 +82,9 @@ def test_a_replaced_file_is_not_served_by_its_old_name(client):
 
 
 def test_behind_caddy_django_only_names_the_file(client, settings):
+    """Tras Caddy, la vista no envía el audio: responde vacía y nombra el archivo en
+    X-Accel-Redirect, para que Caddy lo lea del volumen sin ocupar un hilo de gunicorn. La
+    comprobación de publicado sigue en Django: despublicado el registro, la dirección da 404."""
     settings.PROTECTED_MEDIA_ACCEL = True
     recording = _recording()
     response = client.get(recording.file_url())
@@ -88,6 +103,9 @@ def test_uploads_get_random_names():
 
 
 def test_the_player_and_the_podcast_point_to_the_checked_url(client):
+    """El reproductor de la ficha y el feed de pódcast enlazan el audio por la vista que comprueba
+    si el registro es público, no por /media/: lo que el feed reparte deja de servirse cuando el
+    registro se despublica."""
     recording = _recording()
     assert (
         f'src="{recording.file_url()}"' in client.get(recording.get_absolute_url()).content.decode()
