@@ -143,13 +143,17 @@ def test_a_red_part_says_what_it_protects_what_failed_how_to_fix_it_and_how_to_r
 ):
     def leak(ctx, log):
         log.write("$ gitleaks detect\nFinding:     TOKEN: REDACTED\nRuleID:      github-pat\n")
+        log.write("File:        docs/nota.md\nLine:        3\n\x1b[31mWRN\x1b[0m leaks found: 1\n")
         return 1
 
     monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", leak)
     assert docker_up.main(["--only", "gitleaks"]) == 1
     out = capsys.readouterr().out
     assert "gitleaks, rojo (job security del CI). Protege que ningún secreto" in out
-    assert "    Finding:     TOKEN: REDACTED" in out and "$ gitleaks" not in out
+    # Dónde está y qué regla lo encontró, sin la orden ni los colores de la terminal.
+    assert "    File:        docs/nota.md\n    Line:        3\n" in out
+    assert "    RuleID:      github-pat" in out and "    WRN leaks found: 1" in out
+    assert "$ gitleaks" not in out and "\x1b[" not in out
     assert "Cómo se arregla: Si el secreto aún no está en un commit, sácalo" in out
     assert "Para repetirla sola: python3 tools/ci/checks.py --only gitleaks" in out
     # Control: la misma parte en verde no dice nada de ella.
@@ -245,7 +249,7 @@ def test_gitleaks_also_reads_what_is_not_in_a_commit_yet(checks, tmp_path, monke
         def host(self, log, command, **kwargs):
             if "--no-git" not in command:
                 return 0  # el historial, limpio
-            folder = Path(command[command.index("--source") + 1])
+            folder = Path(kwargs.get("cwd", "."), command[command.index("--source") + 1])
             files = sorted(
                 str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()
             )

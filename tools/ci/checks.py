@@ -38,6 +38,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 import threading
 import time
 import traceback
@@ -104,7 +105,8 @@ DEPLOY = ("check", "--deploy", "--fail-level", "WARNING")
 HYGIENE_SKIP = "ruff-check,ruff-format,gitleaks"
 ESLINT_CONFIG = "tools/ux/eslint.config.mjs"
 ESLINT_TARGETS = (("backend/static/js", "backend/static/admin"), ("tools/ux",))
-GITLEAKS = ("detect", "--no-banner", "--redact", "-c", ".gitleaks.toml")
+# --verbose dice en qué archivo y en qué línea está lo que encontró; --redact tapa el valor.
+GITLEAKS = ("detect", "--no-banner", "--redact", "--verbose", "-c", ".gitleaks.toml")
 TRIVY = (
     ("--severity", "HIGH", "--ignore-unfixed", "--format", "table"),
     ("--severity", "CRITICAL", "--ignore-unfixed", "--exit-code", "1", "--format", "table"),
@@ -222,8 +224,8 @@ PARTS = {
             "sin preguntarte qué vigilaba.",
             image=True,
             services=True,
-            excerpt=r"^(FAILED|ERROR) |Required test coverage|^Coverage failure|"
-            r"TOTAL|passed|failed",
+            excerpt=r"^(FAILED|ERROR) |coverage of \S+ not reached|^La cobertura de|"
+            r"passed|failed",
         ),
         Part(
             "deploy",
@@ -261,7 +263,7 @@ PARTS = {
             "ignora. Si ya llegó a un commit, se revoca y se cambia, aunque se borre del árbol. Si "
             "es un valor de prueba, va exacto en la allowlist de .gitleaks.toml: eso afloja una "
             "guarda de seguridad, así que antes pregúntale al dueño.",
-            excerpt=r"^== |Finding|Secret|RuleID|File|Line|Commit|leaks found|gitleaks no",
+            excerpt=r"^== |RuleID|File|Line|Commit|leaks found|gitleaks no",
         ),
         Part(
             "higiene",
@@ -603,7 +605,8 @@ def run_migrations(ctx, log):
 
 def run_pytest(ctx, log):
     floors = " && ".join(
-        f'coverage report --include="{path}" --fail-under={floor}'
+        f'{{ coverage report --include="{path}" --fail-under={floor} || {{ echo "La cobertura de '
+        f'{path} quedó bajo su mínimo, {floor} %: falta probar lo nuevo."; false; }}; }}'
         for path, floor in COVERAGE_FLOORS
     )
     script = f"pytest -p no:cacheprovider --create-db -n auto {' '.join(PYTEST)} && {floors}"
@@ -638,7 +641,7 @@ def run_gitleaks(ctx, log):
     gitleaks = ctx.download("gitleaks")
     config = ROOT / ".gitleaks.toml"
     log.write("== El historial, como en el CI:\n")
-    code = ctx.host(log, [gitleaks, *GITLEAKS])
+    code = ctx.host(log, [gitleaks, *GITLEAKS, "--no-color"])
     if code != 0:
         return code
     # Lo que aún no está en un commit, en una copia: lo ignorado (el .env, node_modules) queda
@@ -648,8 +651,10 @@ def run_gitleaks(ctx, log):
         log.write(f"== Lo que aún no está en un commit ({len(pending)} archivos):\n")
         with tempfile.TemporaryDirectory(prefix="resenas-sin-commit-") as folder:
             copy_files(pending, Path(folder))
-            scan = ["detect", "--no-git", "--source", folder, "-c", config]
-            code = ctx.host(log, [gitleaks, *scan, "--no-banner", "--redact"])
+            # Desde la copia, para que diga cada archivo con su ruta en el árbol.
+            scan = ["detect", "--no-git", "--source", ".", "-c", config, "--no-banner"]
+            options = ["--redact", "--verbose", "--no-color"]
+            code = ctx.host(log, [gitleaks, *scan, *options], cwd=folder)
         if code != 0:
             return code
     # Como el CI: la allowlist perdona valores exactos, no archivos. Un token inventado, con forma
@@ -674,6 +679,7 @@ def run_gitleaks(ctx, log):
                 config,
                 "--no-banner",
                 "--redact",
+                "--no-color",
             ],
         )
     if found == 0:
@@ -952,8 +958,12 @@ def preflight(ctx, parts, fast=False):
             )
 
 
+# Los códigos de color de la terminal, que algunas herramientas escriben también en un archivo.
+COLOR = re.compile(r"\x1b\[[0-9;]*m")
+
+
 def excerpt(part, log):
-    text = log.read_text(encoding="utf-8", errors="replace")
+    text = COLOR.sub("", log.read_text(encoding="utf-8", errors="replace"))
     lines = [line for line in text.splitlines() if line.strip() and not line.startswith("$ ")]
     if part.excerpt:
         pattern = re.compile(part.excerpt)
@@ -1010,6 +1020,25 @@ def run_parts(ctx, parts, runners):
     return [results[part.name] for part in parts]
 
 
+def wrapped(line, indent="    "):
+    """Una línea del registro, en renglones de 100 columnas como mucho: cortarla perdería el final,
+    que en los mensajes de las guardas dice cómo se arregla."""
+    if len(indent + line) <= 100:
+        return indent + line
+    lead = indent + line[: len(line) - len(line.lstrip())]
+    # Sin partir palabras: una dirección o una ruta partida ya no se puede copiar.
+    pieces = textwrap.wrap(
+        line.strip(),
+        100,
+        initial_indent=lead,
+        subsequent_indent=lead + "  ",
+        max_lines=12,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+    return "\n".join(pieces)
+
+
 def summarize(results, logs, elapsed, changed, fast=False, only=False):
     """El resumen final, y el código con que sale el comando."""
     say(f"\nResumen, en {duration(elapsed)}. El registro de cada parte está en {logs}/.")
@@ -1027,13 +1056,13 @@ def summarize(results, logs, elapsed, changed, fast=False, only=False):
         if result.status == "rojo":
             say(f"  Lo que falló, de {result.log}:")
             for line in excerpt(part, result.log):
-                say(f"    {line[:200]}")
+                say(wrapped(line))
             say(f"  Cómo se arregla: {part.fix}")
         elif not result.note:
             # La herramienta salió con 2, «no pude comprobar»: el porqué lo dijo ella.
             say(f"  Por qué, de {result.log}:")
             for line in excerpt(part, result.log):
-                say(f"    {line[:200]}")
+                say(wrapped(line))
         flag = " --fast" if fast else ""
         say(f"  Para repetirla sola: python3 tools/ci/checks.py{flag} --only {part.name}")
     # Con --only se eligió qué correr, y con --fast se corre lo que se puede: lo que falta lo
