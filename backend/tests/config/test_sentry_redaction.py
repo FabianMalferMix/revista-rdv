@@ -25,7 +25,6 @@ from django.urls import reverse
 from django_ratelimit import core as ratelimit_core
 from kombu.exceptions import OperationalError as BrokerError
 
-from apps.community import views
 from apps.community.models import NewsletterSubscriber
 from apps.community.tasks import send_confirmation_email
 from config import listing_cache, redaction
@@ -51,7 +50,7 @@ def test_an_error_while_subscribing_reaches_sentry_without_personal_data(
     def broker_down(*args, **kwargs):
         raise BrokerError("broker inaccesible")
 
-    monkeypatch.setattr(views.send_confirmation_email, "delay_on_commit", broker_down)
+    monkeypatch.setattr(send_confirmation_email, "delay_on_commit", broker_down)
     other_token = secrets.token_urlsafe()
     page = f"https://revista.example.org{reverse('community:unsubscribe', args=[other_token])}"
     client.post(

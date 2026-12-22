@@ -1,13 +1,14 @@
 """El ciclo de vida del suscriptor.
 
 Una dirección es una sola fila, aunque llegue con otra caja o con espacios, y la confirmación
-no se reenvía antes de diez minutos. La baja anula el enlace de confirmación pendiente, y quien
-vuelve después tiene que confirmar otra vez.
+no se reenvía antes de diez minutos, salvo que el broker no tomara el correo anterior. La baja
+anula el enlace de confirmación pendiente, y quien vuelve después tiene que confirmar otra vez.
 """
 
 from datetime import timedelta
 
 import pytest
+from bs4 import BeautifulSoup
 from django.contrib.messages import get_messages
 from django.core import mail
 from django.test import Client
@@ -61,6 +62,63 @@ def test_the_confirmation_is_not_resent_within_ten_minutes(django_capture_on_com
     NewsletterSubscriber.objects.update(confirm_token_at=timezone.now() - timedelta(minutes=11))
     signup()
     assert len(mail.outbox) == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_signup_whose_email_was_not_queued_goes_out_when_repeated(client, broker):
+    """Si el broker no tomó el correo de un alta, repetirla antes de diez minutos lo manda: el tope
+    de reenvío solo cuenta un correo que se encoló. Si contara el que no salió, quien repite el alta
+    porque no le llegó nada se quedaría sin correo, sin saberlo. El control: tras un alta cuyo
+    correo sí se encoló, repetirla no manda otro. Las cuatro respuestas dicen lo mismo, también la
+    del broker caído: el formulario no dice qué direcciones están en la lista."""
+
+    def signup(email):
+        response = client.post(
+            reverse("community:subscribe"), {"email": email, "apodo": ""}, follow=True
+        )
+        page = BeautifulSoup(response.content, "html.parser")
+        return [notice.get_text(strip=True) for notice in page.select(".mensajes .flash")]
+
+    broker.down = True
+    notices = [signup("ana@example.com")]
+    broker.down = False
+    notices += [signup("berta@example.com"), signup("ana@example.com"), signup("berta@example.com")]
+
+    sent = [message.to for message in mail.outbox]
+    assert sent == [["berta@example.com"], ["ana@example.com"]], (
+        f"Correos enviados: {sent}. El reintento de ana, cuyo primer correo no tomó el broker, "
+        "tiene que mandarlo, y el de berta, cuyo correo sí se encoló, no: el tope de reenvío "
+        "cuenta solo el correo que se encoló. Lo deciden services.subscribe y "
+        "services.send_confirmation, que borra la fecha del enlace que no salió."
+    )
+    assert notices == [[ALTA_NEUTRA]] * 4, (
+        f"Avisos de las cuatro altas: {notices}. Todas responden ALTA_NEUTRA (apps/community/"
+        "views.py), también con el broker caído: un aviso distinto diría qué direcciones están "
+        "en la lista."
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_failed_enqueue_leaves_a_newer_link_working(client, broker):
+    """Si otra alta de la misma dirección pidió un enlace nuevo y su correo salió mientras el de
+    la primera no lograba encolarse, el enlace que salió sigue confirmando: el fallo solo anula
+    el enlace que no salió. Si anulara el otro, quien abre el correo que sí recibió leería
+    «Enlace no válido o expirado»."""
+    first = services.subscribe("ana@example.com")
+    second = NewsletterSubscriber.objects.get(pk=first.pk)
+    second.request_confirmation()
+    assert services.send_confirmation(second)
+    assert len(mail.outbox) == 1  # control: el correo con el enlace nuevo salió
+    broker.down = True
+    assert not services.send_confirmation(first)
+
+    link = reverse("community:confirm", args=[second.confirm_token])
+    assert client.post(link).status_code == 200, (
+        "El enlace del correo que sí salió dejó de confirmar tras el fallo de otra alta: "
+        "services.send_confirmation solo puede anular el enlace que no se encoló (filtra por su "
+        "confirm_token)."
+    )
+    assert NewsletterSubscriber.objects.get(pk=first.pk).status == S.CONFIRMED
 
 
 def test_unsubscribing_voids_a_pending_confirmation_link(client):

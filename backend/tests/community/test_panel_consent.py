@@ -2,7 +2,8 @@
 
 El doble opt-in es la única prueba del consentimiento: el panel no deja marcar a nadie como
 confirmado a mano ni cambiar el correo de quien se suscribió, y un alta desde el panel manda el
-correo de confirmación. En los envíos, el
+correo de confirmación. Si el broker no toma ese correo, el alta y el reenvío lo dicen, sin un
+error 500. En los envíos, el
 panel no reescribe lo que mandó la autora, resolver uno le pone la fecha de la que depende la
 purga, y mover los que ya estaban en un estado no se anuncia como un éxito.
 """
@@ -68,6 +69,110 @@ def test_adding_a_subscriber_by_hand_sends_the_confirmation(
     sub = NewsletterSubscriber.objects.get()
     assert (sub.email, sub.status) == ("nuevo@example.com", S.PENDING)
     assert [message.to for message in mail.outbox] == [["nuevo@example.com"]]
+
+
+NOT_SENT = (
+    "No se pudo enviar la confirmación a ana@example.com: el broker (Redis) no respondió. Cuando "
+    '/readyz/ dé "broker": true, márcala en la lista y elige «Reenviar la confirmación».'
+)
+NOT_RESENT = (
+    "No se pudo reenviar la confirmación a 2 suscripciones: el broker (Redis) no respondió. "
+    'Cuando /readyz/ dé "broker": true, repite la acción.'
+)
+
+
+def _notices(page):
+    """Los avisos del panel, cada uno con su nivel: «info», «success», «warning» o «error»."""
+    levels = [" ".join(item["class"]) for item in page.select("ul.messagelist li")]
+    return list(zip(_messages(page), levels, strict=True))
+
+
+def _assert_one_not_queued_error(sentry_events):
+    """A Sentry llegó un evento, y es el error de la confirmación que no se encoló."""
+    codes = [event.get("tags", {}).get("event") for event in sentry_events()]
+    assert codes == ["community.confirmation_not_queued"], (
+        f"Códigos de lo que llegó a Sentry: {codes}. Tiene que llegar un error con el código "
+        "community.confirmation_not_queued, para que la operación sepa que un correo no salió: lo "
+        "registra services.send_confirmation con logger.exception."
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_adding_by_hand_with_the_broker_down_says_so_instead_of_failing(
+    panel, broker, sentry_events
+):
+    """Con el broker caído, el alta a mano no termina en un error 500: la suscripción queda
+    guardada y pendiente, y el panel dice que la confirmación no salió y cómo reenviarla cuando el
+    broker vuelva, sin anunciar que se envió. El error llega a Sentry con su código, para que la
+    operación lo atienda. El control: con el broker en pie, el alta dice que la envió y el correo
+    sale."""
+    panel.raise_request_exception = False  # un 500 llega como respuesta, a la aserción
+    broker.down = True
+    response = panel.post(f"{SUBSCRIBERS}add/", {"email": "ana@example.com"})
+    assert response.status_code == 302, (
+        f"El alta a mano respondió {response.status_code} con el broker caído: tiene que guardar "
+        "y avisar. El panel la guarda dentro de una transacción, así que el correo se encola al "
+        "confirmarla (NewsletterSubscriberAdmin.save_model, con transaction.on_commit)."
+    )
+    notices = _notices(soup(panel, SUBSCRIBERS))
+    assert (NOT_SENT, "error") in notices, (
+        f"Avisos tras el alta con el broker caído: {notices}. El panel tiene que decir, en rojo, "
+        "que la confirmación no salió y cómo reenviarla (NewsletterSubscriberAdmin."
+        "_send_confirmation)."
+    )
+    assert not [text for text, _ in notices if text.startswith("Se envió la confirmación")], (
+        "El panel anunció que envió la confirmación, y el broker no la tomó: ese aviso solo sale "
+        "si services.send_confirmation la encoló."
+    )
+    assert NewsletterSubscriber.objects.get(email="ana@example.com").status == S.PENDING
+    assert mail.outbox == []
+    _assert_one_not_queued_error(sentry_events)
+
+    broker.down = False
+    panel.post(f"{SUBSCRIBERS}add/", {"email": "berta@example.com"})
+    notices = _notices(soup(panel, SUBSCRIBERS))
+    assert ("Se envió la confirmación a berta@example.com.", "info") in notices, notices
+    assert [message.to for message in mail.outbox] == [["berta@example.com"]]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_resending_with_the_broker_down_says_how_many_did_not_get_it(panel, broker, sentry_events):
+    """Con el broker caído, «Reenviar la confirmación» no termina en un error 500: el panel dice a
+    cuántas suscripciones no se les pudo enviar y que se repita cuando /readyz/ dé el broker en
+    pie, y el error llega a Sentry con su código. Tras el primer fallo no lo intenta con las
+    demás: cada intento espera los reintentos de Celery, y con muchas la respuesta pasaría del
+    plazo con que Caddy la espera. Con el broker de vuelta, repetir la acción manda los correos."""
+    ana = make_pending_subscriber(email="ana@example.com")
+    berta = make_pending_subscriber(email="berta@example.com")
+    resend = {"action": "do_resend", "_selected_action": [ana.pk, berta.pk]}
+    panel.raise_request_exception = False  # un 500 llega como respuesta, a la aserción
+
+    broker.down = True
+    response = panel.post(SUBSCRIBERS, resend)
+    assert response.status_code == 302, (
+        f"«Reenviar la confirmación» respondió {response.status_code} con el broker caído: tiene "
+        "que avisar de cuántas no salieron (NewsletterSubscriberAdmin.do_resend)."
+    )
+    notices = _notices(soup(panel, SUBSCRIBERS))
+    assert notices == [(NOT_RESENT, "error")], (
+        f"Avisos tras el reenvío con el broker caído: {notices}. Tiene que haber uno, en rojo, "
+        "con cuántas suscripciones se quedaron sin correo y cuándo repetir la acción "
+        "(NewsletterSubscriberAdmin.do_resend)."
+    )
+    assert broker.attempts == 1, (
+        f"Con el broker caído, la acción intentó encolar {broker.attempts} veces: tras el primer "
+        "fallo no lo intenta con las demás, para que la respuesta no pase del plazo de Caddy."
+    )
+    assert mail.outbox == []
+    _assert_one_not_queued_error(sentry_events)
+
+    broker.down = False
+    assert panel.post(SUBSCRIBERS, resend).status_code == 302
+    assert _notices(soup(panel, SUBSCRIBERS)) == [
+        ("Se reenvió la confirmación a 2 suscripciones pendientes.", "info")
+    ]
+    sent = sorted(message.to for message in mail.outbox)
+    assert sent == [["ana@example.com"], ["berta@example.com"]]
 
 
 def test_unsubscribing_from_the_panel_leaves_a_record(panel):

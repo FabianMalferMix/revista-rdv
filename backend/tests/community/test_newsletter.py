@@ -9,7 +9,6 @@ from django.test import Client
 from django.urls import reverse
 from kombu.exceptions import OperationalError
 
-from apps.community import views
 from apps.community.forms import SubscribeForm
 from apps.community.models import NewsletterSubscriber
 from apps.community.tasks import send_confirmation_email
@@ -135,7 +134,7 @@ def test_subscribe_degrades_gracefully_when_broker_is_down(client):
     def enqueue_fail(*a, **k):
         raise OperationalError("broker inaccesible")
 
-    with mock.patch.object(views.send_confirmation_email, "delay_on_commit", enqueue_fail):
+    with mock.patch.object(send_confirmation_email, "delay_on_commit", enqueue_fail):
         resp = client.post(
             reverse("community:subscribe"), {"email": "broker@example.com", "apodo": ""}
         )
@@ -143,7 +142,9 @@ def test_subscribe_degrades_gracefully_when_broker_is_down(client):
     assert NewsletterSubscriber.objects.filter(email="broker@example.com").exists()
 
 
-def test_the_confirmation_task_receives_only_the_subscriber_id(client, editor):
+def test_the_confirmation_task_receives_only_the_subscriber_id(
+    client, editor, django_capture_on_commit_callbacks
+):
     """El correo y los tokens no viajan por el broker ni quedan en los argumentos que Celery
     escribe en el log: la tarea recibe el id, se encole desde el sitio o desde el panel (el alta
     a mano y el reenvío)."""
@@ -151,9 +152,11 @@ def test_the_confirmation_task_receives_only_the_subscriber_id(client, editor):
     with mock.patch.object(send_confirmation_email, "delay_on_commit") as enqueue:
         client.post(reverse("community:subscribe"), {"email": "ana@example.com", "apodo": ""})
         client.force_login(editor)
-        client.post(
-            reverse("admin:community_newslettersubscriber_add"), {"email": "berta@example.com"}
-        )
+        # El alta del panel encola al confirmarse su transacción.
+        with django_capture_on_commit_callbacks(execute=True):
+            client.post(
+                reverse("admin:community_newslettersubscriber_add"), {"email": "berta@example.com"}
+            )
         ana = NewsletterSubscriber.objects.get(email="ana@example.com")
         client.post(panel, {"action": "do_resend", "_selected_action": [ana.pk]})
     berta = NewsletterSubscriber.objects.get(email="berta@example.com")

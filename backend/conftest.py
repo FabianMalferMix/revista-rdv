@@ -120,6 +120,34 @@ def task_failures_stay_in_the_task():
 
 
 @pytest.fixture
+def broker(monkeypatch):
+    """El broker de las tareas, que la prueba puede tirar: con `broker.down = True`, encolar una
+    tarea falla como con Redis caído, con el error que da Celery tras sus reintentos; en pie, la
+    tarea corre en el acto, como en el resto de la suite. `broker.attempts` cuenta los intentos
+    de encolar.
+
+    Celery encola al confirmarse la transacción (`delay_on_commit`): las pruebas que lo tiran van
+    con `django_db(transaction=True)`, para que el error salte donde salta en producción, y no al
+    final de la transacción de la prueba."""
+    from types import SimpleNamespace
+
+    from celery.app.task import Task
+    from kombu.exceptions import OperationalError
+
+    state = SimpleNamespace(down=False, attempts=0)
+    enqueue = Task.apply_async
+
+    def apply_async(task, *args, **kwargs):
+        state.attempts += 1
+        if state.down:
+            raise OperationalError("Error 111 connecting to redis:6379. Connection refused.")
+        return enqueue(task, *args, **kwargs)
+
+    monkeypatch.setattr(Task, "apply_async", apply_async)
+    return state
+
+
+@pytest.fixture
 def restore_logging():
     """Devuelve cada logger a como estaba, para las pruebas que vuelven a configurar el log."""
     loggers = [logging.getLogger()] + [
