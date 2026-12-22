@@ -16,6 +16,7 @@ import pytest
 from django.apps import apps
 from django.conf import settings
 from django.core import serializers
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -394,6 +395,38 @@ def test_lo_no_publicado_y_lo_que_nadie_usa_no_viajan(development_base):
     assert "Tapa que se usa" in exportado and list((carpeta / "media").rglob("tapa-usada*"))
     assert "Imagen que nada usa" not in exportado
     assert not list((carpeta / "media").rglob("suelta*"))
+
+
+@pytest.mark.django_db
+def test_the_file_of_a_field_that_does_not_travel_stays_out_of_the_copy(
+    development_base, monkeypatch
+):
+    """El archivo de un campo de PRIVATE_FIELDS no va a la copia aunque esté en el almacén
+    público: su fila no lo nombra, y su archivo tampoco viaja. Si viajara, un PDF que se decidió no
+    publicar acabaría en el repositorio público sin que ninguna fila lo dijera. Control: con el
+    campo en PUBLIC_FIELDS, el mismo PDF viaja."""
+    carpeta = development_base
+    publication = make_publication(
+        slug="con-pdf", pdf=SimpleUploadedFile("obra-con-pdf.pdf", b"%PDF-1.4 fake")
+    )
+    name = publication.pdf.name
+    call_command("datos_de_desarrollo", "exportar", verbosity=0)
+    assert (carpeta / "media" / name).is_file()
+
+    label = "showcase.Publication"
+    monkeypatch.setitem(comando.PUBLIC_FIELDS, label, comando.PUBLIC_FIELDS[label] - {"pdf"})
+    monkeypatch.setitem(comando.PRIVATE_FIELDS, label, comando.PRIVATE_FIELDS[label] | {"pdf"})
+    call_command("datos_de_desarrollo", "exportar", verbosity=0)
+
+    _, rows = comando.read_copy(carpeta / "datos.json")
+    row = next(row for row in rows if row["fields"].get("slug") == "con-pdf")
+    assert "pdf" not in row["fields"]
+    assert not (carpeta / "media" / name).exists(), (
+        f"La copia lleva el archivo {name} del campo pdf de {label}, que está en PRIVATE_FIELDS y "
+        "que la fila no nombra: iría al repositorio público. El bucle que junta los archivos en "
+        "apps/devtools/management/commands/datos_de_desarrollo.py tiene que recorrer solo los "
+        "campos de PUBLIC_FIELDS de cada modelo, como la fila."
+    )
 
 
 @pytest.mark.django_db
