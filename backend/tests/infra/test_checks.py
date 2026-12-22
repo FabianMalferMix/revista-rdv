@@ -159,6 +159,25 @@ def test_a_red_part_says_what_it_protects_what_failed_how_to_fix_it_and_how_to_r
     assert "Todo en verde." in out and "Cómo se arregla" not in out
 
 
+def test_a_tool_that_could_not_check_says_why(docker_up, monkeypatch, capsys):
+    """Una herramienta que sale con 2 no comprobó nada: el resumen dice por qué, con sus palabras."""
+
+    def unreachable(ctx, log):
+        log.write("$ node tools/ux/contraste.js\nEl sitio no contesta en http://127.0.0.1:8090\n")
+        return 2
+
+    monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", unreachable)
+    assert docker_up.main(["--only", "gitleaks"]) == 2
+    out = capsys.readouterr().out
+    assert "gitleaks, sin comprobar (job security del CI)." in out
+    assert "    El sitio no contesta en http://127.0.0.1:8090" in out
+    # Control: si no corrió porque otra parte falló, lo dice la nota, sin el registro.
+    monkeypatch.setitem(docker_up.RUNNERS, "migraciones", lambda ctx, log: 1)
+    assert docker_up.main(["--only", "deploy"]) == 1
+    out = capsys.readouterr().out
+    assert "no corrió, porque migraciones no quedó en verde" in out and "Por qué, de" not in out
+
+
 def test_a_second_run_that_uses_the_database_waits_for_the_first_one(
     docker_up, monkeypatch, capsys
 ):

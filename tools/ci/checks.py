@@ -1029,6 +1029,11 @@ def summarize(results, logs, elapsed, changed, fast=False, only=False):
             for line in excerpt(part, result.log):
                 say(f"    {line[:200]}")
             say(f"  Cómo se arregla: {part.fix}")
+        elif not result.note:
+            # La herramienta salió con 2, «no pude comprobar»: el porqué lo dijo ella.
+            say(f"  Por qué, de {result.log}:")
+            for line in excerpt(part, result.log):
+                say(f"    {line[:200]}")
         flag = " --fast" if fast else ""
         say(f"  Para repetirla sola: python3 tools/ci/checks.py{flag} --only {part.name}")
     # Con --only se eligió qué correr, y con --fast se corre lo que se puede: lo que falta lo
