@@ -13,6 +13,9 @@ dos escriban lo mismo.
 import os
 from pathlib import Path
 
+# Las líneas del error que lleva la anotación: bastan para saber qué falló sin abrir el registro,
+# que tiene el error entero.
+LINES = 12
 # Cuando el fallo no es de la prueba misma, el título lo dice.
 PHASES = {
     "setup": "al prepararla",
@@ -50,17 +53,21 @@ def _failed_line(report, path):
     return line
 
 
-def _first_line(report):
+def _error(report):
+    """Las primeras líneas del error, sin las vacías: una lista de lo que falta va en las de abajo
+    de la primera."""
     crash = getattr(report.longrepr, "reprcrash", None)
     text = crash.message if crash is not None else str(report.longrepr)
-    lines = text.strip().splitlines()
-    return lines[0] if lines else "falló"
+    lines = [line.rstrip() for line in text.strip().splitlines() if line.strip()]
+    if len(lines) > LINES:
+        lines = [*lines[:LINES], f"… y {len(lines) - LINES} líneas más, en el registro del job."]
+    return "\n".join(lines) or "falló"
 
 
 def failure_annotations(reports, rootdir):
     """Una anotación por informe fallido: el archivo desde la raíz del repositorio (la carpeta de
     arriba de `rootdir`, que es backend/), la línea donde falló, el nombre de la prueba de título, y
-    la primera línea del error con la orden que la repite."""
+    las primeras líneas del error con la orden que la repite."""
     rootdir = Path(rootdir)
     lines = []
     for report in reports:
@@ -70,7 +77,7 @@ def failure_annotations(reports, rootdir):
             title = f"{title} ({PHASES[report.when]})"
         lines.append(
             annotation(
-                f"{_first_line(report)}\nPara repetirla: pytest {report.nodeid}, desde backend/.",
+                f"{_error(report)}\nPara repetirla: pytest {report.nodeid}, desde backend/.",
                 file=Path(os.path.relpath(rootdir / path, rootdir.parent)).as_posix(),
                 line=_failed_line(report, path),
                 title=title,

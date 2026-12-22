@@ -225,7 +225,7 @@ def test_in_the_ci_each_finding_is_an_annotation_on_its_line(bandit, capsys, mon
         "con el motivo, afloja una guarda de seguridad: antes, pregúntale al dueño.%0AEn local lo "
         "repite python3 tools/ci/checks.py --only bandit."
     ]
-    # Control: en local, el mismo hallazgo falla igual, con su explicación y sin anotación.
+    # Control: en local, el mismo problema falla igual, con su explicación y sin anotación.
     monkeypatch.delenv("GITHUB_ACTIONS")
     assert bandit(INFO, code=1, report=report, listing=listing) == 1
     out = capsys.readouterr().out

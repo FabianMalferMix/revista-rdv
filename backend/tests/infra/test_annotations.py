@@ -9,6 +9,7 @@ fallar algo. Lo de JavaScript necesita node, que la imagen de desarrollo no trae
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -107,6 +108,11 @@ def broken():
 
 def test_breaks_while_preparing(broken):
     pass
+
+
+def test_lists_what_is_missing():
+    missing = [f"f{number:02d}.py" for number in range(1, 16)]
+    assert not missing, "faltan:\\n" + "\\n".join(missing)
 """
 
 
@@ -163,15 +169,26 @@ def test_in_the_ci_each_failed_test_is_an_annotation_on_its_line(tmp_path):
     out = session(tmp_path, "-n", "2", ci=True)
     annotations = {line for line in out.splitlines() if line.startswith("::")}
     file = "backend/tests/test_muestra.py"
+    listed = next(line for line in annotations if "title=test_lists_what_is_missing" in line)
+    annotations.remove(listed)
     assert annotations == {
         f"::error file={file},line={line_of('assert value == 2')},title=test_fails_on_its_line::"
-        "AssertionError: el valor, 50 %25: dos, no tres%0APara repetirla: pytest "
+        "AssertionError: el valor, 50 %25: dos, no tres%0Aassert 1 == 2%0APara repetirla: pytest "
         "tests/test_muestra.py::test_fails_on_its_line, desde backend/.",
         f"::error file={file},line={line_of('raise RuntimeError')},"
         "title=test_breaks_while_preparing (al prepararla)::RuntimeError: la preparación se "
         "rompió%0APara repetirla: pytest tests/test_muestra.py::test_breaks_while_preparing, "
         "desde backend/.",
     }
+    # Una lista de lo que falta va en las líneas de abajo del error: la anotación lleva las doce
+    # primeras, y dice cuántas quedan en el registro.
+    message = listed.split("::", 2)[2].split("%0A")
+    assert listed.startswith(f"::error file={file},line={line_of('assert not missing')},")
+    assert message[:12] == ["AssertionError: faltan:", *(f"  f{n:02d}.py" for n in range(1, 12))]
+    assert re.fullmatch(r"… y \d+ líneas más, en el registro del job\.", message[12])
+    assert message[13:] == [
+        "Para repetirla: pytest tests/test_muestra.py::test_lists_what_is_missing, desde backend/."
+    ]
 
 
 def test_outside_the_ci_the_output_does_not_change(tmp_path):
@@ -179,7 +196,7 @@ def test_outside_the_ci_the_output_does_not_change(tmp_path):
     out = session(tmp_path, ci=False)
     assert "::error" not in out
     # Control: las dos pruebas fallaron igual, y pytest lo dice con su formato de siempre.
-    assert "1 failed, 1 passed, 1 error" in out
+    assert "2 failed, 1 passed, 1 error" in out
 
 
 ESLINT_RESULTS = [

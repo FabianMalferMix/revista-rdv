@@ -24,7 +24,7 @@ TESTS_DIR = settings.BASE_DIR / "tests"
 # `.gitleaksignore` nombra el archivo de un commit viejo, y cambiarla la invalida.
 RECORDS = {"docs/auditoria-codigo.md", "docs/backlog-codigo.md", ".gitleaksignore"}
 # Un nombre inventado: la guía de pruebas manuales lo da como ejemplo de una prueba de un rato.
-EXAMPLES = {"test_canario_warning.py"}
+EXAMPLES = {"test_canario_warning.py", "test_muestra.py"}
 # Lo que se genera, en cualquier carpeta, por su nombre; y, por su ruta desde la raíz, lo que
 # .gitignore deja fuera y puede tener texto. Por la ruta y no por el nombre: `media` es también
 # una app.
