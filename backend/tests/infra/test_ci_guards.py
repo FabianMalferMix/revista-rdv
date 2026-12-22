@@ -280,6 +280,8 @@ def npm_audit(tmp_path, monkeypatch):
 
 
 def test_a_high_or_critical_npm_advisory_without_exception_fails_and_says_how(npm_audit, capsys):
+    """Las herramientas de tools/ux corren en el CI y en las máquinas de quien trabaja: un aviso
+    alto o crítico en ellas detiene el CI, como uno de pip, y el mensaje dice cómo se corrige."""
     assert npm_audit() == 1
     out = capsys.readouterr().out
     assert (
@@ -294,6 +296,8 @@ def test_a_high_or_critical_npm_advisory_without_exception_fails_and_says_how(np
 
 
 def test_an_npm_exception_with_the_exact_version_lets_its_advisory_through(npm_audit, capsys):
+    """Un aviso que no toca al proyecto, con su motivo y su versión exacta, no detiene el CI, y
+    la salida dice qué se dejó pasar, para que no quede escondido."""
     assert npm_audit(NPM_EXCEPTION) == 0
     assert f"Exceptuado: {NPM_ADVISORY} en cross-spawn==7.0.6" in capsys.readouterr().out
 
