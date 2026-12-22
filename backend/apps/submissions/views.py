@@ -76,7 +76,11 @@ def submission_file(request, pk):
         handle = submission.file.open("rb")
     except FileNotFoundError:
         # Sin la ruta en el mensaje: el nombre del archivo lo puso quien envió la propuesta.
-        logger.warning("El adjunto del envío %s no está en el disco", submission.pk)
+        logger.warning(
+            "El adjunto del envío %s no está en el disco",
+            submission.pk,
+            extra={"event": "submissions.attachment_missing"},
+        )
         raise Http404 from None
     filename = submission.file.name.rsplit("/", 1)[-1]
     return FileResponse(handle, as_attachment=True, filename=filename)

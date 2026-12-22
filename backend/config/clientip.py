@@ -35,7 +35,10 @@ def client_ip(request):
     try:
         ip = ipaddress.ip_address(forwarded.rsplit(",", 1)[-1].strip())
     except ValueError:
-        logger.warning("X-Forwarded-For no termina en una IP: cuenta la de la conexión")
+        logger.warning(
+            "X-Forwarded-For no termina en una IP: cuenta la de la conexión",
+            extra={"event": "clientip.bad_forwarded_for"},
+        )
         return remote
     # Una IPv4 escrita como IPv6 (::ffff:a.b.c.d) es la misma IP. Sin esto, el límite de
     # peticiones la agruparía con el prefijo /64 de IPv6, que es el mismo para todas ellas.

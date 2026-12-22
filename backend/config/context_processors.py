@@ -37,7 +37,11 @@ def version_estaticos(request):
     except OSError as exc:
         # Que falte un archivo no debe tumbar todas las páginas del sitio: salen sin sufijo, y el
         # registro dice cuál falta.
-        logger.warning("Los estáticos van sin sufijo de versión: %s", exc)
+        logger.warning(
+            "Los estáticos van sin sufijo de versión: %s",
+            exc,
+            extra={"event": "static.version_missing"},
+        )
         return {"version_estaticos": ""}
 
 

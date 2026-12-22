@@ -365,7 +365,10 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
-        "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+        "plain": {
+            "class": "config.logformat.PlainFormatter",
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+        },
         "json": {"()": "config.logformat.JsonFormatter"},
     },
     # Los enlaces del boletín llevan el token en la ruta: se redacta antes de escribir
@@ -427,7 +430,9 @@ if not DEBUG:
     if _weakened:
         # El log aún no está configurado: sale por el manejador de último recurso, a stderr.
         logging.getLogger("config.envguard").warning(
-            "Arranca con defensas apagadas (DJANGO_ALLOW_WEAKENED): %s", ", ".join(_weakened)
+            "Arranca con defensas apagadas (DJANGO_ALLOW_WEAKENED): %s",
+            ", ".join(_weakened),
+            extra={"event": "envguard.weakened"},
         )
 
 # ── Observabilidad: Sentry ────────────────────────────────

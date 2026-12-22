@@ -27,6 +27,7 @@ Sitio del colectivo de poesía Repitentes del Verso: Django 5.2 LTS, htmx, Postg
    - Una garantía de seguridad o de privacidad no se escribe como comentario: se escribe una prueba.
 6. **Errores.**
    - Nada de `except Exception: return` sin registro: lo esperado, `logger.warning`; lo inesperado, `logger.exception`.
+   - Cada `logger.warning`, `error` o `exception` lleva su código en `extra={"event": "<área>.<qué pasó>"}`, registrado con su nivel en `config/events.py`: el texto puede cambiar, el código no.
    - Los controles de privacidad fallan cerrados.
    - Un proceso solo declara éxito cuando lo verificó.
    - Un mensaje de error que escribe el proyecto (un chequeo, un guion, una guarda del CI, el mensaje de una prueba) dice qué falló y dónde, qué protege y cómo se arregla.

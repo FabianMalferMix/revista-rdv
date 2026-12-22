@@ -32,7 +32,11 @@ class Command(BaseCommand):
             try:
                 ok = process_image(pk)
             except Exception:
-                logger.exception("No se pudo procesar la imagen del recurso %s", pk)
+                logger.exception(
+                    "No se pudo procesar la imagen del recurso %s",
+                    pk,
+                    extra={"event": "media.derivatives_failed"},
+                )
                 ok = False
             if not ok:
                 failed.append(pk)
