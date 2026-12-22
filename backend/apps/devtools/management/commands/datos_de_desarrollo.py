@@ -494,7 +494,10 @@ class Command(DevelopmentCommand):
                     ]
         archivos = {}
         for obj in objetos:
-            for campo in obj._meta.get_fields():
+            # Solo los archivos de los campos de PUBLIC_FIELDS, como en la fila: el de un campo
+            # privado no lo nombra la copia y no puede ir al repositorio.
+            for name in sorted(PUBLIC_FIELDS[obj._meta.label]):
+                campo = obj._meta.get_field(name)
                 if isinstance(campo, models.FileField) and getattr(obj, campo.name):
                     archivo = getattr(obj, campo.name)
                     if archivo.storage is not default_storage:
