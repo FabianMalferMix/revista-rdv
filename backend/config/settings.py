@@ -1,6 +1,5 @@
 """Configuración de Django para el proyecto Reseñas."""
 
-import logging
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -44,6 +43,8 @@ SITE_NAME = "Repitentes del Verso"
 INSTALLED_APPS = [
     # El panel de Django, con su sitio propio (config/panel.py).
     "config.apps.PanelAdminConfig",
+    # config misma: avisa al arrancar, con el log ya configurado (config/apps.py).
+    "config.apps.StartupConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -398,6 +399,10 @@ SENTRY_DSN = env_str("SENTRY_DSN")
 # Con DEBUG=0 rechaza arrancar con valores de ejemplo, secretos débiles o defensas
 # apagadas sin autorización. La lógica vive en config.envguard (función pura, probada en
 # tests/config/test_envguard.py) y recibe los mismos valores que usa Django.
+# Las defensas que se apagan con autorización (DJANGO_ALLOW_WEAKENED) quedan en
+# WEAKENED_DEFENSES, y las avisa config.apps.StartupConfig al arrancar: aquí el log todavía no
+# está configurado.
+WEAKENED_DEFENSES = []
 if not DEBUG:
     _effective = {
         "DJANGO_SECRET_KEY": SECRET_KEY,
@@ -426,14 +431,7 @@ if not DEBUG:
             + ", ".join(_problems)
             + "."
         )
-    _weakened = envguard.weakened_defenses(_effective)
-    if _weakened:
-        # El log aún no está configurado: sale por el manejador de último recurso, a stderr.
-        logging.getLogger("config.envguard").warning(
-            "Arranca con defensas apagadas (DJANGO_ALLOW_WEAKENED): %s",
-            ", ".join(_weakened),
-            extra={"event": "envguard.weakened"},
-        )
+    WEAKENED_DEFENSES = envguard.weakened_defenses(_effective)
 
 # ── Observabilidad: Sentry ────────────────────────────────
 # Obligatorio con DEBUG=0 (guard de producción). sentry-sdk habilita por su cuenta las

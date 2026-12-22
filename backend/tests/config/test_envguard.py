@@ -8,6 +8,7 @@ recibe lo mismo que usa Django. Con esos mismos ajustes, la sonda del contenedor
 loopback aunque DJANGO_ALLOWED_HOSTS nombre solo el dominio.
 """
 
+import json
 import os
 import re
 import shlex
@@ -455,8 +456,10 @@ def test_the_ci_production_environment_passes_the_guard():
 
 def test_settings_refuse_a_weakened_defense_unless_authorized():
     """Con los ajustes reales, apagar el límite de peticiones sin autorizarlo detiene el arranque y
-    nombra la variable. Nombrado en DJANGO_ALLOW_WEAKENED, arranca con la defensa apagada y lo deja
-    dicho en la salida de errores: nadie apaga una defensa sin decirlo, ni sin que se vea."""
+    nombra la variable: nadie apaga una defensa sin decirlo. Nombrado en DJANGO_ALLOW_WEAKENED,
+    arranca con la defensa apagada y la anota en WEAKENED_DEFENSES, sin escribir nada mientras se
+    importan los ajustes: ahí el log todavía no está configurado, y el aviso saldría como texto
+    suelto, sin su código. Lo dice al arrancar Django (la prueba que sigue)."""
     env = {**ENTORNOS_CI["build-prod / collectstatic"], "RATELIMIT_ENABLE": "off"}
     refused = _load_settings(env)
     assert refused.returncode != 0
@@ -470,12 +473,68 @@ def test_settings_refuse_a_weakened_defense_unless_authorized():
             "SITE_URL": "https://revista.cl",
             "SITE_ADDRESS": "revista.cl",
         },
-        "s.RATELIMIT_ENABLE, s.ALLOWED_HOSTS",
+        "s.RATELIMIT_ENABLE, s.WEAKENED_DEFENSES, s.ALLOWED_HOSTS",
     )
     assert allowed.returncode == 0, allowed.stderr[-500:]
-    # La defensa queda apagada, como se pidió, y los hosts sin los espacios de la lista.
-    assert allowed.stdout.startswith("False ['revista.cl', 'www.revista.cl'")
-    assert "defensas apagadas" in allowed.stderr
+    # La defensa queda apagada, como se pidió, anotada, y los hosts sin los espacios de la lista.
+    assert allowed.stdout.startswith(
+        "False ['RATELIMIT_ENABLE', 'SENTRY_DSN'] ['revista.cl', 'www.revista.cl'"
+    ), allowed.stdout
+    assert allowed.stderr == "", (
+        "importar config.settings escribió en la salida de errores. Ahí el log todavía no está "
+        "configurado: lo que se registre sale como texto suelto, sin su código. El aviso de las "
+        "defensas apagadas va en el ready() de config.apps.StartupConfig, no en los ajustes:\n"
+        + allowed.stderr[-500:]
+    )
+
+
+DJANGO_STARTS = "import django; django.setup()"
+
+
+def test_a_weakened_defense_is_told_with_its_code_when_django_starts():
+    """Una alerta que busque envguard.weakened tiene que ver a producción arrancando con defensas
+    apagadas en cualquier proceso, no solo en gunicorn: al arrancar Django, el aviso sale una vez,
+    en JSON, con su código, y nombra lo que se apagó. Control: con todo encendido, no sale."""
+    production = {
+        **ENTORNOS_CI["build-prod / collectstatic"],
+        "DJANGO_SETTINGS_MODULE": "config.settings",
+    }
+    weakened = _python(
+        {
+            **production,
+            "RATELIMIT_ENABLE": "off",
+            "DJANGO_ALLOW_WEAKENED": "RATELIMIT_ENABLE,SENTRY_DSN",
+        },
+        DJANGO_STARTS,
+    )
+    assert weakened.returncode == 0, weakened.stderr[-500:]
+    notices = [line for line in weakened.stderr.splitlines() if "defensas apagadas" in line]
+    assert len(notices) == 1, (
+        "el aviso de las defensas apagadas debe salir una vez por proceso, y salió "
+        f"{len(notices)}: {notices}. Si una de las líneas es texto suelto, alguien lo volvió a "
+        "registrar mientras se importan los ajustes: va en config.apps.StartupConfig.ready()."
+    )
+    try:
+        notice = json.loads(notices[0])
+    except ValueError:
+        pytest.fail(
+            f"el aviso salió como texto, sin su código, y no como la línea JSON de producción: "
+            f"{notices[0]!r}. Se registró antes de que Django configurara el log."
+        )
+    assert notice["event"] == "envguard.weakened", notice
+    assert notice["level"] == "WARNING", notice
+    assert "RATELIMIT_ENABLE, SENTRY_DSN" in notice["message"], notice
+
+    calm = _python(
+        {
+            **production,
+            "DJANGO_ALLOW_WEAKENED": "",
+            "SENTRY_DSN": "https://public@sentry.example.org/1",
+        },
+        DJANGO_STARTS,
+    )
+    assert calm.returncode == 0, calm.stderr[-500:]
+    assert "defensas apagadas" not in calm.stderr, calm.stderr[-500:]
 
 
 def test_settings_name_the_variable_of_an_unknown_boolean():
