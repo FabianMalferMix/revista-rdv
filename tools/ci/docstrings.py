@@ -16,6 +16,11 @@ suma pruebas sin docstring, la comprobación falla y dice dónde están. Si rest
 que el PR baje la línea base con --update y no quede margen para volver a subir. --update nunca la
 sube.
 
+Los archivos de tools/ci/docstrings_guarantees.txt guardan una garantía de seguridad, de privacidad
+o de lo no publicado, que la regla 5 escribe como prueba y no como comentario. En ellos no hay
+línea base: toda prueba sin docstring falla, aunque la línea base la admita, y también falla que la
+lista nombre un archivo que ya no está.
+
 Sale con 0 si todo está en su línea base, con 1 si no, y con 2 si no pudo contar.
 """
 
@@ -30,6 +35,7 @@ from annotations import annotation, in_ci
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name("docstrings_baseline.json")
+GUARANTEES = Path(__file__).with_name("docstrings_guarantees.txt")
 TESTS = "backend/tests"
 EXAMPLE = '''\
     def test_a_draft_is_not_in_the_feed(client):
@@ -47,6 +53,83 @@ def annotate(path, line, name, count, allowed):
             "python3 tools/ci/docstrings.py."
         )
         print(annotation(message, file=path, line=line, title="Prueba sin docstring"))
+
+
+def annotate_guarantee(path, line, name, guarantees_name):
+    """En el CI, la anotación de una prueba sin docstring de un archivo de garantías, junto a su
+    línea."""
+    if in_ci():
+        message = (
+            f"{name} guarda una garantía de seguridad, de privacidad o de lo no publicado, y no "
+            f"dice en su docstring qué protege. Los archivos de {guarantees_name} no tienen línea "
+            "base. Escríbele, como primera línea, una o dos frases: qué protege, de quién y qué "
+            "pasaría si se rompiera.\nEn local lo repite python3 tools/ci/docstrings.py."
+        )
+        print(annotation(message, file=path, line=line, title="Garantía sin docstring"))
+
+
+def guarantee_files():
+    """[(línea, archivo)] de tools/ci/docstrings_guarantees.txt, sin comentarios ni líneas en
+    blanco; None si la lista no está."""
+    try:
+        text = GUARANTEES.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    return [
+        (number, path)
+        for number, raw in enumerate(text.splitlines(), start=1)
+        if (path := raw.split("#", 1)[0].strip())
+    ]
+
+
+def guarantees_fail(guarantees, files, missing, guarantees_name):
+    """Escribe lo que falla en los archivos de garantías, los que ya no están y sus pruebas sin
+    docstring, y dice si algo falló."""
+    gone = [(number, path) for number, path in guarantees if path not in files]
+    if gone:
+        print(
+            f"{guarantees_name} nombra archivos de prueba que no están en {TESTS}: la garantía que "
+            "guardaban quedaría sin vigilar.\n"
+        )
+        for number, path in gone:
+            print(f"  {guarantees_name}:{number}: {path}")
+            if in_ci():
+                message = (
+                    f"{path} no está en {TESTS}. Si se renombró, cambia la línea por el nombre "
+                    "nuevo; si se borró, quita la línea y di en el PR dónde quedó su garantía.\nEn "
+                    "local lo repite python3 tools/ci/docstrings.py."
+                )
+                print(
+                    annotation(
+                        message, file=guarantees_name, line=number, title="Garantía que no está"
+                    )
+                )
+        print(
+            "\nSi se renombró, cambia su línea por el nombre nuevo. Si se borró, quita la línea y "
+            "di en el PR dónde quedó la garantía que guardaba.\n"
+        )
+    bare = {path: missing[path] for _, path in guarantees if path in missing}
+    if bare:
+        print(
+            "Pruebas sin docstring en archivos que guardan una garantía de seguridad, de "
+            "privacidad o de lo no publicado. La regla 5 de CLAUDE.md escribe esas garantías como "
+            "pruebas, y su prueba es el único lugar donde quedan escritas: cada una dice qué "
+            f"protege. Los archivos de {guarantees_name} no tienen línea base.\n"
+        )
+        for path, found in sorted(bare.items()):
+            print(
+                f"{path}: {len(found)} sin docstring (es un archivo de garantías: no admite ninguna)"
+            )
+            for line, name in found:
+                print(f"  {path}:{line}: {name}")
+                annotate_guarantee(path, line, name, guarantees_name)
+        print(
+            "\nEscribe en cada una, como primera línea, una o dos frases: qué protege, de quién y "
+            f"qué pasaría si se rompiera. Por ejemplo:\n{EXAMPLE}\n\nSacar el archivo de "
+            f"{guarantees_name} afloja esta guarda: si de verdad no guarda una garantía, el PR "
+            "dice por qué, y antes se le pregunta al dueño."
+        )
+    return bool(gone or bare)
 
 
 class CannotCount(Exception):
@@ -104,12 +187,25 @@ def main(argv=None):
     parser.add_argument("--update", action="store_true", help="baja la línea base")
     args = parser.parse_args(argv)
     try:
-        missing = {path: found for path in listed_files() if (found := undocumented(path))}
+        files = listed_files()
+        missing = {path: found for path in files if (found := undocumented(path))}
     except CannotCount as problem:
         print(f"No se pudieron contar las pruebas sin docstring: {problem}")
         return 2
     current = {path: len(found) for path, found in missing.items()}
     baseline_name = BASELINE.relative_to(ROOT).as_posix()
+    guarantees_name = GUARANTEES.relative_to(ROOT).as_posix()
+    guarantees = guarantee_files()
+    if guarantees is None:
+        print(
+            f"Falta {guarantees_name}, la lista de los archivos de prueba que guardan una garantía "
+            "de seguridad, de privacidad o de lo no publicado: sin ella, esta guarda no sabe en "
+            "cuáles exigir todos los docstrings. Recupérala de git (`git checkout -- "
+            f"{guarantees_name}`)."
+        )
+        return 1
+    if guarantees_fail(guarantees, set(files), missing, guarantees_name):
+        return 1
     if BASELINE.exists():
         baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
     elif args.update:

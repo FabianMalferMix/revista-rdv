@@ -13,6 +13,8 @@ import pytest
 from tests.repo_root import load
 
 FILE = "backend/tests/site/test_portada.py"
+GUARANTEE = "backend/tests/content/test_permissions.py"
+LISTED = f"# Seguridad\n{GUARANTEE}\n"
 DOCUMENTED = '''\
 def test_the_cover_shows_the_latest_issue(client):
     """La portada enseña el último número: si no, nadie vería lo nuevo."""
@@ -31,21 +33,24 @@ def test_the_cover_links_to_the_catalogue(client):
 
 @pytest.fixture
 def guard(tmp_path, monkeypatch):
-    """`guard(archivos, línea_base, *opciones)`: la guarda sobre un árbol con esos archivos, que son
-    los que lista git, y esa línea base (None: sin archivo). Devuelve con qué código sale;
-    `guard.baseline()` da la línea base que quedó."""
+    """`guard(archivos, línea_base, *opciones, guarantees="")`: la guarda sobre un árbol con esos
+    archivos, que son los que lista git, esa línea base y esa lista de archivos de garantías (None:
+    no se escribe). Devuelve con qué código sale; `guard.baseline()` da la línea base que quedó."""
     module = load("tools/ci/docstrings.py")
     monkeypatch.setattr(module, "ROOT", tmp_path)
     monkeypatch.setattr(module, "BASELINE", tmp_path / "tools/ci/docstrings_baseline.json")
+    monkeypatch.setattr(module, "GUARANTEES", tmp_path / "tools/ci/docstrings_guarantees.txt")
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     module.BASELINE.parent.mkdir(parents=True)
 
-    def run(files, baseline, *options):
+    def run(files, baseline, *options, guarantees=""):
         for name, text in files.items():
             (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / name).write_text(text, encoding="utf-8")
         if baseline is not None:
             module.BASELINE.write_text(json.dumps(baseline), encoding="utf-8")
+        if guarantees is not None:
+            module.GUARANTEES.write_text(guarantees, encoding="utf-8")
         listing = SimpleNamespace(stdout="\0".join(files).encode())
         fake = SimpleNamespace(
             run=lambda *a, **k: listing, CalledProcessError=subprocess.CalledProcessError
@@ -183,3 +188,54 @@ def test_a_file_python_cannot_read_stops_the_count(guard, capsys):
     assert guard({FILE: "def test_broken(:\n    pass\n"}, {}) == 2
     out = capsys.readouterr().out
     assert f"{FILE}:1: Python no puede leerlo" in out
+
+
+def test_a_guarantee_without_a_docstring_fails_even_if_the_baseline_admits_it(guard, capsys):
+    """La prueba de una garantía de seguridad, de privacidad o de lo no publicado es el único lugar
+    donde queda escrita: en su archivo no vale la línea base, ni una subida a mano."""
+    files = {GUARANTEE: UNDOCUMENTED}
+    assert guard(files, {GUARANTEE: 1}, guarantees=LISTED) == 1
+    out = capsys.readouterr().out
+    assert f"{GUARANTEE}: 1 sin docstring (es un archivo de garantías: no admite ninguna)" in out
+    assert f"{GUARANTEE}:1: test_the_cover_links_to_the_catalogue" in out
+    assert "antes se le pregunta al dueño" in out
+    # Controles: fuera de la lista, el mismo archivo cabe en su línea base; en ella, con su
+    # docstring, pasa.
+    assert guard(files, {GUARANTEE: 1}) == 0
+    assert guard({GUARANTEE: NOW_DOCUMENTED}, {}, guarantees=LISTED) == 0
+
+
+def test_in_the_ci_a_guarantee_without_a_docstring_is_an_annotation_on_its_line(
+    guard, capsys, monkeypatch
+):
+    """GitHub la enseña junto a la línea, y dice que en ese archivo no hay línea base."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert guard({GUARANTEE: UNDOCUMENTED}, {}, guarantees=LISTED) == 1
+    annotations = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::")]
+    assert annotations == [
+        f"::error file={GUARANTEE},line=1,title=Garantía sin docstring::test_the_cover_links_to_"
+        "the_catalogue guarda una garantía de seguridad, de privacidad o de lo no publicado, y no "
+        "dice en su docstring qué protege. Los archivos de tools/ci/docstrings_guarantees.txt no "
+        "tienen línea base. Escríbele, como primera línea, una o dos frases: qué protege, de quién "
+        "y qué pasaría si se rompiera.%0AEn local lo repite python3 tools/ci/docstrings.py."
+    ]
+
+
+def test_a_listed_guarantee_that_is_gone_fails(guard, capsys):
+    """Si el archivo de una garantía se renombra o se borra y la lista no se entera, la garantía
+    queda sin vigilar."""
+    assert guard({FILE: DOCUMENTED}, {}, guarantees=LISTED) == 1
+    out = capsys.readouterr().out
+    assert f"tools/ci/docstrings_guarantees.txt:2: {GUARANTEE}" in out
+    assert "di en el PR dónde quedó la garantía que guardaba" in out
+    # Control: con el archivo en su sitio, pasa.
+    assert guard({FILE: DOCUMENTED, GUARANTEE: NOW_DOCUMENTED}, {}, guarantees=LISTED) == 0
+
+
+def test_without_the_list_of_guarantees_the_guard_fails(guard, capsys):
+    """Borrar la lista no puede servir para que las garantías vuelvan a la línea base sin que se
+    vea."""
+    assert guard({FILE: DOCUMENTED}, {}, guarantees=None) == 1
+    assert "Falta tools/ci/docstrings_guarantees.txt" in capsys.readouterr().out
+    # Control: con la lista, aunque no nombre ningún archivo, pasa.
+    assert guard({FILE: DOCUMENTED}, {}) == 0

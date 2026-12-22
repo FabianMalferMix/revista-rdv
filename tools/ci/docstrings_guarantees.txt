@@ -1,0 +1,55 @@
+# Los archivos de prueba que guardan una garantía de seguridad, de privacidad o de lo no
+# publicado. La regla 5 escribe esas garantías como pruebas, y no como comentarios: su prueba es
+# el único lugar donde quedan escritas. Por eso tools/ci/docstrings.py exige que todas las
+# pruebas de estos archivos digan en su docstring qué protegen, sin línea base.
+#
+# Un archivo nuevo que guarda una garantía se suma aquí, en su grupo. Sacar uno afloja esa
+# guarda: el PR dice por qué, y antes se le pregunta al dueño.
+
+# Seguridad: quién puede hacer qué, lo que entra desde fuera y lo que el sitio sirve.
+backend/tests/config/test_antiabuse.py
+backend/tests/config/test_envguard.py
+backend/tests/config/test_security_csp.py
+backend/tests/config/test_remote_fetch.py
+backend/tests/config/test_http_methods.py
+backend/tests/config/test_media_aislado.py
+backend/tests/config/test_error_visibility.py
+backend/tests/media/test_security_uploads.py
+backend/tests/media/test_upload_limits.py
+backend/tests/media/test_protected_deletion.py
+backend/tests/people/test_roles.py
+backend/tests/people/test_admin_hardening.py
+backend/tests/content/test_permissions.py
+backend/tests/content/test_django_permissions.py
+backend/tests/content/test_admin_acciones_por_rol.py
+backend/tests/content/test_legal_pages_protected.py
+backend/tests/content/test_sanitize_hardening.py
+backend/tests/content/test_authored_html.py
+backend/tests/site/test_search_hardening.py
+backend/tests/infra/test_image_pinning.py
+backend/tests/infra/test_vendored_assets.py
+backend/tests/infra/test_banned_imports.py
+
+# Lo no publicado no se ve.
+backend/tests/config/test_published_querysets.py
+backend/tests/config/test_team_preview.py
+backend/tests/media/test_unpublished_files.py
+backend/tests/content/test_poem_recording_visibility.py
+backend/tests/site/test_visibility_matrix.py
+backend/tests/site/test_feed_isolation.py
+
+# Privacidad: lo que sale del sistema y el consentimiento.
+backend/tests/config/test_sentry_redaction.py
+backend/tests/config/test_log_redaccion_extra.py
+backend/tests/config/test_logging_pipeline.py
+backend/tests/config/test_smtp_rejection_log.py
+backend/tests/infra/test_caddy_redaction.py
+backend/tests/media/test_embed_consent.py
+backend/tests/community/test_newsletter.py
+backend/tests/community/test_newsletter_consent.py
+backend/tests/community/test_panel_consent.py
+backend/tests/community/test_subscriber_lifecycle.py
+backend/tests/submissions/test_retention.py
+backend/tests/submissions/test_purge_clock.py
+backend/tests/submissions/test_submission_file.py
+backend/tests/devtools/test_datos_de_desarrollo.py
