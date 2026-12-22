@@ -38,8 +38,6 @@ window.tinymce?.addI18n("es", {
   "Close": "Cerrar",
   "The URL you entered seems to be an email address. Do you want to add the required mailto: prefix?":
     "Parece un correo. ¿Añadirle «mailto:» al principio, para que el enlace funcione?",
-  "The URL you entered seems to be an external link. Do you want to add the required https:// prefix?":
-    "Parece la dirección de otro sitio. ¿Añadirle «https://» al principio, para que el enlace funcione?",
   "Yes": "Sí",
   "No": "No",
 
@@ -48,7 +46,8 @@ window.tinymce?.addI18n("es", {
   "Remove link": "Quitar el enlace",
   "Open link": "Abrir el enlace",
 
-  // El aviso al soltar un archivo en el editor.
+  // Los avisos al soltar un archivo y al pegar una foto. El segundo es de richtext_init.js.
   "Dropped file type is not supported":
     "Aquí no se puede soltar un archivo. Las fotos se suben en Recursos.",
+  "Pasted photos are not supported": "Las fotos no se pueden pegar aquí: se suben en Recursos.",
 });

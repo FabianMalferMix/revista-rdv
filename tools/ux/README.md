@@ -134,10 +134,21 @@ guiones ejecutándose de verdad. Comprueba que:
 - en el panel, el cuadro del enlace pide solo lo que el enlace guarda (la dirección, el texto y lo
   que sale al pasar el ratón), y no sugiere los títulos del texto, que se publican sin el `id` al que
   apuntaría el enlace;
-- en el panel, el editor habla castellano. Recorre sus botones, su pie, el cuadro del enlace y las
-  dos preguntas que hace, el menú del botón derecho y el aviso al soltar un archivo: cada texto que
-  se ve o lee un lector de pantalla está en `backend/static/admin/richtext_es.js`, y ahí no sobra
-  ninguno. Falla si una versión nueva de TinyMCE añade, cambia o deja de usar uno;
+- en el panel, a la dirección de un enlace escrita sin «https://» (`ejemplo.cl/poema`), el editor se
+  lo pone sin preguntar. Las del sitio (`/textos/`) y las que ya dicen cómo se abren (`mailto:…`)
+  quedan como estaban;
+- en el panel, una foto que se suelta o se pega en un texto no entra, y el editor avisa de que se
+  suben en Recursos. El texto que venía con ella sí entra, y una imagen copiada de una página,
+  también, sin aviso;
+- en el panel, el corrector del navegador revisa lo que se escribe en el editor si el español está
+  entre los idiomas del navegador, aunque no sea el primero, y sin él queda apagado. El botón derecho
+  sobre el texto abre el menú del navegador, donde están sus sugerencias, y sobre un enlace, el del
+  editor;
+- en el panel, el editor habla castellano. Recorre sus botones, su pie, el cuadro del enlace y lo que
+  pregunta si la dirección es un correo, el menú del botón derecho y los avisos al soltar un archivo
+  y al pegar una foto: cada texto que se ve o lee un lector de pantalla está en
+  `backend/static/admin/richtext_es.js`, y ahí no sobra ninguno. Falla si una versión nueva de
+  TinyMCE añade, cambia o deja de usar uno;
 - en el panel, cada lista cabe en su caja, sin desplazar la tabla a lo ancho: a 951 px, con el menú
   cerrado de inicio y el filtro arriba, y a 1440, con el menú abierto de inicio y el filtro al lado.
   Parte en dos líneas los títulos de sus columnas y sus fechas solo si sin partirlos no cabe, y

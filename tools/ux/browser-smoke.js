@@ -188,6 +188,45 @@ async function openLinkDialog(page) {
 // Pulsa el botón principal del cuadro o de la pregunta que está delante.
 const accept = (page) => page.locator('.tox-dialog__footer button').last().click();
 
+// Espera a que no quede ningún cuadro ni ninguna pregunta delante del editor.
+const dialogsClosed = (page) => until(async () => !(await page.locator('.tox-dialog').count()), 3000);
+
+// El enlace del texto como lo enviaría el formulario: la dirección, el texto y lo que sale al pasar
+// el ratón.
+const savedLink = (page) =>
+  page.evaluate(() => {
+    window.tinymce.get('id_body').save();
+    const sent = new DOMParser().parseFromString(document.getElementById('id_body').value, 'text/html');
+    const link = sent.querySelector('a');
+    return [link.getAttribute('href'), link.textContent, link.getAttribute('title')];
+  });
+
+// Suelta un archivo sobre lo que señala `locator`.
+const dropFile = (locator, name, type) =>
+  locator.evaluate((target, file) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['x'], file.name, { type: file.type }));
+    for (const kind of ['dragover', 'drop']) {
+      target.dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer }));
+    }
+  }, { name, type });
+
+// Copia `contents`, lo que lleva cada tipo («text/html», «image/png»), y lo pega con Ctrl+V al final
+// del texto. Va por el portapapeles del navegador: una foto sola la pega el navegador, y con un
+// evento armado aquí no lo haría.
+async function paste(page, contents) {
+  await page.context().grantPermissions(['clipboard-write'], { origin: ORIGIN });
+  const copied = Object.entries(contents).map(([type, content]) => [type, Buffer.from(content).toString('base64')]);
+  await page.evaluate(async (entries) => {
+    const bytes = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const item = entries.map(([type, base64]) => [type, new Blob([bytes(base64)], { type })]);
+    await navigator.clipboard.write([new ClipboardItem(Object.fromEntries(item))]);
+  }, copied);
+  await page.frameLocator('iframe.tox-edit-area__iframe').locator('body').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Control+v');
+}
+
 // En la página: los textos que enseña el editor del panel y los que lee un lector de pantalla
 // (TinyMCE lo pinta todo dentro de `.tox`). Quedan fuera las etiquetas HTML del pie, los atajos de
 // teclado, los botones «H2» y «H3» y el nombre de la zona de los avisos («Notifications»), que
@@ -1961,7 +2000,7 @@ const CHECKS = [
       await openEditor(page);
       await writeLink(page);
       const fields = await openLinkDialog(page);
-      const typed = ['www.ejemplo.cl/poema', 'el texto del enlace', 'lo que sale al pasar el ratón'];
+      const typed = ['https://ejemplo.cl/poema', 'el texto del enlace', 'lo que sale al pasar el ratón'];
       expect(
         (await fields.count()) === typed.length,
         `el cuadro del enlace pide ${await fields.count()} cosas, y el enlace guarda ${typed.length}`
@@ -1973,24 +2012,135 @@ const CHECKS = [
       expect(!(await page.locator('.tox-menu').count()), 'al escribir la dirección, el cuadro sugiere los títulos del texto');
       for (const [index, text] of typed.entries()) await fields.nth(index).fill(text);
       await accept(page);
-      // A la dirección que empieza por «www.» le falta el protocolo: el editor pregunta si se lo pone.
-      await page.locator('.tox-confirm-dialog').waitFor();
-      await accept(page);
-      await page.locator('.tox-dialog').first().waitFor({ state: 'detached' });
-      const saved = await page.evaluate(() => {
-        window.tinymce.get('id_body').save();
-        const sent = new DOMParser().parseFromString(document.getElementById('id_body').value, 'text/html');
-        const link = sent.querySelector('a');
-        return [link.getAttribute('href'), link.textContent, link.getAttribute('title')];
-      });
+      expect(await dialogsClosed(page), 'el cuadro del enlace no se cierra al aceptarlo');
+      const saved = await savedLink(page);
       expect(
-        saved.join(' · ') === `https://${typed.join(' · ')}`,
+        saved.join(' · ') === typed.join(' · '),
         `el enlace guardaría «${saved.join(' · ')}», y en el cuadro se escribió «${typed.join(' · ')}»`
       );
     },
   },
   {
-    name: 'En el panel, el editor habla castellano: los botones, el pie, el cuadro del enlace y sus preguntas, el menú del botón derecho y el aviso al soltar un archivo',
+    name: 'En el panel, a la dirección de un enlace que empieza por un dominio y no dice «https://», el editor se lo pone sin preguntar; las del sitio y las que ya dicen cómo se abren quedan como estaban',
+    widths: [951],
+    async run({ page }) {
+      // Lo que se escribe en el editor no se guarda.
+      await openEditor(page);
+      const wrong = [];
+      for (const [address, expected] of [
+        ['ejemplo.cl/poema', 'https://ejemplo.cl/poema'],
+        // Copiadas con los espacios de los lados.
+        [' www.ejemplo.cl ', 'https://www.ejemplo.cl'],
+        [' http://ejemplo.cl/poema ', 'http://ejemplo.cl/poema'],
+        [' mailto:revista@ejemplo.cl ', 'mailto:revista@ejemplo.cl'],
+        ['/textos/', '/textos/'],
+        ['textos/', '/textos/'],
+        ['../textos/', '/textos/'],
+        ['/media/poema.pdf', '/media/poema.pdf'],
+        ['?tema=cuerpo.y.voz', '/?tema=cuerpo.y.voz'],
+        ['#nota.1', '#nota.1'],
+      ]) {
+        await writeLink(page);
+        const fields = await openLinkDialog(page);
+        await fields.first().fill(address);
+        await accept(page);
+        expect(await dialogsClosed(page), `con la dirección «${address}», el editor pregunta algo`);
+        const [saved] = await savedLink(page);
+        if (saved !== expected) wrong.push(`«${address}» quedaría en «${saved}», y no en «${expected}»`);
+      }
+      expect(!wrong.length, wrong.join(' · '));
+    },
+  },
+  {
+    name: 'En el panel, una foto soltada o pegada en un texto no entra, y el editor dice dónde se suben; entran el texto que venía con ella y la imagen copiada de una página',
+    widths: [951],
+    async run({ page }) {
+      // Lo que se escribe en el editor no se guarda.
+      await openEditor(page);
+      const body = page.frameLocator('iframe.tox-edit-area__iframe').locator('body');
+      const photo = `<img src="data:image/png;base64,${PIXEL.toString('base64')}" alt="">`;
+      const image = `<img src="${ORIGIN}/static/admin/img/icon-yes.svg" alt="">`;
+      const look = () =>
+        page.evaluate(() => {
+          const written = window.tinymce.get('id_body').getBody();
+          const images = written.querySelectorAll('img').length;
+          const notices = [...document.querySelectorAll('.tox-notification')].map((notice) => notice.innerText.trim());
+          return `«${written.innerText.replace(/\s+/g, ' ').trim()}» con ${images} imágenes; aviso: ${notices.join(' ') || 'ninguno'}`;
+        });
+      const wrong = [];
+      for (const [what, act, expected] of [
+        ['soltar una foto', () => dropFile(body, 'foto.png', 'image/png'), /^«Uno\.» con 0 .*Recursos/],
+        ['pegar una captura', () => paste(page, { 'image/png': PIXEL }), /^«Uno\.» con 0 .*Recursos/],
+        [
+          'pegar un texto con una foto',
+          () => paste(page, { 'text/html': `<p>Dos.</p><p>${photo}</p>` }),
+          /^«Uno\. Dos\.» con 0 .*Recursos/,
+        ],
+        ['pegar una imagen de una página', () => paste(page, { 'text/html': image }), /^«Uno\.» con 1 .*ninguno$/],
+        ['pegar un texto', () => paste(page, { 'text/plain': ' Dos.' }), /^«Uno\. Dos\.» con 0 .*ninguno$/],
+      ]) {
+        await page.evaluate(() => {
+          const editor = window.tinymce.get('id_body');
+          [...editor.notificationManager.getNotifications()].forEach((notice) => notice.close());
+          editor.setContent('<p>Uno.</p>');
+        });
+        await page.locator('.tox-notification').waitFor({ state: 'detached' });
+        await act();
+        // Lo que llega tarde también cuenta: se mira otra vez cuando ya no debería cambiar nada.
+        await until(async () => expected.test(await look()), 3000);
+        await page.waitForTimeout(300);
+        const seen = await look();
+        if (!expected.test(seen)) wrong.push(`al ${what} tras «Uno.», queda ${seen}`);
+      }
+      expect(!wrong.length, wrong.join(' · '));
+    },
+  },
+  {
+    name: 'En el panel, con el español entre los idiomas del navegador, su corrector revisa lo que se escribe en el editor; el botón derecho abre el menú del navegador, con sus sugerencias, y sobre un enlace, el del editor',
+    widths: [951],
+    async run({ context, page }, width) {
+      const read = async (tab) => {
+        await openEditor(tab);
+        return tab.evaluate(() => {
+          const body = window.tinymce.get('id_body').getBody();
+          return { checked: body.spellcheck, lang: body.ownerDocument.documentElement.lang };
+        });
+      };
+      // La pestaña de la prueba abre en inglés: con los diccionarios de ese navegador, el corrector
+      // subrayaría casi todo.
+      expect(!(await read(page)).checked, 'en un navegador sin español, el corrector del editor queda encendido');
+      const spanish = await context.browser().newContext(WINDOWS[width]);
+      try {
+        // Como al añadir el español en los ajustes de un navegador en inglés: queda el último.
+        await spanish.addInitScript(() =>
+          Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en', 'es'] })
+        );
+        const { checked, lang } = await read(await spanish.newPage());
+        expect(checked, 'en un navegador con español, el corrector del editor queda apagado');
+        expect(lang === 'es', `el documento donde se escribe el texto dice que está en «${lang}»`);
+      } finally {
+        await spanish.close();
+      }
+      // El menú del navegador no se puede ver desde aquí: sale si el editor no evita el evento.
+      await writeLink(page);
+      await page.evaluate(() => {
+        window.menus = [];
+        window.tinymce.get('id_body').getWin().addEventListener('contextmenu', (event) =>
+          window.menus.push(event.defaultPrevented ? 'el del editor' : 'el del navegador')
+        );
+      });
+      for (const selector of ['h2', 'a']) {
+        await page.frameLocator('iframe.tox-edit-area__iframe').locator(selector).first().click({ button: 'right' });
+      }
+      const menus = await page.evaluate(() => window.menus.join(' y '));
+      expect(
+        menus === 'el del navegador y el del editor',
+        `el botón derecho sobre un título y sobre un enlace abre, por orden, ${menus || 'ninguno'}`
+      );
+    },
+  },
+  {
+    name: 'En el panel, el editor habla castellano: los botones, el pie, el cuadro del enlace y su pregunta, el menú del botón derecho y los avisos al soltar un archivo y al pegar una foto',
     widths: [951],
     async run({ page }) {
       // Lo que se escribe en el editor no se guarda.
@@ -2015,29 +2165,23 @@ const CHECKS = [
       await page.locator('.tox-toolbar__primary [aria-expanded]').waitFor();
       await listen();
       await page.setViewportSize(WINDOWS[951].viewport);
-      // El cuadro del enlace y lo que pregunta si a la dirección le falta el principio.
-      for (const address of ['www.ejemplo.cl', 'revista@ejemplo.cl']) {
-        const fields = await openLinkDialog(page);
-        await fields.first().fill(address);
-        await listen();
-        await accept(page);
-        await page.locator('.tox-confirm-dialog').waitFor();
-        await listen();
-        await accept(page);
-        await page.locator('.tox-dialog').first().waitFor({ state: 'detached' });
-      }
+      // El cuadro del enlace y lo que pregunta si la dirección es un correo.
+      const fields = await openLinkDialog(page);
+      await fields.first().fill('revista@ejemplo.cl');
+      await listen();
+      await accept(page);
+      await page.locator('.tox-confirm-dialog').waitFor();
+      await listen();
+      await accept(page);
+      expect(await dialogsClosed(page), 'el cuadro del enlace no se cierra tras responder la pregunta');
       await link.click({ button: 'right' });
       await page.locator('.tox-menu').waitFor();
       await listen();
       await page.keyboard.press('Escape');
-      await page.locator('.tox-toolbar__primary').evaluate((toolbar) => {
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(new File(['x'], 'poema.pdf', { type: 'application/pdf' }));
-        for (const type of ['dragover', 'drop']) {
-          toolbar.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
-        }
-      });
+      await dropFile(page.locator('.tox-toolbar__primary'), 'poema.pdf', 'application/pdf');
       await page.locator('.tox-notification').waitFor();
+      await paste(page, { 'image/png': PIXEL });
+      await page.locator('.tox-notification').nth(1).waitFor();
       await listen();
 
       // Lo que dice el editor es lo que hay en richtext_es.js, en los dos sentidos: un texto que
