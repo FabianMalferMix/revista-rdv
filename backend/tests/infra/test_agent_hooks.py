@@ -153,6 +153,19 @@ with open(os.environ["CHECKS_CORRIDAS"], "a", encoding="utf-8") as log:
 if Path("docker-apagado").exists():
     print("No se comprobó nada: Docker no contesta (Cannot connect to the Docker daemon).")
     sys.exit(2)
+if Path("sin-comprobar").exists():
+    # Como el resumen de verdad: cada corrida tarda otro tiempo y deja sus registros en otra
+    # carpeta, y las partes que no pudo comprobar van en su línea.
+    parts = Path("sin-comprobar").read_text(encoding="utf-8").strip()
+    folder = f"/tmp/registros/{os.getpid()}"
+    print(f"Resumen, en {os.getpid() % 60} s. El registro de cada parte está en {folder}/.")
+    print(f"  sin comprobar: {parts}")
+    for part in parts.split(", "):
+        print()
+        print(f"{part}, sin comprobar (job hygiene del CI).")
+        print(f"  Por qué, de {folder}/{part}.log:")
+        print("    falta tools/ux/node_modules: enlaza el del árbol principal.")
+    sys.exit(2)
 guard = subprocess.run(
     [sys.executable, "tools/ci/decision_refs.py"], capture_output=True, text=True
 )
@@ -244,3 +257,42 @@ def test_without_docker_it_lets_the_turn_end_and_says_so(tmp_path):
     message = json.loads(result.stdout)["systemMessage"]
     assert "no pudo correr `python3 tools/ci/checks.py --fast`" in message
     assert "Docker no contesta" in message
+
+
+@needs_git
+def test_what_it_could_not_check_is_told_once_until_it_changes(tmp_path):
+    """Un «sin comprobar» que sale igual al final de cada turno se deja de leer: se dice la
+    primera vez, con el arreglo que trae el resumen, y otra vez solo si cambia lo que no se pudo
+    comprobar o si vuelve a pasar después de una corrida en verde."""
+    repository = a_repository(tmp_path / "repo")
+    write(repository / "backend" / "config" / "texto.py", "TEXTO = 2\n")
+    write(repository / "sin-comprobar", "eslint\n")
+
+    def told():
+        result = hook("before_stop.py", stopping(repository), tmp_path)
+        assert result.returncode == 0, f"un «sin comprobar» no deja de terminar: {result.stderr}"
+        return json.loads(result.stdout)["systemMessage"] if result.stdout else ""
+
+    first = told()
+    assert "sin comprobar: eslint" in first, first
+    assert "enlaza el del árbol principal" in first, (
+        "el aviso perdió el arreglo que trae el resumen de checks.py: sin él, la persona no sabe "
+        "qué hacer. El aviso debe llevar el resumen entero."
+    )
+    assert "No lo repetirá" in first, first
+    assert told() == "", (
+        "el mismo «sin comprobar» se volvió a decir en el turno siguiente. La huella que recuerda "
+        "before_stop.py debe quedarse con el árbol y las partes, sin el tiempo ni la carpeta de los "
+        "registros, que cambian en cada corrida."
+    )
+    # Control: si cambia lo que no se pudo comprobar, se dice.
+    write(repository / "sin-comprobar", "eslint, pruebas\n")
+    assert "sin comprobar: eslint, pruebas" in told(), "un motivo nuevo de «sin comprobar» se calló"
+    # Control: tras una corrida en verde, el mismo motivo, el último que se dijo, se vuelve a decir.
+    (repository / "sin-comprobar").unlink()
+    assert told() == "", "una corrida en verde no dice nada"
+    write(repository / "sin-comprobar", "eslint, pruebas\n")
+    assert "sin comprobar: eslint, pruebas" in told(), (
+        "después de una corrida en verde, el mismo «sin comprobar» se calló: el hook debe olvidar "
+        "la huella cuando todo se vuelve a comprobar."
+    )
