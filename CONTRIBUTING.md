@@ -109,6 +109,11 @@ imagen (`resenas-app:dev` en desarrollo): al reconstruirla se actualizan los cua
 Commitea el `.in` y el `.txt` juntos. Dependabot recompila estos lockfiles
 automáticamente (Django se mantiene en la línea 5.2 LTS).
 
+Una dependencia que llega con otra no va en los `.in`. Se reconoce porque, en el lockfile, su
+«# via» nombra otro paquete: sqlparse, por ejemplo, llega con Django. Para subirla, por ejemplo
+porque pip-audit marca la versión fijada, se añade `-P paquete==versión` a las dos órdenes, y solo
+cambia esa línea de cada lockfile.
+
 ## pre-commit
 
 ```bash

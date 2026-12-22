@@ -145,11 +145,13 @@ def main():
         report(
             f"pip-audit encontró avisos de seguridad en lo que fija {relative(LOCKFILE)} (arriba, "
             "cada paquete con su aviso y la versión que lo corrige). Sube cada paquete a una "
-            "versión corregida en backend/requirements.in o backend/requirements-dev.in, y "
-            "recompila los lockfiles («Dependencias», en CONTRIBUTING.md). Si aún no hay versión "
-            f"corregida y el aviso no alcanza al sitio, la excepción va en {relative(EXCEPTIONS)}, "
-            "con la versión y el motivo: afloja una guarda de seguridad, así que antes "
-            "pregúntale al dueño."
+            "versión corregida. Si es una dependencia directa, sube su versión mínima en "
+            "backend/requirements.in o backend/requirements-dev.in, y recompila los lockfiles. Si "
+            "llega con otro paquete (en el lockfile, su «# via» lo nombra), no lo añadas a los "
+            ".in: recompila los lockfiles con -P paquete==versión («Dependencias», en "
+            "CONTRIBUTING.md). Si aún no hay versión corregida y el aviso no alcanza al sitio, la "
+            f"excepción va en {relative(EXCEPTIONS)}, con la versión y el motivo: afloja una "
+            "guarda de seguridad, así que antes pregúntale al dueño."
         )
         return 1
     report(
