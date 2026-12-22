@@ -302,6 +302,8 @@ def test_the_command_reads_the_failures_as_the_smoke_writes_them(checks):
 
 
 def test_solo_without_the_smoke_is_refused(checks, capsys):
+    """Un --solo en una corrida sin la prueba de humo no elegiría nada: callarlo daría por bueno
+    algo que no se miró. El comando lo rechaza y dice cómo sumar la prueba."""
     assert checks.main(["--only", "ruff", "--solo", "tirada"]) == 2
     out = capsys.readouterr().out
     assert "--solo elige comprobaciones de la prueba de humo" in out
