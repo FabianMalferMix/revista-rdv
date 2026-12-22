@@ -120,11 +120,15 @@ def _report(found):
 
 
 def test_the_backlog_adds_up():
+    """La fila de §2, la ficha y la línea de avance dicen lo mismo de cada ticket: si no, quien
+    elige el siguiente trabajo lee un estado que no es."""
     found = problems(read(BACKLOG))
     assert not found, _report(found)
 
 
 def test_a_row_and_its_card_with_different_sizes_do_not_add_up():
+    """El tamaño de la fila y el de la ficha se cambian a mano por separado: si uno queda atrás, la
+    comprobación dice cuál."""
     text = read(BACKLOG)
     last = list(ROW.finditer(text))[-1]
     ticket, size = last.group(1), last.group(4)
@@ -152,6 +156,8 @@ def test_a_missing_number_does_not_add_up():
 
 
 def test_a_progress_line_that_does_not_add_up_is_corrected():
+    """La línea de avance se escribe a mano al cerrar cada ticket: si no la suma la fila de §2, el
+    informe al dueño diría un avance que no es."""
     text = read(BACKLOG)
     progress = PROGRESS.search(text)
     done = int(progress.group(1).split(" de ")[0])
