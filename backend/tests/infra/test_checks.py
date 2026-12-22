@@ -63,6 +63,9 @@ def _same(copy, source, what):
 
 
 def test_the_tests_and_their_coverage_are_those_of_the_ci(checks):
+    """El comando y el CI corren pytest con las mismas opciones, los mismos umbrales de
+    cobertura y el mismo entorno: si se separaran, el verde local dejaría de anunciar el del
+    CI."""
     ci = read(".github/workflows/ci.yml")
     # Cada orden se compara entera, hasta el final de su línea: una opción de más también cuenta.
     commands = re.findall(r"^\s+run: (pytest .*?)\s*$", ci, re.M)
@@ -77,6 +80,8 @@ def test_the_tests_and_their_coverage_are_those_of_the_ci(checks):
 
 
 def test_the_migrations_and_the_production_check_are_those_of_the_ci(checks):
+    """La ida y vuelta de las migraciones y `check --deploy` corren como en el CI: si no, una
+    migración sin vuelta atrás o un ajuste de producción roto pasarían en local."""
     ci = read(".github/workflows/ci.yml")
     round_trip = re.findall(r"python manage\.py (.+)", _step(ci, "Reversibilidad de migraciones"))
     expected = [" ".join(command) for command in checks.MIGRATIONS]
@@ -89,6 +94,8 @@ def test_the_migrations_and_the_production_check_are_those_of_the_ci(checks):
 
 
 def test_the_other_jobs_run_what_the_command_runs(checks):
+    """pre-commit, ESLint, gitleaks, trivy y los binarios descargados son los del CI: una
+    opción o una versión distinta daría en local otro resultado."""
     ci = read(".github/workflows/ci.yml")
     skip = re.findall(r"^\s+SKIP: (.*?)\s*$", ci, re.M)
     assert skip == [checks.HYGIENE_SKIP], _same([checks.HYGIENE_SKIP], skip, "SKIP de pre-commit")
@@ -141,6 +148,9 @@ def docker_up(checks, monkeypatch):
 def test_a_red_part_says_what_it_protects_what_failed_how_to_fix_it_and_how_to_repeat_it(
     docker_up, monkeypatch, capsys
 ):
+    """Quien ve el rojo sabe, sin abrir el registro, qué protege la parte, dónde está lo que
+    falló, cómo se arregla y la orden que la repite sola."""
+
     def leak(ctx, log):
         log.write("$ gitleaks detect\nFinding:     TOKEN: REDACTED\nRuleID:      github-pat\n")
         log.write("File:        docs/nota.md\nLine:        3\n\x1b[31mWRN\x1b[0m leaks found: 1\n")
@@ -267,6 +277,8 @@ def test_gitleaks_also_reads_what_is_not_in_a_commit_yet(checks, tmp_path, monke
 
 
 def test_a_tree_that_changed_while_running_is_not_given_as_green(docker_up, monkeypatch, capsys):
+    """Si el árbol cambió mientras corría, lo comprobado ya no es lo que hay: dar el verde
+    dejaría pasar lo que se editó a mitad de corrida."""
     trees = iter(["antes", "después"])
     monkeypatch.setattr(docker_up, "fingerprint", lambda: next(trees))
     monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", lambda ctx, log: 0)
@@ -293,6 +305,8 @@ def test_a_part_does_not_run_when_the_one_it_needs_failed(docker_up, monkeypatch
 def test_fast_looks_at_what_changed_and_at_what_git_does_not_track_yet(
     checks, tmp_path, monkeypatch
 ):
+    """--fast revisa lo cambiado y también lo nuevo que git aún no rastrea, que llegará al CI
+    con el próximo `git add`; lo borrado no se revisa."""
     for name in ("backend/apps/site/views.py", "tools/ux/nuevo.js", "docs/notas.md"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text("x\n", encoding="utf-8")
@@ -311,6 +325,8 @@ def test_fast_looks_at_what_changed_and_at_what_git_does_not_track_yet(
 
 
 def test_an_unknown_part_is_rejected_with_the_list_of_parts(checks, capsys):
+    """Una parte mal escrita no puede correr «nada» y dar verde: el comando la rechaza y
+    lista las que hay."""
     assert checks.main(["--only", "pytets"]) == 2
     out = capsys.readouterr().out
     assert "no hay partes llamadas pytets" in out and "pytest" in out
