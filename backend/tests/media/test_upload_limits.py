@@ -19,7 +19,7 @@ from apps.agenda.models import Event
 from apps.media import validators
 from apps.media.models import Recording
 from apps.submissions.forms import ALLOWED_EXTENSIONS, MAX_FILE_MB
-from tests.factories import admin_form_fields, make_image
+from tests.factories import admin_form_fields, make_image, soup
 
 pytestmark = pytest.mark.django_db
 MB = 1024 * 1024
@@ -116,11 +116,24 @@ def test_an_event_with_forty_photos_is_saved(client, editor):
 def test_the_public_form_help_comes_from_its_limits(client):
     """La ayuda del formulario público de propuestas nombra los formatos y el tope que el formulario
     comprueba, con los mismos valores: si se escribieran aparte, quien envía una propuesta leería
-    unos límites y se le aplicarían otros."""
-    html = client.get(reverse("submissions:submit")).content.decode()
-    for extension in ALLOWED_EXTENSIONS:
-        assert extension.upper() in html
-    assert f"Máximo {MAX_FILE_MB} MB" in html
+    unos límites y se le aplicarían otros. Se lee la ayuda del campo del adjunto, la que el lector
+    de pantalla le asocia, y cada formato se busca en ella como palabra: «DOC» no se da por nombrado
+    dentro de «DOCX», ni un formato porque salga en otro texto de la página."""
+    page = soup(client, reverse("submissions:submit"))
+    attachment = page.select_one('input[name="file"]')
+    help_text = page.find(id=attachment["aria-describedby"]).get_text(" ", strip=True)
+    words = {word.casefold() for word in re.findall(r"\w+", help_text)}
+    missing = [ext.upper() for ext in ALLOWED_EXTENSIONS if ext.casefold() not in words]
+    assert missing == [], (
+        f"La ayuda del adjunto del formulario de propuestas («{help_text}») no nombra {missing}, "
+        "que el formulario acepta: quien envía no sabría que puede usarlos. La ayuda tiene que "
+        "salir de ALLOWED_EXTENSIONS (help_texts de SubmissionForm, en apps/submissions/forms.py)."
+    )
+    assert f"Máximo {MAX_FILE_MB} MB" in help_text, (
+        f"La ayuda del adjunto del formulario de propuestas («{help_text}») no dice el tope que "
+        f"comprueba el formulario, {MAX_FILE_MB} MB: quien envía leería un límite y se le aplicaría "
+        "otro. La ayuda tiene que salir de MAX_FILE_MB (apps/submissions/forms.py)."
+    )
 
 
 CADDYFILE = settings.BASE_DIR.parent / "infra" / "caddy" / "Caddyfile"

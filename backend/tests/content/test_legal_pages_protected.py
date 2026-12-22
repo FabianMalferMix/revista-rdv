@@ -205,13 +205,19 @@ def test_the_commands_in_the_hint_repair_the_legal_page(legal_pages, slug):
     assert Page.objects.get(slug=slug).body.strip()
 
 
-def test_legal_pages_published(legal_pages):
-    """Cualquiera, sin sesión, lee las tres páginas legales: quien se suscribe al boletín o manda un
-    envío consiente con lo que dicen, y si no respondieran con la página, consentiría sin poder
-    leerlas."""
-    c = Client()
-    for slug in ["privacidad", "cookies", "terminos"]:
-        assert c.get(reverse("content:page_detail", args=[slug])).status_code == 200
+@pytest.mark.parametrize("slug", LEGAL_PAGES)
+def test_legal_pages_published(legal_pages, slug):
+    """Cualquiera, sin sesión, lee cada página legal: quien se suscribe al boletín o manda un envío
+    consiente con lo que dicen, y si no respondieran con la página, consentiría sin poder leerlas.
+    Las páginas salen de `LEGAL_PAGES`, así que una legal que se sume también se prueba."""
+    response = Client().get(reverse("content:page_detail", args=[slug]))
+    assert response.status_code == 200, (
+        f"La página legal «{slug}» responde {response.status_code} a quien no tiene sesión: quien "
+        "se suscribe al boletín o manda un envío consentiría sin poder leerla. Las páginas de "
+        "LEGAL_PAGES salen de apps/content/legal.py, cuyo create_pages las crea publicadas (lo usan "
+        "las migraciones y el fixture legal_pages): que esté ahí, con su texto, y que "
+        "content:page_detail la sirva sin sesión."
+    )
 
 
 def test_privacy_page_cites_ley_21719(client, legal_pages):

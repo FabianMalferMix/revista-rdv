@@ -50,12 +50,6 @@ CORREOS_PUBLICOS = {
     identity.PROFILE["general_email"],
     "lecturas.y.relecturas.obstinadas.del.taller.de.los.jueves@correo-electronico-del-colectivo.cl",
 }
-ARCHIVOS = {
-    "media.mediaasset": "file",
-    "media.recording": "file",
-    "showcase.siteprofile": "dossier_pdf",
-    "showcase.publication": "pdf",
-}
 
 
 def etiqueta(fila):
@@ -197,11 +191,43 @@ def test_sin_contrasenas_ni_cuentas_ni_correos_privados():
 def test_cada_archivo_que_nombra_viaja_con_el():
     """Cada archivo que nombra una fila de la copia (una imagen, un audio, un PDF) está en la
     carpeta de la copia. Si faltara, la base que se puebla con ella tendría imágenes rotas y enlaces
-    a archivos que no existen."""
-    for fila in DATOS:
-        campo = ARCHIVOS.get(fila["model"])
-        if campo and fila["fields"][campo]:
-            assert (comando.CARPETA / "media" / fila["fields"][campo]).is_file()
+    a archivos que no existen. Los campos de archivo se leen de los modelos que viajan, así que uno
+    nuevo también se revisa, y alguna fila tiene que nombrar un archivo: si no, la prueba pasaría
+    sin mirar nada."""
+    # ImageField hereda de FileField: las imágenes también cuentan.
+    file_fields = {
+        model._meta.label_lower: [
+            field.name for field in model._meta.get_fields() if isinstance(field, models.FileField)
+        ]
+        for model in map(apps.get_model, comando.MODELOS)
+    }
+    # Las filas de un modelo que no viaja no se cargan: sus archivos no hacen falta.
+    named = [
+        (row["model"], field_name, row["fields"][field_name])
+        for row in DATOS
+        for field_name in file_fields.get(row["model"], ())
+        if row["fields"].get(field_name)
+    ]
+    assert named, (
+        "Ninguna fila de la copia nombra un archivo en un campo de archivo de los modelos que "
+        "viajan (MODELOS), así que esta prueba no revisaría nada. Si la copia se exportó desde una "
+        "base sin archivos, vuelve a exportarla desde una con imágenes (python manage.py "
+        "datos_de_desarrollo exportar); si sus filas sí nombran archivos, es esta prueba la que ya "
+        "no encuentra sus campos."
+    )
+    media = comando.CARPETA / "media"
+    missing = [
+        (label, field_name, name)
+        for label, field_name, name in named
+        if not (media / name).is_file()
+    ]
+    assert missing == [], (
+        "Estas filas de la copia (modelo, campo, archivo) nombran un archivo que no está en "
+        f"{media}: {missing}. La base que se puebla con ella tendría imágenes rotas y enlaces a "
+        "archivos que no existen. Vuelve a exportarla (python manage.py datos_de_desarrollo "
+        "exportar), que copia el archivo de cada campo de archivo de lo que viaja, y confirma "
+        "datos.json junto con su carpeta media/."
+    )
 
 
 @pytest.mark.django_db
