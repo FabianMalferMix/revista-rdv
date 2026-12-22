@@ -11,6 +11,7 @@ import importlib.util
 import io
 import re
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -63,8 +64,10 @@ def _same(copy, source, what):
 
 def test_the_tests_and_their_coverage_are_those_of_the_ci(checks):
     ci = read(".github/workflows/ci.yml")
-    command = f"pytest -n auto {' '.join(checks.PYTEST)}"
-    assert command in ci, _same(command, "otra orden", "La orden de pytest")
+    # Cada orden se compara entera, hasta el final de su línea: una opción de más también cuenta.
+    commands = re.findall(r"^\s+run: (pytest .*?)\s*$", ci, re.M)
+    expected = [f"pytest -n auto {' '.join(checks.PYTEST)}"]
+    assert commands == expected, _same(expected, commands, "La orden de pytest")
     floors = re.findall(r'coverage report --include="([^"]+)" --fail-under=(\d+)', ci)
     expected = [(path, str(floor)) for path, floor in checks.COVERAGE_FLOORS]
     assert floors == expected, _same(expected, floors, "Los umbrales de cobertura por módulo")
@@ -87,18 +90,23 @@ def test_the_migrations_and_the_production_check_are_those_of_the_ci(checks):
 
 def test_the_other_jobs_run_what_the_command_runs(checks):
     ci = read(".github/workflows/ci.yml")
-    assert f"SKIP: {checks.HYGIENE_SKIP}" in ci, _same(checks.HYGIENE_SKIP, "otro", "SKIP")
-    for targets in checks.ESLINT_TARGETS:
-        command = f"eslint -c {checks.ESLINT_CONFIG} {' '.join(targets)}"
-        assert command in ci, _same(command, "otra orden", "ESLint")
-    command = f"./gitleaks {' '.join(checks.GITLEAKS)}"
-    assert command in ci, _same(command, "otra orden", "gitleaks")
-    for options in checks.TRIVY:
-        command = f"./trivy image {' '.join(options)} resenas-prod"
-        assert command in ci, _same(command, "otra orden", "trivy")
-    for prefix, url in checks.DOWNLOADS.values():
-        tarball = url.rsplit("/", 1)[1].replace("{version}", f"${{{prefix}_VERSION}}")
-        assert f'TARBALL="{tarball}"' in ci, _same(tarball, "otro archivo", "El binario")
+    skip = re.findall(r"^\s+SKIP: (.*?)\s*$", ci, re.M)
+    assert skip == [checks.HYGIENE_SKIP], _same([checks.HYGIENE_SKIP], skip, "SKIP de pre-commit")
+    eslint = re.findall(r"/eslint -c (\S+) (.*?)\s*$", ci, re.M)
+    expected = [(checks.ESLINT_CONFIG, " ".join(targets)) for targets in checks.ESLINT_TARGETS]
+    assert eslint == expected, _same(expected, eslint, "ESLint")
+    gitleaks = re.findall(r"^\s+\./gitleaks (.*?)\s*$", ci, re.M)
+    expected = [" ".join(checks.GITLEAKS)]
+    assert gitleaks == expected, _same(expected, gitleaks, "gitleaks, sobre el historial")
+    trivy = re.findall(r"^\s+\./trivy image (.*?) resenas-prod\s*$", ci, re.M)
+    expected = [" ".join(options) for options in checks.TRIVY]
+    assert trivy == expected, _same(expected, trivy, "trivy")
+    tarballs = re.findall(r'^\s+TARBALL="([^"]+)"', ci, re.M)
+    expected = [
+        url.rsplit("/", 1)[1].replace("{version}", f"${{{prefix}_VERSION}}")
+        for prefix, url in checks.DOWNLOADS.values()
+    ]
+    assert sorted(tarballs) == sorted(expected), _same(expected, tarballs, "Los binarios")
 
 
 def test_without_docker_it_exits_2_and_says_how_to_start_it(checks, monkeypatch, capsys):
@@ -151,18 +159,52 @@ def test_a_red_part_says_what_it_protects_what_failed_how_to_fix_it_and_how_to_r
     assert "Todo en verde." in out and "Cómo se arregla" not in out
 
 
-def test_a_second_run_waits_for_the_first_one(docker_up, monkeypatch, capsys):
+def test_a_second_run_that_uses_the_database_waits_for_the_first_one(
+    docker_up, monkeypatch, capsys
+):
     """Dos corridas a la vez se borrarían la base una a la otra."""
+    monkeypatch.setitem(docker_up.RUNNERS, "migraciones", lambda ctx, log: 0)
     monkeypatch.setitem(docker_up.RUNNERS, "gitleaks", lambda ctx, log: 0)
     first = docker_up.hold_lock()
-    assert docker_up.main(["--only", "gitleaks"]) == 2
+    assert docker_up.main(["--only", "migraciones"]) == 2
     assert "ya hay una corrida del comando en marcha (proceso" in capsys.readouterr().out
     # Tampoco baja el proyecto mientras la otra lo usa.
     assert docker_up.main(["--stop"]) == 2
     assert "No se bajó el proyecto resenas-checks" in capsys.readouterr().out
+    # Lo que no usa la base corre igual.
+    assert docker_up.main(["--only", "gitleaks"]) == 0
     # Control: cuando la primera termina, la segunda corre.
     first.close()
-    assert docker_up.main(["--only", "gitleaks"]) == 0
+    assert docker_up.main(["--only", "migraciones"]) == 0
+
+
+def test_the_browser_runs_last_with_the_machine_quiet(docker_up, monkeypatch):
+    """Como en su job del CI: Chrome corta lo que carga cuando Docker cambia la red de la máquina
+    (net::ERR_NETWORK_CHANGED), y con la máquina cargada, lo que mide tiempos falla."""
+    events = []
+    # Sin Docker ni node: la imagen de las pruebas no trae node.
+    monkeypatch.setattr(docker_up, "preflight", lambda ctx, parts, fast: None)
+
+    def migrations(ctx, log):
+        time.sleep(0.2)
+        events.append("migraciones terminó")
+        return 0
+
+    def suite(ctx, log):
+        time.sleep(0.3)
+        events.append("pytest terminó")
+        return 0
+
+    def smoke(ctx, log):
+        events.append("humo empezó")
+        return 0
+
+    runners = {"migraciones": migrations, "pytest": suite, "humo": smoke}
+    runners["sitio"] = lambda ctx, log: 0
+    for name, runner in runners.items():
+        monkeypatch.setitem(docker_up.RUNNERS, name, runner)
+    assert docker_up.main(["--only", "migraciones", "--only", "pytest", "--only", "humo"]) == 0
+    assert events == ["migraciones terminó", "pytest terminó", "humo empezó"]
 
 
 def test_gitleaks_also_reads_what_is_not_in_a_commit_yet(checks, tmp_path, monkeypatch):

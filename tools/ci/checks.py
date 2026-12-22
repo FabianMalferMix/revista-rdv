@@ -2,7 +2,7 @@
 """Corre en local, en partes paralelas, lo que corre el CI, y al final dice qué quedó en rojo: qué
 protege, las primeras líneas del error, cómo se arregla y la orden que repite esa parte sola.
 
-    python3 tools/ci/checks.py              # las partes de los jobs test, security y hygiene, y ESLint
+    python3 tools/ci/checks.py              # lo de los jobs test, security y hygiene, y ESLint
     python3 tools/ci/checks.py --browser    # suma la prueba de humo y la de contraste, con su sitio
     python3 tools/ci/checks.py --full       # suma la imagen de producción y trivy
     python3 tools/ci/checks.py --fast       # en segundos, lo que se puede de los archivos cambiados
@@ -160,6 +160,10 @@ class Part:
     image: bool = False
     services: bool = False
     node: bool = False
+    # Corre al final, con la máquina quieta, como en su job del CI: Chrome corta lo que carga
+    # cuando Docker cambia la red de la máquina (al crear o quitar un contenedor), y con la máquina
+    # cargada, las comprobaciones que miden tiempos fallan sin que falle el sitio.
+    calm: bool = False
     # Las líneas del registro que dicen qué falló; sin ellas, las últimas.
     excerpt: str = ""
 
@@ -184,7 +188,7 @@ PARTS = {
             "`ruff check --fix` y `ruff format` arreglan casi todo: en el contenedor web para "
             "backend/, y desde la raíz para tools/.",
             image=True,
-            excerpt=r"-->|would be reformatted|^\w+\.py:\d+",
+            excerpt=r"^[A-Z]+\d+ |-->|^help:|^Would reformat|would be reformatted",
         ),
         Part(
             "imports",
@@ -294,19 +298,27 @@ PARTS = {
             "navegador",
             "que los guiones del sitio y del panel funcionen en un navegador de verdad, a 951, 390 "
             "y 375 px",
-            "El registro dice qué comprobación falló y a qué ancho.",
+            "El registro dice qué comprobación falló y a qué ancho. Un "
+            "«net::ERR_NETWORK_CHANGED» no es del sitio: Chrome corta lo que carga cuando cambia "
+            "la red de la máquina, y Docker la cambia al crear o quitar un contenedor. Vuelve a "
+            "correr la parte sola, sin arrancar contenedores mientras corre.",
             needs=("sitio",),
             node=True,
-            excerpt=r"✗|FALLO|falló|Error",
+            calm=True,
+            excerpt=r"^✗|^    \S",
         ),
         Part(
             "contraste",
             "navegador",
             "el contraste de los textos de cada página (WCAG AA), a 951 y a 375 px",
-            "El registro dice qué texto, en qué página y con qué contraste.",
+            "El registro dice qué texto, en qué página y con qué contraste. Un "
+            "«net::ERR_NETWORK_CHANGED» no es del sitio: Chrome corta lo que carga cuando cambia "
+            "la red de la máquina, y Docker la cambia al crear o quitar un contenedor. Vuelve a "
+            "correr la parte sola, sin arrancar contenedores mientras corre.",
             needs=("sitio",),
             node=True,
-            excerpt=r"✗|contraste|Error",
+            calm=True,
+            excerpt=r"^✗|^    \S",
         ),
         Part(
             "imagen",
@@ -610,8 +622,9 @@ def run_pip_audit(ctx, log):
     base = CACHE / f"pip-audit-{version}"
     base.mkdir(parents=True, exist_ok=True)
     script = (
-        'python -c "import pip_audit" 2>/dev/null || pip install --quiet --user --no-warn-script-location '
-        f'--disable-pip-version-check "pip-audit=={version}"; python tools/ci/pip_audit.py'
+        'python -c "import pip_audit" 2>/dev/null || pip install --quiet --user '
+        "--no-warn-script-location --disable-pip-version-check "
+        f'"pip-audit=={version}"; python tools/ci/pip_audit.py'
     )
     env = {"PYTHONUSERBASE": "/cache"}
     return ctx.image(log, ["sh", "-c", script], env=env, mounts=[(base, "/cache")])
@@ -982,6 +995,10 @@ def run_parts(ctx, parts, runners):
                     results[part.name] = Result(part, "sin comprobar", 0, log, note)
                     break
             else:
+                if part.calm:
+                    for other in parts:
+                        if not other.calm:
+                            finished[other.name].wait()
                 results[part.name] = execute(ctx, part, runners[part.name])
             result = results[part.name]
             say(f"  {result.status:<14} {part.name:<16} {duration(result.seconds)}")
@@ -993,7 +1010,7 @@ def run_parts(ctx, parts, runners):
     return [results[part.name] for part in parts]
 
 
-def summarize(results, logs, elapsed, changed, fast=False):
+def summarize(results, logs, elapsed, changed, fast=False, only=False):
     """El resumen final, y el código con que sale el comando."""
     say(f"\nResumen, en {duration(elapsed)}. El registro de cada parte está en {logs}/.")
     for status in ("verde", "rojo", "sin comprobar"):
@@ -1014,15 +1031,18 @@ def summarize(results, logs, elapsed, changed, fast=False):
             say(f"  Cómo se arregla: {part.fix}")
         flag = " --fast" if fast else ""
         say(f"  Para repetirla sola: python3 tools/ci/checks.py{flag} --only {part.name}")
-    if not fast:
+    # Con --only se eligió qué correr, y con --fast se corre lo que se puede: lo que falta lo
+    # dice la corrida entera.
+    if not (fast or only):
         names = {result.part.name for result in results}
         missing = []
         if not set(BROWSER) & names:
             missing.append("la prueba de humo y la de contraste (job navegador): --browser")
         if not set(FULL) & names:
             missing.append("la imagen de producción y trivy (job build-prod): --full")
+        say("")
         if missing:
-            say(f"\nNo corrieron: {'; '.join(missing)}.")
+            say(f"No corrieron: {'; '.join(missing)}.")
         say(
             "Solo los corre el CI: el arranque de producción tras Caddy (job prod-runtime), el "
             "respaldo (job backup-restore), y en build-prod, el arranque de gunicorn y los "
@@ -1045,8 +1065,9 @@ def summarize(results, logs, elapsed, changed, fast=False):
 
 
 def hold_lock():
-    """Una corrida a la vez: dos se borrarían la base una a la otra. El candado se suelta solo al
-    terminar el proceso, también si muere."""
+    """Una corrida a la vez de las partes que usan la base o la imagen de producción: dos se
+    borrarían la base una a la otra. El candado se suelta solo al terminar el proceso, también si
+    muere."""
     CACHE.mkdir(parents=True, exist_ok=True)
     handle = (CACHE / "corriendo.lock").open("a+", encoding="utf-8")
     try:
@@ -1137,8 +1158,10 @@ def main(argv=None):
     lock = None
     try:
         parts = select(args)
-        # --fast no crea ni borra bases: corre también mientras corre lo demás.
-        lock = None if args.fast else hold_lock()
+        # Lo que no crea ni borra bases ni rehace la imagen de producción corre también mientras
+        # corre lo demás: --fast, y las partes sueltas como ruff o gitleaks.
+        shared = any(part.services or part.name in FULL for part in parts)
+        lock = hold_lock() if shared and not args.fast else None
         logs = prepare_logs()
         ctx = Context(logs)
         runners = fast_runners(changed_files()) if args.fast else RUNNERS
@@ -1153,7 +1176,8 @@ def main(argv=None):
     finally:
         if lock:
             lock.close()
-    return summarize(results, logs, time.monotonic() - started, changed, fast=args.fast)
+    elapsed = time.monotonic() - started
+    return summarize(results, logs, elapsed, changed, fast=args.fast, only=bool(args.only))
 
 
 if __name__ == "__main__":
