@@ -4,10 +4,15 @@ line-length = 100
 extend-exclude = ["staticfiles", "**/migrations/*"]
 
 [tool.ruff.lint]
-# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear, C4 comprehensions y PLC0415,
-# imports dentro de una función.
-select = ["E", "W", "F", "I", "UP", "B", "C4", "PLC0415"]
+# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear, C4 comprehensions, PLC0415,
+# imports dentro de una función, y TID251, los módulos prohibidos de la lista de abajo.
+select = ["E", "W", "F", "I", "UP", "B", "C4", "PLC0415", "TID251"]
 ignore = ["E501"]  # el largo de línea lo gestiona el formateador
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# ImageMath evalúa expresiones sobre los píxeles y ya tuvo varios avisos de seguridad: el sitio no
+# lo usa.
+"PIL.ImageMath".msg = "El sitio no usa ImageMath, el módulo de Pillow que evalúa expresiones."
 
 [tool.ruff.lint.per-file-ignores]
 # Una prueba importa arriba lo que usa, a la vista. Fuera de tests/, un import dentro de una
