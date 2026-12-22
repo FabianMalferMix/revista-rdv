@@ -34,6 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Las versiones de lo que el CI instala aparte del lockfile, y las sumas de lo que baja.
+      - name: Versiones de las herramientas (tools/ci/versions.env)
+        run: grep -E '^[A-Z][A-Z0-9_]*=' tools/ci/versions.env >> "$GITHUB_ENV"
+
       # La base y Redis del compose, con sus imágenes fijadas por digest: un PR de Dependabot
       # que cambia una se prueba con la nueva. ci/docker-compose.test.yml las publica en el
       # runner, donde corre pytest.
@@ -73,20 +77,12 @@ jobs:
         run: lint-imports --no-cache
 
       - name: Auditoría de dependencias (pip-audit, bloqueante)
+        # Falla ante un aviso de seguridad en el lockfile de desarrollo, que fija lo de producción
+        # y lo de desarrollo, salvo los de tools/ci/pip_audit_exceptions.txt, cada uno atado a la
+        # versión que lo justifica (tools/ci/pip_audit.py).
         run: |
-          pip install "pip-audit==2.10.1"  # versión fijada: resultado reproducible
-          # Audita el lockfile completo (runtime + dev). Bloqueante: falla el CI
-          # ante cualquier CVE conocido en una dependencia fijada. Cada excepción va
-          # atada a la versión afectada: con otra, el paso falla hasta quitarla, para
-          # que no sobreviva a su motivo.
-          # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), de Pillow 13.0.0, aún sin versión
-          # que lo corrija: está en ImageMath, que el sitio no usa y que ruff no deja
-          # importar (backend/pyproject.toml).
-          if ! grep -q '^pillow==13\.0\.0 ' backend/requirements-dev.txt; then
-            echo "::error::Pillow ya no es la 13.0.0: quita de este paso la excepción de CVE-2026-137940."
-            exit 1
-          fi
-          pip-audit -r backend/requirements-dev.txt --ignore-vuln CVE-2026-137940
+          pip install "pip-audit==${PIP_AUDIT_VERSION}"
+          python tools/ci/pip_audit.py
 
       - name: Verificar migraciones al día
         working-directory: backend
@@ -146,6 +142,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      # Las versiones de lo que el CI instala aparte del lockfile, y las sumas de lo que baja.
+      - name: Versiones de las herramientas (tools/ci/versions.env)
+        run: grep -E '^[A-Z][A-Z0-9_]*=' tools/ci/versions.env >> "$GITHUB_ENV"
 
       - name: Construir imagen de producción
         run: docker build --target prod -t resenas-prod ./backend
@@ -240,11 +240,8 @@ jobs:
 
       - name: Escaneo de vulnerabilidades de la imagen prod (trivy)
         # Bloquea las vulnerabilidades críticas que ya tienen corrección; las altas se listan,
-        # sin bloquear. El binario viene de una release fijada y se verifica su sha256 antes
-        # de ejecutarlo.
-        env:
-          TRIVY_VERSION: "0.72.0"
-          TRIVY_SHA256: "bbb64b9695866ce4a7a8f5c9592002c5961cab378577fa3f8a040df362b9b2ea"
+        # sin bloquear. El binario viene de la release de tools/ci/versions.env y se verifica su
+        # sha256 antes de ejecutarlo.
         run: |
           TARBALL="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           curl -sSfL -o "$TARBALL" \
@@ -259,6 +256,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Las versiones de lo que el CI instala aparte del lockfile, y las sumas de lo que baja.
+      - name: Versiones de las herramientas (tools/ci/versions.env)
+        run: grep -E '^[A-Z][A-Z0-9_]*=' tools/ci/versions.env >> "$GITHUB_ENV"
+
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
@@ -267,12 +268,13 @@ jobs:
         # Espacios, YAML, archivos de más de 2 MB, la sintaxis de los guiones (node --check)
         # y los identificadores de decisión en el código (tools/ci/decision_refs.py). ruff y
         # gitleaks se saltan porque ya corren, bloqueantes, en los jobs test y security. La
-        # versión va fijada, para que el resultado no cambie con la última que haya ese día.
+        # versión, la de tools/ci/versions.env, para que el resultado no cambie con la última que
+        # haya ese día.
         env:
           SKIP: ruff-check,ruff-format,gitleaks
         run: |
           python -m pip install "pip==26.3"
-          python -m pip install "pre-commit==4.7.0"
+          python -m pip install "pre-commit==${PRE_COMMIT_VERSION}"
           pre-commit run --all-files --show-diff-on-failure
 
   # Los guiones del sitio, ejecutados en un navegador: la suite de Python solo lee su texto.
@@ -368,11 +370,13 @@ jobs:
         with:
           fetch-depth: 0 # gitleaks escanea todo el historial
 
+      # Las versiones de lo que el CI instala aparte del lockfile, y las sumas de lo que baja.
+      - name: Versiones de las herramientas (tools/ci/versions.env)
+        run: grep -E '^[A-Z][A-Z0-9_]*=' tools/ci/versions.env >> "$GITHUB_ENV"
+
       - name: Escaneo de secretos (gitleaks, bloqueante)
-        # Se verifica el sha256 del tarball ANTES de extraerlo y ejecutarlo.
-        env:
-          GITLEAKS_VERSION: "8.21.2"
-          GITLEAKS_SHA256: "5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba"
+        # La versión y la suma, de tools/ci/versions.env: se verifica el sha256 del tarball ANTES
+        # de extraerlo y ejecutarlo.
         run: |
           TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           curl -sSfL -o "$TARBALL" \
@@ -400,19 +404,14 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
 
       - name: SAST (bandit, severidad media+, bloqueante)
-        # bandit sale del lockfile de desarrollo, con su hash, como en el contenedor `web`: el
-        # SAST da lo mismo en el CI y en local (tests/infra/test_tool_versions.py). Un aviso de
-        # bandit también falla, aunque él salga con 0: un nosec que no tapa nada, por ejemplo.
+        # bandit sale del lockfile de desarrollo, con su hash, como en la imagen de desarrollo: el
+        # SAST da lo mismo en el CI y en local (tests/infra/test_tool_versions.py).
+        # tools/ci/bandit.py también falla ante un aviso de bandit, aunque él salga con 0: un nosec
+        # que no tapa nada, por ejemplo.
         run: |
           python -m pip install "pip==26.3"
           pip install --require-hashes -r backend/requirements-dev.txt
-          estado=0
-          bandit -r backend/apps backend/config -ll 2> "$RUNNER_TEMP/bandit.err" || estado=$?
-          cat "$RUNNER_TEMP/bandit.err" >&2
-          if grep -qP '^\[\w+\]\t(WARNING|ERROR)\t' "$RUNNER_TEMP/bandit.err"; then
-            echo "FALLO: bandit avisa (arriba, la línea WARNING o ERROR)"; exit 1
-          fi
-          exit "$estado"
+          python tools/ci/bandit.py
 
       - name: Revisión de dependencias del PR (informativo)
         if: github.event_name == 'pull_request'

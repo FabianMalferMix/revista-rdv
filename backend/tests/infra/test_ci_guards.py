@@ -1,0 +1,228 @@
+"""Las guardas del CI que viven en guiones (tools/ci/pip_audit.py y tools/ci/bandit.py), y el CI,
+que los llama en vez de llevar su lógica.
+
+Los guiones se cargan como módulos sobre un árbol de prueba, y lo que corren (pip-audit, que la
+imagen no trae, y bandit) se cambia por un doble con una salida guardada, como en
+test_decision_refs.py. Viven en la raíz del repositorio: en el contenedor de desarrollo, que solo
+monta backend/, estas pruebas se saltan.
+"""
+
+import importlib.util
+from types import SimpleNamespace
+
+import pytest
+
+from tests.repo_root import locate, read
+
+# Las reglas de bandit se escriben por partes: una B con tres cifras es también el código de un
+# ticket, y tools/ci/decision_refs.py la contaría en este archivo.
+RULE = f"B{703}"
+HEADER = "# Los avisos que pip-audit deja pasar.\n\n"
+GUARDED = "CVE-2026-137940 pillow==13.0.0 Está en ImageMath, que el sitio no usa.\n"
+LOCKFILE = "pillow=={} \\\n    --hash=sha256:0000\n    # via -r requirements.in\n"
+INFO = "[main]\tINFO\tprofile include tests: None\n[main]\tINFO\trunning on Python 3.12\n"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(f"ci_{name}", locate(f"tools/ci/{name}.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def pip_audit(tmp_path, monkeypatch):
+    """`pip_audit(excepciones, pillow, salida)`: el guion sobre un árbol con esas excepciones y un
+    lockfile que fija esa versión de Pillow, y un pip-audit doble que sale con (código, texto).
+    Devuelve con qué código sale el guion, y las órdenes que corrió."""
+    module = load("pip_audit")
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "tools" / "ci").mkdir(parents=True)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "LOCKFILE", tmp_path / "backend" / "requirements-dev.txt")
+    monkeypatch.setattr(module, "EXCEPTIONS", tmp_path / "tools/ci/pip_audit_exceptions.txt")
+    monkeypatch.setattr(module, "VERSIONS", tmp_path / "tools/ci/versions.env")
+    monkeypatch.setattr(module, "installed_pip_audit", lambda: "2.10.1")
+    # El CI la define, y con ella los fallos salen como anotaciones.
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    commands = []
+
+    def run(exceptions, pillow="13.0.0", output=(0, "No known vulnerabilities found, 1 ignored")):
+        module.LOCKFILE.write_text(LOCKFILE.format(pillow), encoding="utf-8")
+        module.EXCEPTIONS.write_text(exceptions, encoding="utf-8")
+        module.VERSIONS.write_text("# Versiones.\nPIP_AUDIT_VERSION=2.10.1\n", encoding="utf-8")
+        code, text = output
+
+        def fake_run(command, **kwargs):
+            commands.append(command)
+            return SimpleNamespace(returncode=code, stdout="", stderr=text)
+
+        monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=fake_run))
+        return module.main(), commands
+
+    run.module = module
+    return run
+
+
+def test_an_exception_for_a_version_the_lockfile_no_longer_pins_fails(pip_audit, capsys):
+    """Una excepción vale para la versión que la justifica: si el lockfile cambia la versión, el
+    guion pide quitarla y no audita, para que no sobreviva a su motivo."""
+    code, commands = pip_audit(HEADER + GUARDED, pillow="13.0.1")
+    out = capsys.readouterr().out
+    assert code == 1 and commands == []
+    assert (
+        "tools/ci/pip_audit_exceptions.txt:3: la excepción de CVE-2026-137940 vale para "
+        "pillow==13.0.0, pero backend/requirements-dev.txt fija pillow==13.0.1" in out
+    )
+    assert "quita esa línea" in out and "antes pregúntale al dueño" in out
+    # Control: con la versión del lockfile, la excepción vale y pip-audit deja pasar ese aviso.
+    code, commands = pip_audit(HEADER + GUARDED)
+    assert code == 0 and len(commands) == 1
+    assert commands[0][-2:] == ["--ignore-vuln", "CVE-2026-137940"]
+
+
+@pytest.mark.parametrize(
+    ("line", "complaint"),
+    [
+        ("CVE-2026-137940 pillow==13.0.0\n", "la excepción de CVE-2026-137940 no dice por qué"),
+        (
+            "CVE-2026-137940 pillow Lo usa ImageMath.\n",
+            "la excepción de CVE-2026-137940 no fija una versión exacta («pillow»)",
+        ),
+        ("pillow==13.0.0 Lo usa ImageMath.\n", "«pillow==13.0.0» no es el nombre de un aviso"),
+    ],
+)
+def test_an_exception_without_advisory_exact_version_or_reason_is_rejected(
+    pip_audit, capsys, line, complaint
+):
+    code, commands = pip_audit(line)
+    out = capsys.readouterr().out
+    assert code == 1 and commands == []
+    assert f"tools/ci/pip_audit_exceptions.txt:1: {complaint}" in out
+    # Control: la excepción completa vale.
+    assert pip_audit(GUARDED)[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("output", "code", "says"),
+    [
+        ((1, "Found 1 known vulnerability in 1 package"), 1, "recompila los lockfiles"),
+        ((1, "ConnectionError: Max retries exceeded"), 2, "pip-audit no pudo auditar"),
+    ],
+)
+def test_a_failed_audit_says_why_and_how_to_fix_it(pip_audit, capsys, output, code, says):
+    """Un aviso sin excepción hace fallar al guion, que dice cómo se arregla; si pip-audit no pudo
+    auditar, sale con 2, como lo que no pudo comprobar."""
+    assert pip_audit("", output=output)[0] == code
+    assert says in capsys.readouterr().out
+    # Control: sin avisos, pasa y no dice nada.
+    assert pip_audit("", output=(0, "No known vulnerabilities found"))[0] == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_pip_audit_in_another_version_does_not_audit(pip_audit, capsys, monkeypatch):
+    """Con otra versión de pip-audit, el resultado podría no ser el del CI."""
+    monkeypatch.setattr(pip_audit.module, "installed_pip_audit", lambda: "2.9.0")
+    code, commands = pip_audit(GUARDED)
+    out = capsys.readouterr().out
+    assert code == 2 and commands == []
+    assert "tools/ci/versions.env fija pip-audit 2.10.1" in out and "tiene la 2.9.0" in out
+    assert "-m pip install pip-audit==2.10.1" in out
+    # Control: con la versión de versions.env, audita.
+    monkeypatch.setattr(pip_audit.module, "installed_pip_audit", lambda: "2.10.1")
+    code, commands = pip_audit(GUARDED)
+    assert code == 0 and len(commands) == 1
+
+
+def test_in_the_ci_a_failure_is_an_annotation_on_one_line(pip_audit, capsys, monkeypatch):
+    """GitHub enseña la anotación junto al paso que falló; su texto no puede llevar saltos de
+    línea."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    pip_audit(GUARDED, pillow="13.0.1")
+    out = capsys.readouterr().out
+    assert out.startswith("::error title=pip-audit::tools/ci/pip_audit_exceptions.txt:1: ")
+    assert out.count("\n") == 1
+    # Control: en local, el mismo fallo es texto llano.
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    pip_audit(GUARDED, pillow="13.0.1")
+    assert capsys.readouterr().out.startswith("tools/ci/pip_audit_exceptions.txt:1: ")
+
+
+@pytest.fixture
+def bandit(tmp_path, monkeypatch):
+    """`bandit(registro, código, informe)`: el guion sobre un árbol de prueba, con un bandit doble
+    que escribe ese registro y ese informe y sale con ese código. Devuelve con qué código sale el
+    guion."""
+    module = load("bandit")
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+
+    def run(log, code=0, report=""):
+        def fake_run(command, **kwargs):
+            return SimpleNamespace(returncode=code, stdout=report, stderr=log)
+
+        monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=fake_run))
+        return module.main()
+
+    return run
+
+
+def test_a_warning_from_bandit_fails_even_when_bandit_passes(bandit, capsys):
+    """bandit sale con 0 ante un `nosec` que no calla nada, pero ese `nosec` callaría un problema
+    que aparezca después en su línea: el guion falla y dice dónde está y cómo se quita."""
+    unused = (
+        f"[tester]\tWARNING\tnosec encountered ({RULE}), but no failed test on file "
+        "backend/apps/content/templatetags/authored.py:31\n"
+    )
+    assert bandit(INFO + unused + unused) == 1
+    out = capsys.readouterr().out
+    assert (
+        f"- backend/apps/content/templatetags/authored.py:31: el `nosec` calla {RULE}, que no "
+        f"salta en esa línea. Quita {RULE} del comentario." in out
+    )
+    assert out.count("authored.py:31") == 1  # bandit lo repite; el guion lo dice una vez
+    # Control: sin el aviso, pasa y no dice nada.
+    assert bandit(INFO) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_a_nosec_naming_something_that_is_not_a_rule_says_where_it_is(bandit, tmp_path, capsys):
+    """bandit no dice en qué línea está el nombre que no es una regla: el guion lo busca."""
+    views = tmp_path / "backend" / "apps" / "site" / "views.py"
+    views.parent.mkdir(parents=True)
+    views.write_text("x = 1\nhtml = mark_safe(text)  # nosec: mark_safo\n", encoding="utf-8")
+    log = "[manager]\tWARNING\tTest in comment: mark_safo is not a test name or id, ignoring\n"
+    assert bandit(INFO + log) == 1
+    assert (
+        "- backend/apps/site/views.py:2: el `nosec` nombra «mark_safo», que no es una regla de "
+        "bandit" in capsys.readouterr().out
+    )
+
+
+def test_a_finding_fails_and_a_nosec_for_it_goes_through_the_owner(bandit, capsys):
+    report = f">> Issue: [{RULE}:django_mark_safe] Potential XSS on mark_safe function.\n"
+    assert bandit(INFO, code=1, report=report) == 1
+    out = capsys.readouterr().out
+    assert "bandit encontró problemas de seguridad de severidad media o alta" in out
+    assert "afloja una guarda de seguridad, así que antes pregúntale al dueño" in out
+
+
+def test_when_bandit_cannot_run_it_says_so(bandit, capsys):
+    """Sin bandit, el código queda sin revisar: el guion sale con 2, como lo que no pudo
+    comprobar, y dice cómo se instala."""
+    assert bandit("/usr/bin/python: No module named bandit\n", code=1) == 2
+    out = capsys.readouterr().out
+    assert "bandit no pudo correr" in out and "backend/requirements-dev.txt" in out
+
+
+def test_the_ci_runs_the_guards_instead_of_carrying_their_logic():
+    """La lógica de las guardas vive en los guiones, que corren igual en local."""
+    workflow = read(".github/workflows/ci.yml")
+    # Control positivo: el CI corre los dos guiones.
+    assert "python tools/ci/pip_audit.py" in workflow
+    assert "python tools/ci/bandit.py" in workflow
+    for logic in ("--ignore-vuln", "pip-audit -r", "bandit -r", "WARNING|ERROR"):
+        assert logic not in workflow, (
+            f"«{logic}» está en .github/workflows/ci.yml, pero la lógica de las guardas de "
+            "pip-audit y de bandit vive en tools/ci/pip_audit.py y tools/ci/bandit.py, para que "
+            "corra igual en local: llévala al guion."
+        )
