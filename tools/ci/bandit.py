@@ -11,6 +11,9 @@ Un aviso de bandit casi siempre es un `nosec` que no calla nada: el de una regla
 esa línea, o el de un nombre que no es una regla. bandit lo escribe en su registro y sigue, pero un
 `nosec` de más callaría sin que nadie lo vea un problema que aparezca después en esa línea.
 
+En el CI deja además una anotación de GitHub por problema, con su archivo y su línea, que GitHub
+enseña junto al código. En local, la salida no cambia.
+
 Sale con 0 si no hay problemas ni avisos, con 1 si los hay y con 2 si bandit no pudo correr.
 """
 
@@ -18,6 +21,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+from annotations import annotation, in_ci
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ("backend/apps", "backend/config")
@@ -59,6 +64,27 @@ def explain(level, text):
     return f"bandit avisa ({level}): {text}"
 
 
+def annotate(command):
+    """Una anotación por problema, con el formato propio de bandit: una línea por problema, con sus
+    campos separados por tabuladores."""
+    template = ["--format", "custom", "--msg-template", "{relpath}\t{line}\t{test_id}\t{msg}"]
+    listing = subprocess.run(command + template, cwd=ROOT, capture_output=True, text=True)
+    for row in listing.stdout.splitlines():
+        if row.count("\t") != 3:
+            continue
+        path, line, rule, message = row.split("\t")
+        print(
+            annotation(
+                f"{message}\nArréglalo. Si es un falso positivo, `# nosec {rule}` en la línea, con "
+                "el motivo, afloja una guarda de seguridad: antes, pregúntale al dueño.\nEn local "
+                "lo repite python3 tools/ci/checks.py --only bandit.",
+                file=path,
+                line=line,
+                title=f"bandit {rule}",
+            )
+        )
+
+
 def main():
     command = [sys.executable, "-m", "bandit", "-r", *TARGETS, "-ll"]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -76,6 +102,8 @@ def main():
             print(f"- {explain(level, text)}")
 
     if result.returncode == 1 and ">> Issue:" in result.stdout:
+        if in_ci():
+            annotate(command)
         print(
             "\nbandit encontró problemas de seguridad de severidad media o alta (arriba, cada uno "
             "con su archivo, su línea, su regla y un enlace que la explica). Arréglalos. Si uno es "

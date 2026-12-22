@@ -4,7 +4,6 @@ La corre pre-commit en el job hygiene del CI. Aquí se carga como módulo sobre 
 y la lista de archivos de git, que la imagen no trae, sale de ese árbol.
 """
 
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -13,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.repo_root import locate
+from tests.repo_root import load
 
 CODE = "backend/apps/content/views.py"
 
@@ -22,12 +21,9 @@ CODE = "backend/apps/content/views.py"
 def guard(tmp_path, monkeypatch):
     """`guard(archivos, línea_base)`: la guarda sobre un árbol con esos archivos, que son los que
     lista git, y esa línea base. Devuelve con qué código sale."""
-    spec = importlib.util.spec_from_file_location(
-        "decision_refs", locate("tools/ci/decision_refs.py")
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load("tools/ci/decision_refs.py")
     monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.setattr(module, "BASELINE", tmp_path / "baseline.json")
     monkeypatch.setattr(sys, "argv", ["decision_refs.py"])
 
@@ -51,6 +47,24 @@ def test_a_new_identifier_in_the_code_fails_and_says_where(guard, capsys):
     assert f"{CODE}:2: «D18»" in out
     # Control: la misma línea, ya contada en la línea base, pasa.
     assert guard(files, {CODE: 1}) == 0
+
+
+def test_in_the_ci_each_new_identifier_is_an_annotation_on_its_line(guard, capsys, monkeypatch):
+    """GitHub la enseña junto a la línea: quien abre el PR ve dónde está sin leer el registro."""
+    files = {CODE: "x = 1\n# Como se decidió en D18, la portada va primero.\n"}
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert guard(files, {}) == 1
+    annotations = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::")]
+    assert annotations == [
+        f"::error file={CODE},line=2,title=Identificador en el código::«D18» es un identificador "
+        "de decisión, de ticket o de sesión. Esa historia va en el mensaje del commit: quítalo de "
+        "la línea.%0AEn local lo repite python3 tools/ci/decision_refs.py."
+    ]
+    # Control: en local, el mismo identificador falla igual, sin anotación.
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert guard(files, {}) == 1
+    out = capsys.readouterr().out
+    assert f"{CODE}:2: «D18»" in out and "::error" not in out
 
 
 def test_a_baseline_above_the_count_has_to_be_lowered(guard, capsys):

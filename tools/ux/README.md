@@ -259,6 +259,11 @@ tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs backend/static/j
 tools/ux/node_modules/.bin/eslint -c tools/ux/eslint.config.mjs tools/ux
 ```
 
+En el CI, las dos pasadas escriben con `eslint-github.js` (`-f ./tools/ux/eslint-github.js`), un
+formateador propio. Pone cada problema en una línea, con su archivo, su línea, su columna y su
+regla, y deja una anotación de GitHub que se ve junto al código del PR. En local, sin `-f`, ESLint
+escribe con su formato de siempre.
+
 ## Lo demás que hay en esta carpeta
 
 Ayudantes que nacieron como guiones sueltos durante el rediseño (su plan sigue en git:

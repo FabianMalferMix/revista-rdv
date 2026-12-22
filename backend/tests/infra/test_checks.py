@@ -99,8 +99,12 @@ def test_the_other_jobs_run_what_the_command_runs(checks):
     ci = read(".github/workflows/ci.yml")
     skip = re.findall(r"^\s+SKIP: (.*?)\s*$", ci, re.M)
     assert skip == [checks.HYGIENE_SKIP], _same([checks.HYGIENE_SKIP], skip, "SKIP de pre-commit")
-    eslint = re.findall(r"/eslint -c (\S+) (.*?)\s*$", ci, re.M)
-    expected = [(checks.ESLINT_CONFIG, " ".join(targets)) for targets in checks.ESLINT_TARGETS]
+    # En el CI, ESLint escribe con el formateador que deja anotaciones; en local, con el suyo.
+    eslint = re.findall(r"/eslint -c (\S+) (?:-f (\S+) )?(.*?)\s*$", ci, re.M)
+    expected = [
+        (checks.ESLINT_CONFIG, "./tools/ux/eslint-github.js", " ".join(targets))
+        for targets in checks.ESLINT_TARGETS
+    ]
     assert eslint == expected, _same(expected, eslint, "ESLint")
     gitleaks = re.findall(r"^\s+\./gitleaks (.*?)\s*$", ci, re.M)
     expected = [" ".join(checks.GITLEAKS)]
