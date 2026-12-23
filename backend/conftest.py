@@ -70,16 +70,21 @@ def _isolated_media(settings, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def _no_network(monkeypatch):
+def _no_network():
     """Ninguna prueba sale a la red por el descargador de imágenes de otro sitio
-    (config/remote_fetch.py): la que lo usa pide `remote_sites`, un internet de mentira."""
+    (config/remote_fetch.py): la que lo usa pide `remote_sites`, un internet de mentira.
+
+    Lleva su propio MonkeyPatch, y no el `monkeypatch` de la prueba: un `monkeypatch.undo()` a
+    media prueba deshace todo lo de ese, y apagaría la guarda durante el resto de la prueba."""
     from config import remote_fetch
 
     def offline(*args, **kwargs):
         pytest.fail("Una prueba intentó salir a la red por config/remote_fetch.py")
 
-    monkeypatch.setattr(remote_fetch, "_getaddrinfo", offline)
-    monkeypatch.setattr(remote_fetch, "_create_connection", offline)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(remote_fetch, "_getaddrinfo", offline)
+        patch.setattr(remote_fetch, "_create_connection", offline)
+        yield
 
 
 @pytest.fixture
@@ -205,6 +210,15 @@ def editor(db, groups):
 @pytest.fixture
 def autor(db, groups):
     user = get_user_model().objects.create_user("autor_test", password="pw", is_staff=True)
+    user.groups.add(groups["autor"])
+    return user
+
+
+@pytest.fixture
+def other_author(db, groups):
+    """Otra cuenta del grupo de autores, `otra_autora`: la de quien no es dueña de lo que se
+    prueba."""
+    user = get_user_model().objects.create_user("otra_autora", password="pw", is_staff=True)
     user.groups.add(groups["autor"])
     return user
 

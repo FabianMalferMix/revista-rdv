@@ -13,7 +13,6 @@ from django.urls import reverse
 
 from apps.content import permissions
 from apps.content.models import Article, Edition, EditorialStatus, Poem, editorial_models
-from apps.people import roles
 from tests.factories import (
     admin_form_errors,
     admin_form_fields,
@@ -85,13 +84,6 @@ PIECES = {
     Poem: (make_poem, "title"),
     Edition: (make_edition, "dedication"),
 }
-
-
-@pytest.fixture
-def other_author(groups, django_user_model):
-    user = django_user_model.objects.create_user("otra_autora", password="pw", is_staff=True)
-    user.groups.add(groups[roles.AUTHOR])
-    return user
 
 
 def _change_url(piece):

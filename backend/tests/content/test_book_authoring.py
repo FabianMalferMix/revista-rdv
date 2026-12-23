@@ -10,7 +10,6 @@ import re
 
 import pytest
 from bs4 import BeautifulSoup
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -43,13 +42,6 @@ from tests.factories import (
 pytestmark = pytest.mark.django_db
 S = EditorialStatus
 ADD_TO_THE_BOOK = re.compile(r"^Añadir (poema|texto) a este libro$")
-
-
-@pytest.fixture
-def other_author(groups):
-    user = get_user_model().objects.create_user("otra_autora", password="pw", is_staff=True)
-    user.groups.add(groups[roles.AUTHOR])
-    return user
 
 
 def _person(account, name):

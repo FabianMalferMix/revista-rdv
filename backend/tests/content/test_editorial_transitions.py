@@ -9,7 +9,6 @@ Los avisos de cada acción nombran la acción y los estados como el panel.
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils import timezone
@@ -70,15 +69,13 @@ def test_the_editor_moves_pieces_only_along_the_table(
 @pytest.mark.parametrize("model", MODELS)
 @pytest.mark.parametrize("transition", TRANSITIONS)
 def test_the_role_the_table_leaves_out_cannot_run_it(
-    client, groups, editor, autor, make_piece, model, transition
+    client, editor, autor, other_author, make_piece, model, transition
 ):
     sources, target, roles, _label = TRANSITIONS[transition]
     origin = sorted(sources)[0]
     piece = make_piece(model, autor, origin, transition)
     if "owner" in roles:
-        denied = get_user_model().objects.create_user("otra_autora", password="pw", is_staff=True)
-        denied.groups.add(groups["autor"])
-        allowed = autor
+        denied, allowed = other_author, autor
     else:
         denied, allowed = autor, editor
     _run_action(client, denied, model, transition, piece)

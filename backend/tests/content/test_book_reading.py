@@ -10,10 +10,8 @@ puertas «anterior» y «siguiente» siguen el orden del libro.
 import json
 
 import pytest
-from django.contrib.auth import get_user_model
 
 from apps.content.models import Edition, EditionEpigraph, EditionPart, EditorialStatus
-from apps.people import roles
 from config.origin import absolute_url
 from tests.factories import (
     make_article,
@@ -31,13 +29,6 @@ S = EditorialStatus
 BANNER = "Vista previa: no publicado"
 BOOK_URL = "/publicacion/nombre-del-libro/"
 INDEX_URL = f"{BOOK_URL}#{Edition.INDEX_ANCHOR}"
-
-
-@pytest.fixture
-def other_author(groups):
-    user = get_user_model().objects.create_user("otra_autora", password="pw", is_staff=True)
-    user.groups.add(groups[roles.AUTHOR])
-    return user
 
 
 def _book(status=S.PUBLISHED, published=True, owner=None):

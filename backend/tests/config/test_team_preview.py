@@ -60,13 +60,6 @@ def _is_preview(response):
     )
 
 
-@pytest.fixture
-def other_author(groups):
-    user = get_user_model().objects.create_user("otra_autora", password="pw", is_staff=True)
-    user.groups.add(groups[roles.AUTHOR])
-    return user
-
-
 @pytest.mark.parametrize("model", ["article", "poem"])
 def test_the_editor_and_the_owner_preview_a_draft_and_nobody_else(
     client, editor, autor, other_author, model

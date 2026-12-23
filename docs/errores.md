@@ -4,8 +4,9 @@ Para quien opera el sitio, persona o agente. Cada aviso y cada error que el siti
 un código, como `site.search_failed`, y aquí cada código tiene su entrada: qué significa, su
 causa probable, qué hacer, con las órdenes, y su urgencia. Las entradas van en el orden de
 `backend/config/events.py`, el registro de los códigos, con el código como título.
-`backend/tests/config/test_error_catalog.py` comprueba que ningún código se quede sin entrada y
-que ninguna entrada sea de un código que no existe: un código nuevo lleva aquí la suya.
+`backend/tests/config/test_error_catalog.py` comprueba que ningún código se quede sin entrada,
+que ninguna entrada sea de un código que no existe y que vayan en ese orden: un código nuevo lleva
+aquí la suya, en su sitio.
 
 **Dónde se ve el código.**
 
