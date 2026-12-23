@@ -19,6 +19,7 @@ from django.core.files.base import ContentFile
 from django.utils.text import slugify
 from PIL import Image
 
+from config import undeleted_files
 from config.remote_fetch import RemoteFetchError, fetch_image
 
 from .models import IMAGE_ERRORS, REWRITE_FORMATS, ImageCleanupError, MediaAsset
@@ -66,7 +67,7 @@ def process_image(asset_id):
     Idempotente: solo abre el archivo si falta algo y solo escribe lo que falta. Lleva al día el
     registro de copias del recurso (`MediaAsset.derivatives`): quita las que ya no están en el
     disco y anota las que encuentra o escribe. Devuelve False si el archivo no se pudo limpiar o
-    leer, con un WARNING que dice qué recurso y qué archivo.
+    leer, con un WARNING que dice qué recurso, en qué carpeta y por qué.
     """
     asset = MediaAsset.objects.filter(pk=asset_id).first()
     if asset is None or not asset.file:
@@ -99,11 +100,13 @@ def process_image(asset_id):
             srcset_format = SRCSET_FORMATS.get((img.format or "").upper())
             img.load()
     except IMAGE_ERRORS as exc:
+        # Sin el nombre, que puso quien subió la imagen, ni el texto del error, que lo repite con
+        # la ruta: lo que lleva el registro sale al log JSON y a Sentry.
         logger.warning(
-            "No se pudo leer la imagen %s (recurso %s): %s",
-            asset.file.name,
+            "No se pudo leer la imagen del recurso %s, en la carpeta %s: %s",
             asset.pk,
-            exc,
+            undeleted_files.folder(asset.file.name),
+            undeleted_files.cause(exc),
             extra={"event": "media.image_unreadable"},
         )
         _save_registry(asset, registry)
@@ -157,12 +160,14 @@ def _write(asset, name, img, output):
     try:
         img.save(buf, format=fmt, **options)
     except (KeyError, OSError) as exc:
-        # Un Pillow sin codificador de AVIF deja al menos el WebP.
+        # Un Pillow sin codificador de AVIF deja al menos el WebP. El nombre de la copia sale del
+        # de la imagen, que puso quien la subió: el registro dice de qué recurso es y su ancho.
         logger.warning(
-            "No se pudo codificar %s en %s: %s",
-            name,
+            "No se pudo codificar en %s la copia de %s px del recurso %s: %s",
             fmt,
-            exc,
+            img.width,
+            asset.pk,
+            undeleted_files.cause(exc),
             extra={"event": "media.derivative_not_encoded"},
         )
         return None

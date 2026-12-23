@@ -259,18 +259,23 @@ disco, y mientras no se arregle la causa, tampoco se borrarán los siguientes.
 
 **Qué significa.** Una imagen de «Recursos» no se pudo abrir para medirla y hacer sus copias (las
 del `srcset` y, si es la de la portada, sus copias AVIF y WebP). Se queda sin ellas, y si el
-archivo falta o está roto, en el sitio tampoco se ve. El mensaje dice el archivo y el número del
-recurso: `No se pudo leer la imagen <ruta> (recurso <número>): <error>`.
+archivo falta o está roto, en el sitio tampoco se ve. El mensaje dice el número del recurso, su
+carpeta y la causa, sin el nombre del archivo, que puso quien subió la imagen:
+`No se pudo leer la imagen del recurso <número>, en la carpeta <carpeta>: <causa>`. La causa es la
+clase del error y, si lo tiene, su `errno`, como `FileNotFoundError con errno 2 (ENOENT, No such
+file or directory)`.
 
 **Causa probable.** El archivo ya no está en el disco (`No such file or directory`) o está dañado.
 Al subirla se comprobó que se leía entera, así que algo le pasó después: un borrado a mano, una
 restauración de solo la base o solo los medios, un disco con errores.
 
 **Qué hacer.** Sale en el log de `worker`, que procesa las imágenes, o en la terminal de
-`generate_image_derivatives`. Mira si el archivo está:
+`generate_image_derivatives`. Busca con el número del recurso el nombre de su archivo, y mira con
+él, en lugar de `<ruta>`, si el archivo está:
 
 ```bash
 docker compose $COMPOSE logs --since 24h worker | grep -F media.image_unreadable
+docker compose $COMPOSE exec web python manage.py shell -c "from apps.media.models import MediaAsset; print(MediaAsset.objects.get(pk=<número>).file.name)"
 docker compose $COMPOSE exec web ls -l /app/mediafiles/<ruta>
 ```
 
@@ -291,7 +296,9 @@ Si está vacío, recupéralos como dice `docs/respaldos.md`.
 
 **Qué significa.** Una de las copias de una imagen no se pudo codificar en uno de sus formatos
 (AVIF, WebP, JPEG o PNG). Las demás copias se hicieron, y el sitio sirve las que hay. El mensaje
-dice la copia y el formato: `No se pudo codificar <copia> en <formato>: <error>`.
+dice el formato, el ancho de la copia, el número del recurso y la causa, sin el nombre de la copia,
+que sale del que puso quien subió la imagen:
+`No se pudo codificar en <formato> la copia de <ancho> px del recurso <número>: <causa>`.
 
 **Causa probable.** Con un `KeyError`, el Pillow de la imagen de Docker no trae el codificador de
 ese formato: casi siempre el de AVIF, que solo se usa en las copias de la imagen de la portada.
@@ -324,23 +331,29 @@ en el campo de la imagen, qué pasó y qué hacer: «No se guardó la imagen: no
 los metadatos, y se publicaría con la ubicación, la fecha y la cámara de la foto. Vuelve a
 exportarla en JPEG, PNG o WebP, sin metadatos, y súbela otra vez. Si vuelve a pasar, avisa a quien
 administra el sitio». Si era la copia de una imagen de otro sitio, el panel dijo «no se pudo
-limpiar de metadatos». El mensaje dice el archivo, y la traza, por qué.
+limpiar de metadatos». El mensaje dice la carpeta, el motivo y dónde saltó el error. No dice el
+nombre del archivo, que puso quien subía la imagen, ni trae la traza, que lo repite con la ruta:
+`Una imagen recién subida a la carpeta <carpeta> no se pudo limpiar: <motivo>, en
+<archivo>:<línea> (<función>). No se guardó ni se publica`.
 
 **Causa probable.** Al subirla se comprobó que es JPEG, PNG o WebP y que se lee entera, así que lo
 que falla es lo demás: un bloque de metadatos dañado que Pillow no sabe interpretar, o el disco,
-al leer el archivo recién escrito o al escribir su copia limpia. La traza dice cuál.
+al leer el archivo recién escrito o al escribir su copia limpia. El motivo y el lugar dicen cuál:
+`OSError con errno 28 (ENOSPC, …)` es el disco, y un error que salta en un archivo de Pillow, como
+`ImageFile.py`, es la imagen.
 
-**Qué hacer.** Lee la traza en Sentry (`tags[event]:media.upload_not_cleaned`) o en el log de
+**Qué hacer.** Lee el mensaje en Sentry (`tags[event]:media.upload_not_cleaned`) o en el log de
 `web`:
 
 ```bash
 docker compose $COMPOSE logs --since 24h web | grep -F media.upload_not_cleaned | tail -n 1
 ```
 
-Si la traza es del disco (`No space left on device`), sigue `readyz.disk`. Si es de la imagen,
-quien la subía ya leyó en la ficha que la exporte de nuevo, sin metadatos, y la vuelva a subir:
-sale sin el bloque dañado. Si te avisa de que se repite con la imagen exportada de nuevo, avisa a
-quien mantiene el código, con la traza. No hay nada que borrar: el archivo ya se borró.
+Si el motivo es del disco (`ENOSPC`, `No space left on device`), sigue `readyz.disk`. Si es de la
+imagen, quien la subía ya leyó en la ficha que la exporte de nuevo, sin metadatos, y la vuelva a
+subir: sale sin el bloque dañado. Si te avisa de que se repite con la imagen exportada de nuevo,
+avisa a quien mantiene el código, con el mensaje, que dice en qué línea saltó el error. No hay
+nada que borrar: el archivo ya se borró.
 
 **Urgencia:** en el día. Quien la subía ya sabe qué hacer con su imagen, pero si la causa es el
 disco, ninguna subida va a funcionar hasta que se arregle. La foto no se publicó: no hay nada
@@ -350,8 +363,9 @@ expuesto.
 
 **Qué significa.** Una imagen que ya estaba en «Recursos», con metadatos (EXIF, XMP o IPTC), no se
 pudo reescribir sin ellos. Se sigue sirviendo como está, con lo que digan sus metadatos: pueden
-ser la ubicación, la fecha y la cámara de la foto. El mensaje dice el archivo y el número del
-recurso: `La imagen <ruta> (recurso <número>) no se pudo limpiar: <motivo>`.
+ser la ubicación, la fecha y la cámara de la foto. El mensaje dice el número del recurso, su
+carpeta y el motivo, sin el nombre del archivo:
+`La imagen del recurso <número>, en la carpeta <carpeta>, no se pudo limpiar: <motivo>`.
 
 **Causa probable.** Una imagen anterior a la limpieza al subir (las de ahora se limpian en la
 misma subida, o se rechazan), cuyo archivo está dañado, falta del disco o está en un formato que

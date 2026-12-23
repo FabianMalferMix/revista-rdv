@@ -152,7 +152,7 @@ def test_an_unreadable_image_is_a_warning_naming_it_and_the_command_fails(caplog
         (r.levelno, r.getMessage()) for r in caplog.records if r.name == "apps.media.services"
     ]
     assert level == logging.WARNING
-    assert broken.file.name in message and f"recurso {broken.pk}" in message
+    assert f"recurso {broken.pk}" in message, f"El aviso no dice qué recurso es: «{message}»."
     pending.refresh_from_db()
     assert _near(pending.border_color, BLUE), "the other images are still processed"
 

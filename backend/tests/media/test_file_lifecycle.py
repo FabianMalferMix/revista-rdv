@@ -296,29 +296,6 @@ def test_a_full_disk_while_cleaning_an_upload_is_a_form_error_with_its_code(
     assert MediaAsset.objects.filter(alt_text="Recital en el patio").exists()
 
 
-def test_the_log_of_an_upload_it_cannot_clean_names_its_file_and_not_a_row(caplog):
-    """El ERROR de una subida que no se pudo limpiar nombra el archivo, que es lo que quien opere
-    puede buscar, y dice que no se guardó. No nombra la fila: la transacción la deshace, y su número
-    llevaría a buscar en el panel un recurso que no existe."""
-    with pytest.raises(ImageCleanupError) as rejected:
-        MediaAsset.objects.create(
-            file=SimpleUploadedFile("anim.gif", image_bytes("GIF", size=(20, 20), color=(1, 2, 3))),
-            alt_text="Gif",
-        )
-    messages = [
-        record.getMessage()
-        for record in caplog.records
-        if getattr(record, "event", None) == "media.upload_not_cleaned"
-    ]
-    name = rejected.value.args[0]
-    expected = f"La imagen recién subida {name} no se pudo limpiar: no se guardó ni se publica"
-    assert messages == [expected], (
-        f"El registro de la subida rechazada dice {messages}. Tiene que nombrar el archivo "
-        f"({name}) y decir que no se guardó, sin el número de la fila, que la transacción deshace: "
-        "lo arma MediaAsset._reject_upload (apps/media/models.py)."
-    )
-
-
 def test_a_published_image_that_cannot_be_rewritten_lets_the_task_retry(monkeypatch):
     """Con una imagen ya publicada, un fallo del disco al reescribirla sin metadatos sube, y la
     tarea que la procesa (process_image) reintenta los del disco. Si strip_metadata lo atrapara,

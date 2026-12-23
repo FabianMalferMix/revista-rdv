@@ -30,12 +30,12 @@ from django.urls import reverse
 
 from apps.media.models import UndeletedFile
 from apps.submissions.models import Submission
-from config.logformat import JsonFormatter, PlainFormatter
 from config.uncommitted_files import (
     DiscardUncommittedFilesMiddleware,
     TransactionalFileSystemStorage,
 )
 from tests.factories import make_submission
+from tests.log_outputs import outputs
 
 # El nombre que le da a su adjunto quien envía una propuesta: el suyo y su RUT.
 ATTACHMENT = "poemas-de-ana-perez-rut-12345678-9.txt"
@@ -61,17 +61,6 @@ def _repair(monkeypatch, storage):
     monkeypatch.delattr(storage, "delete")
 
 
-def _outputs(record):
-    """Lo que sale de un registro: su mensaje, la línea JSON del log de producción, la del log de
-    desarrollo y la de un formateador que añade la traza, si la lleva."""
-    return {
-        "el mensaje": record.getMessage(),
-        "la línea JSON": JsonFormatter().format(record),
-        "la línea de desarrollo": PlainFormatter().format(record),
-        "el texto con la traza": logging.Formatter().format(record),
-    }
-
-
 def _message_without_the_name(records, code):
     """El mensaje del ERROR de `code`, tras comprobar que no lleva traza y que ningún registro trae
     el nombre del adjunto."""
@@ -89,7 +78,7 @@ def _message_without_the_name(records, code):
         "config.undeleted_files.cause(), que da la clase y el errno sin la ruta."
     )
     for each in records:
-        for where, text in _outputs(each).items():
+        for where, text in outputs(each).items():
             assert CHOSEN not in text, (
                 f"{where} de un registro de {each.name} trae el nombre del adjunto («{CHOSEN}»), "
                 "que eligió quien envió la propuesta y puede llevar su nombre o su RUT: saldría al "
