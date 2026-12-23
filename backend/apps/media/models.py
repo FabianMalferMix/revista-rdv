@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import traceback
 from io import BytesIO
 from pathlib import PurePosixPath
 
@@ -12,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image, ImageOps
 
-from config import publishing
+from config import publishing, undeleted_files
 from config.content_policy import embed_provider_names
 from config.models import TimestampedModel
 from config.protected_media import file_name, random_upload_path
@@ -51,7 +52,26 @@ _COPY_NAME = re.compile(
 
 
 class ImageCleanupError(Exception):
-    """No se pudo reescribir sin metadatos una imagen recién subida: no se publica."""
+    """No se pudo reescribir sin metadatos una imagen recién subida: no se publica. Su texto es el
+    motivo, sin el nombre del archivo."""
+
+
+def _reason(exc):
+    """Por qué no se pudo limpiar una imagen, sin su nombre: el formato que la limpieza no sabe
+    reescribir, o la clase y el `errno` del error, cuyo texto repite la ruta."""
+    if isinstance(exc, ImageCleanupError):
+        return str(exc)
+    return undeleted_files.cause(exc)
+
+
+def _raised_at(exc):
+    """Dónde saltó `exc`: el archivo del código, la línea y la función del último marco de su
+    traza, sin el texto del error. Con eso se distingue el disco, Pillow o un fallo del código."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    if not frames:
+        return "un lugar que la traza no dice"
+    last = frames[-1]
+    return f"{PurePosixPath(last.filename).name}:{last.lineno} ({last.name})"
 
 
 class MediaAsset(models.Model):
@@ -237,10 +257,10 @@ class MediaAsset(models.Model):
             if not isinstance(exc, (*IMAGE_ERRORS, ImageCleanupError)):
                 raise
             logger.warning(
-                "La imagen %s (recurso %s) no se pudo limpiar: %s",
-                self.file.name,
+                "La imagen del recurso %s, en la carpeta %s, no se pudo limpiar: %s",
                 self.pk,
-                exc,
+                undeleted_files.folder(self.file.name),
+                _reason(exc),
                 extra={"event": "media.image_not_cleaned"},
             )
             return False
@@ -265,17 +285,25 @@ class MediaAsset(models.Model):
         return True
 
     def _reject_upload(self, exc):
-        """Rechaza la imagen recién subida que no se pudo limpiar: registra el ERROR, con la
-        traza de `exc` (se llama desde el `except` que la atrapó), borra su archivo y lanza
-        ImageCleanupError, que deshace el guardado. El registro nombra el archivo y no la fila,
-        que la transacción deshace: quien opere no la encontraría en el panel."""
-        logger.exception(
-            "La imagen recién subida %s no se pudo limpiar: no se guardó ni se publica",
-            self.file.name,
+        """Rechaza la imagen recién subida que no se pudo limpiar: registra el ERROR, borra su
+        archivo y lanza ImageCleanupError, que deshace el guardado.
+
+        El registro dice la carpeta, el motivo y dónde saltó `exc`. No dice el nombre, que puso
+        quien la subió, ni lleva la traza, que lo repite con la ruta: lo que lleva sale al log
+        JSON y a Sentry. Tampoco dice la fila, que la transacción deshace: quien opere no la
+        encontraría en el panel."""
+        reason = _reason(exc)
+        logger.error(
+            "Una imagen recién subida a la carpeta %s no se pudo limpiar: %s, en %s. No se guardó "
+            "ni se publica",
+            undeleted_files.folder(self.file.name),
+            reason,
+            _raised_at(exc),
             extra={"event": "media.upload_not_cleaned"},
         )
         self.file.storage.delete(self.file.name)
-        raise ImageCleanupError(self.file.name) from exc
+        # Sin `exc` encadenada: su texto repite la ruta, y una traza que llegara a ella la llevaría.
+        raise ImageCleanupError(reason) from None
 
     def _mark_stripped(self):
         self.metadata_stripped_at = timezone.now()

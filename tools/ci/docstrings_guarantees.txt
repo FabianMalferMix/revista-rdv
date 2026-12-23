@@ -44,6 +44,7 @@ backend/tests/config/test_log_redaccion_extra.py
 backend/tests/config/test_logging_pipeline.py
 backend/tests/config/test_smtp_rejection_log.py
 backend/tests/config/test_undeleted_files.py
+backend/tests/media/test_image_logs.py
 backend/tests/infra/test_caddy_redaction.py
 backend/tests/media/test_embed_consent.py
 backend/tests/community/test_newsletter.py
