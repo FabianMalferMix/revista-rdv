@@ -38,6 +38,11 @@ logger = logging.getLogger(__name__)
 AXES_RETENTION_DAYS = 90
 
 
+def _count(number, singular, plural):
+    """El número con la palabra que concuerda con él: «1 envío», «2 envíos», «0 envíos»."""
+    return f"{number} {singular if number == 1 else plural}"
+
+
 class Command(BaseCommand):
     help = "Purga PII caducada: suscriptores, envíos resueltos e intentos de acceso."
 
@@ -60,12 +65,19 @@ class Command(BaseCommand):
         resolved = Submission.objects.filter(status__in=Submission.RESOLVED, resolved_at__lt=cutoff)
         n_pending, n_unsub, n_subm = pending.count(), unsubscribed.count(), resolved.count()
         n_axes = self._axes_queryset(axes_cutoff)
+        counted = {
+            "pending": _count(n_pending, "suscriptor pendiente", "suscriptores pendientes"),
+            "unsubscribed": _count(n_unsub, "dado de baja", "dados de baja"),
+            "resolved": _count(n_subm, "envío", "envíos"),
+            "axes": _count(n_axes["count"], "intento de acceso", "intentos de acceso"),
+        }
 
         if options["dry_run"]:
+            retry = _count(undeleted_files.pending(), "archivo anotado", "archivos anotados")
             self.stdout.write(
-                f"[dry-run] se borrarían {n_pending} suscriptores PENDING, "
-                f"{n_unsub} dados de baja, {n_subm} envíos y {n_axes['count']} intentos de acceso, "
-                f"y se volverían a intentar {undeleted_files.pending()} archivos sin borrar."
+                f"[dry-run] se borrarían {counted['pending']}, {counted['unsubscribed']}, "
+                f"{counted['resolved']} y {counted['axes']}, y se volvería a intentar borrar "
+                f"{retry}."
             )
             return
 
@@ -83,7 +95,9 @@ class Command(BaseCommand):
         else:
             if still_undeleted:
                 # El ERROR de config/undeleted_files.py dice de qué campos son y por qué siguen.
-                errors.append((f"{still_undeleted} archivos sin borrar", None))
+                errors.append(
+                    (_count(still_undeleted, "archivo sin borrar", "archivos sin borrar"), None)
+                )
 
         attachments = [(sub.pk, sub.file.storage, sub.file.name) for sub in resolved if sub.file]
         left = []
@@ -114,7 +128,8 @@ class Command(BaseCommand):
                 if queryset is resolved:
                     transaction.on_commit(check_attachments)
         if left:
-            errors.append((f"{len(left)} adjuntos (envíos {', '.join(map(str, left))})", None))
+            rows = ("envío " if len(left) == 1 else "envíos ") + ", ".join(map(str, left))
+            errors.append((f"{_count(len(left), 'adjunto', 'adjuntos')} ({rows})", None))
 
         if errors:
             # Una base que no responde se reintenta (la purga es idempotente); el resto se arregla
@@ -126,11 +141,16 @@ class Command(BaseCommand):
                 "La purga no terminó: " + "; ".join(label for label, _ in errors) + ". "
                 "El log dice por qué."
             )
+        retried_files = _count(
+            retried,
+            "archivo que no se había podido borrar",
+            "archivos que no se habían podido borrar",
+        )
         self.stdout.write(
             self.style.SUCCESS(
-                f"Purgados: {n_pending} suscriptores PENDING, {n_unsub} dados de baja, "
-                f"{n_subm} envíos ({len(attachments)} adjuntos), {n_axes['count']} intentos de "
-                f"acceso y {retried} archivos que no se habían podido borrar."
+                f"Purgados: {counted['pending']}, {counted['unsubscribed']}, "
+                f"{counted['resolved']} ({_count(len(attachments), 'adjunto', 'adjuntos')}), "
+                f"{counted['axes']} y {retried_files}."
             )
         )
 

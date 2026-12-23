@@ -10,9 +10,11 @@ que no responde, sale con ese mismo error, y la tarea la reintenta, hasta tres v
 import logging
 from datetime import timedelta
 from io import StringIO
+from unittest import mock
 
 import pytest
 from axes.models import AccessAttempt, AccessFailureLog, AccessLog
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -24,6 +26,7 @@ from apps.community.models import NewsletterSubscriber
 from apps.submissions.management.commands.purge_stale_data import AXES_RETENTION_DAYS
 from apps.submissions.models import Submission
 from apps.submissions.tasks import purge_stale_pii
+from config import undeleted_files
 from tests.factories import make_submission
 
 pytestmark = pytest.mark.django_db
@@ -112,9 +115,89 @@ def test_purge_dry_run_deletes_nothing():
     assert NewsletterSubscriber.objects.filter(pk=old.pk).exists()
     # Control: la corrida en seco lo cuenta, y la real, después, lo borra. Una purga que no
     # seleccionara nada también lo dejaría en la base.
-    assert "se borrarían 1 suscriptores PENDING" in salida.getvalue()
+    assert "se borrarían 1 suscriptor pendiente" in salida.getvalue()
     call_command("purge_stale_data", days=180, stdout=StringIO())
     assert not NewsletterSubscriber.objects.filter(pk=old.pk).exists()
+
+
+def _stale_of_each(number):
+    """`number` de cada cosa que cuenta la purga, todas caducadas: suscripciones pendientes y dadas
+    de baja, envíos rechazados con su manuscrito, intentos de acceso y archivos que una purga
+    anterior no pudo borrar, anotados y todavía en el disco."""
+    storage = Submission._meta.get_field("file").storage
+    for i in range(number):
+        for status in (NS.PENDING, NS.UNSUBSCRIBED):
+            _age(NewsletterSubscriber.objects.create(email=f"{status}{i}@x.cl", status=status), 200)
+        manuscript = SimpleUploadedFile(f"manuscrito{i}.pdf", b"%PDF-1.4 contenido")
+        _age(make_submission(author_email=f"a{i}@x.cl", status=SS.REJECTED, file=manuscript), 200)
+        attempt = AccessAttempt.objects.create(
+            username=f"alguien{i}", ip_address="203.0.113.5", failures_since_start=1
+        )
+        AccessAttempt.objects.filter(pk=attempt.pk).update(
+            attempt_time=timezone.now() - timedelta(days=AXES_RETENTION_DAYS + 1)
+        )
+        left_behind = storage.save(f"submissions/quedo{i}.pdf", ContentFile(b"%PDF-1.4 quedo"))
+        undeleted_files.record("submissions.Submission.file", left_behind)
+
+
+@pytest.mark.parametrize("number", [0, 1, 2])
+def test_each_count_of_the_purge_agrees_with_its_number(number):
+    """Cada cuenta de los mensajes de la purga concuerda con su número, con --dry-run y sin él:
+    «1 envío (1 adjunto)», «2 envíos (2 adjuntos)» y «0 envíos (0 adjuntos)». Los lee quien opera,
+    en la terminal y en el log del worker, y «1 envíos» lo haría dudar de si leyó bien la cuenta.
+    Tampoco dicen «PENDING», el nombre interno del estado, sino «pendiente», como el panel."""
+    _stale_of_each(number)
+
+    def counted(one, many):
+        return f"{number} {one if number == 1 else many}"
+
+    pending = counted("suscriptor pendiente", "suscriptores pendientes")
+    unsubscribed = counted("dado de baja", "dados de baja")
+    resolved = counted("envío", "envíos")
+    attempts = counted("intento de acceso", "intentos de acceso")
+
+    dry_run = StringIO()
+    call_command("purge_stale_data", days=180, dry_run=True, stdout=dry_run)
+    assert dry_run.getvalue().strip() == (
+        f"[dry-run] se borrarían {pending}, {unsubscribed}, {resolved} y {attempts}, y se volvería "
+        f"a intentar borrar {counted('archivo anotado', 'archivos anotados')}."
+    ), "La corrida en seco dice una cuenta que no concuerda con su número (purge_stale_data)."
+
+    done = StringIO()
+    call_command("purge_stale_data", days=180, stdout=done)
+    retried = counted(
+        "archivo que no se había podido borrar", "archivos que no se habían podido borrar"
+    )
+    assert done.getvalue().strip() == (
+        f"Purgados: {pending}, {unsubscribed}, {resolved} "
+        f"({counted('adjunto', 'adjuntos')}), {attempts} y {retried}."
+    ), "La purga dice una cuenta que no concuerda con su número (purge_stale_data)."
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("number", [1, 2])
+def test_the_error_of_the_purge_agrees_with_its_number(number):
+    """El error con que sale la purga cuando algo quedó en el disco concuerda con su número: «1
+    archivo sin borrar» y «2 archivos sin borrar», «1 adjunto (envío 12)» y «2 adjuntos (envíos 12,
+    15)». Lo lee quien opera, en la terminal o en Sentry, para saber cuánto quedó y de qué envíos."""
+    _stale_of_each(number)
+    # El orden en que la purga recorre los envíos, el del modelo.
+    rows = ", ".join(str(pk) for pk in Submission.objects.values_list("pk", flat=True))
+    storage = Submission._meta.get_field("file").storage
+
+    def refuse(name):
+        raise PermissionError("sin permiso para borrar")
+
+    with mock.patch.object(storage, "delete", refuse), pytest.raises(CommandError) as failed:
+        call_command("purge_stale_data", days=180, verbosity=0)
+
+    if number == 1:
+        left = f"1 archivo sin borrar; 1 adjunto (envío {rows})"
+    else:
+        left = f"{number} archivos sin borrar; {number} adjuntos (envíos {rows})"
+    assert str(failed.value) == f"La purga no terminó: {left}. El log dice por qué.", (
+        "El error de la purga dice una cuenta que no concuerda con su número (purge_stale_data)."
+    )
 
 
 def test_purge_task_wraps_command():
@@ -182,7 +265,7 @@ def test_a_manuscript_that_cannot_be_deleted_does_not_stop_the_purge(monkeypatch
         raise PermissionError("sin permiso para borrar")
 
     monkeypatch.setattr(storage, "delete", refuse)
-    with pytest.raises(CommandError, match=rf"1 adjuntos \(envíos {sub.pk}\)"):
+    with pytest.raises(CommandError, match=rf"1 adjunto \(envío {sub.pk}\)"):
         call_command("purge_stale_data", days=180, verbosity=0)
     assert _gone(sub, pending, attempt)
     assert storage.exists(name)
