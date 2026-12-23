@@ -51,7 +51,9 @@ def send_confirmation(sub):
     fuera de él: el panel, que guarda dentro de una, llama desde `transaction.on_commit`.
 
     Si el broker no responde, el error sube a Sentry, y el enlace que no salió deja de valer y de
-    contar para el tope de reenvío: el alta repetida pide otro en el acto.
+    contar para el tope de reenvío: el alta repetida pide otro en el acto. Si sustituía a un
+    enlace que aún valía (`sub.previous_confirm`), ese vuelve, con su hora: la persona confirma
+    con el correo que ya recibió, y el tope cuenta ese correo, que sí se encoló.
     """
     try:
         send_confirmation_email.delay_on_commit(sub.pk)
@@ -63,8 +65,11 @@ def send_confirmation(sub):
             extra={"event": "community.confirmation_not_queued"},
         )
         # Solo si sigue esperando ese enlace: otra alta pudo pedir uno nuevo, que sí salió.
-        NewsletterSubscriber.objects.filter(pk=sub.pk, confirm_token=sub.confirm_token).update(
-            confirm_token_at=None
-        )
+        waiting = NewsletterSubscriber.objects.filter(pk=sub.pk, confirm_token=sub.confirm_token)
+        if sub.previous_confirm:
+            token, issued_at = sub.previous_confirm
+            waiting.update(confirm_token=token, confirm_token_at=issued_at)
+        else:
+            waiting.update(confirm_token_at=None)
         return False
     return True

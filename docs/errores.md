@@ -131,7 +131,8 @@ reenviar la confirmación a `<n>` suscripciones…». El mensaje del log da el n
 no su correo.
 
 Ese intento no cuenta para el tope de diez minutos entre dos correos de confirmación: si la
-persona repite el alta, el correo se vuelve a pedir en el acto.
+persona repite el alta, el correo se vuelve a pedir en el acto. Si ya tenía el enlace de un
+correo anterior que aún valía, ese enlace sigue valiendo: puede confirmar con él.
 
 **Causa probable.** El broker caído, reiniciándose o inalcanzable en ese momento. `/readyz/` lo
 dice con `"broker": false`.

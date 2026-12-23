@@ -86,9 +86,20 @@ class NewsletterSubscriber(models.Model):
     # Cada una fija `status_changed_at` y limpia lo que deja de valer. El alta y su tope de
     # reenvío viven en community/services.py.
 
+    # El enlace de confirmación que `request_confirmation` acaba de sustituir, como
+    # (token, hora), si aún valía. Vive solo en memoria: `services.send_confirmation` lo
+    # devuelve a la fila si el correo con el enlace nuevo no se pudo encolar.
+    previous_confirm = None
+
     def request_confirmation(self):
         """Pendiente, con un token de confirmación nuevo que caduca. Una confirmación
-        anterior ya no vale: si vuelve tras darse de baja, tiene que confirmar otra vez."""
+        anterior ya no vale: si vuelve tras darse de baja, tiene que confirmar otra vez.
+
+        Si el enlace anterior aún valía, queda en `previous_confirm` hasta que el correo con
+        el nuevo se encola."""
+        self.previous_confirm = (
+            (self.confirm_token, self.confirm_token_at) if self.confirm_token_is_valid() else None
+        )
         now = timezone.now()
         if not self.token:
             self.token = secrets.token_urlsafe(32)  # baja: estable de por vida

@@ -11,6 +11,8 @@ purga, y mover los que ya estaban en un estado no se anuncia como un éxito.
 import pytest
 from django.contrib.admin.models import LogEntry
 from django.core import mail
+from django.test import Client
+from django.urls import reverse
 
 from apps.community.models import NewsletterSubscriber
 from apps.submissions.models import Submission
@@ -173,6 +175,45 @@ def test_resending_with_the_broker_down_says_how_many_did_not_get_it(panel, brok
     ]
     sent = sorted(message.to for message in mail.outbox)
     assert sent == [["ana@example.com"], ["berta@example.com"]]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_resending_with_the_broker_down_keeps_the_link_already_sent(panel, broker):
+    """Si «Reenviar la confirmación» no logra encolar el correo nuevo, la persona confirma con el
+    enlace del correo que ya recibió: el reenvío que no salió no puede dejarla sin ninguno. El
+    control: con el broker en pie, el reenvío le manda un enlace nuevo, y el anterior deja de
+    valer."""
+    ana = make_pending_subscriber(email="ana@example.com")
+    berta = make_pending_subscriber(email="berta@example.com")
+    before = {
+        sub.email: reverse("community:confirm", args=[sub.confirm_token]) for sub in (ana, berta)
+    }
+
+    def resend(sub):
+        response = panel.post(SUBSCRIBERS, {"action": "do_resend", "_selected_action": [sub.pk]})
+        assert response.status_code == 302
+
+    broker.down = True
+    resend(ana)
+    broker.down = False
+    resend(berta)
+    assert [message.to for message in mail.outbox] == [["berta@example.com"]]
+
+    visitor = Client()
+    response = visitor.post(before["ana@example.com"])
+    assert response.status_code == 200, (
+        f"El enlace que ana ya tenía respondió {response.status_code} tras un reenvío que el "
+        "broker no tomó: tiene que seguir confirmando. NewsletterSubscriberAdmin.do_resend pide "
+        "el enlace nuevo con request_confirmation, y services.send_confirmation devuelve el "
+        "anterior si el correo no se encola."
+    )
+    assert NewsletterSubscriber.objects.get(pk=ana.pk).status == S.CONFIRMED
+    # El control: con el broker en pie, el reenvío cambia el enlace y solo vale el último.
+    assert visitor.post(before["berta@example.com"]).status_code == 404
+    berta.refresh_from_db()
+    latest = reverse("community:confirm", args=[berta.confirm_token])
+    assert latest in mail.outbox[0].body
+    assert visitor.post(latest).status_code == 200
 
 
 def test_unsubscribing_from_the_panel_leaves_a_record(panel):
