@@ -150,6 +150,15 @@ function expect(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+// Una página a la que se llega con un clic o con un envío llega con su transición (estados.css,
+// «Entre páginas»), y mientras dura, su foto cubre la página nueva: lo que hay en un punto de la
+// pantalla se mide cuando terminó. La transición empieza en la primera pintura, así que antes se
+// espera un cuadro. `visit` no la necesita: el navegador no anima lo que abre por su cuenta.
+async function afterThePageTransition(page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+  await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'), null, { timeout: 5000 });
+}
+
 // La ficha del primer registro del índice con un reproductor externo, y la dirección de ese
 // reproductor.
 async function visitPlayer(page) {
@@ -935,6 +944,7 @@ const CHECKS = [
       await page
         .waitForFunction(() => document.activeElement && document.activeElement.name === 'email', null, { timeout: 2000 })
         .catch(() => {});
+      await afterThePageTransition(page);
       const state = await page.evaluate(() => {
         const input = document.activeElement;
         const error = document.getElementById(`${input.id}_error`);
