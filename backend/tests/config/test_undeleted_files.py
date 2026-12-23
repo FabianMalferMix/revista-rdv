@@ -237,7 +237,7 @@ def test_a_purge_that_still_cannot_delete_keeps_the_note_and_counts_it_without_n
     undeleted = _the_note()
     caplog.clear()
 
-    with pytest.raises(CommandError, match="1 archivos sin borrar") as failed:
+    with pytest.raises(CommandError, match="1 archivo sin borrar") as failed:
         call_command("purge_stale_data", verbosity=0)
 
     assert CHOSEN not in str(failed.value), f"El error de la purga trae el nombre: {failed.value}"
