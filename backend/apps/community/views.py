@@ -77,7 +77,8 @@ def subscribe(request):
     sub = services.subscribe(form.cleaned_data["email"])
     if sub is not None:
         # La vista no abre una transacción: el correo se encola en el acto. Si el broker no lo
-        # toma, la respuesta tampoco cambia, y repetir el alta lo vuelve a pedir sin esperar.
+        # toma, la respuesta tampoco cambia, el enlace que ya tenía la persona sigue valiendo y
+        # repetir el alta lo vuelve a pedir sin esperar.
         services.send_confirmation(sub)
     messages.success(request, ALTA_NEUTRA)
     return HttpResponseRedirect(nxt)
