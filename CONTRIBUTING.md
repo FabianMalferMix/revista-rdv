@@ -53,13 +53,13 @@ pruebas cada vez, como el CI. Funciona igual desde una copia de `git worktree`.
 Al final dice qué quedó en rojo: qué protege, las primeras líneas del error, cómo se arregla y la
 orden que repite esa parte sola; si falló la prueba de humo, la que repite solo las comprobaciones
 que fallaron. El registro entero de cada parte queda en
-`~/.cache/resenas-checks/registros/`, con el de las últimas diez corridas. Sale con 0 si todo está
-en verde, con 1 si algo falló y con 2 si no pudo comprobar (Docker apagado, la imagen sin
-construir), y entonces dice qué falta. Si el árbol cambia mientras corre, no da el resultado por
-bueno. pip-audit, pre-commit, gitleaks y trivy se instalan en las versiones de
-`tools/ci/versions.env`, también en `~/.cache/resenas-checks/`, y los binarios se verifican con su
-suma. Al final nombra lo que no corrió y da la orden que ensaya el arranque de producción y el
-respaldo.
+`~/.cache/resenas-checks/registros/`, con el de las últimas diez corridas y el de las que siguen en
+marcha, que ninguna otra borra. Sale con 0 si todo está en verde, con 1 si algo falló y con 2 si no
+pudo comprobar (Docker apagado, la imagen sin construir), y entonces dice qué falta. Si el árbol
+cambia mientras corre, no da el resultado por bueno. pip-audit, pre-commit, gitleaks y trivy se
+instalan en las versiones de `tools/ci/versions.env`, también en `~/.cache/resenas-checks/`, y los
+binarios se verifican con su suma. Al final nombra lo que no corrió y da la orden que ensaya el
+arranque de producción y el respaldo.
 
 El arranque de producción tras Caddy (job `prod-runtime`) y el respaldo (job `backup-restore`) se
 ensayan en local, con sus pasos tal como están en `.github/workflows/ci.yml`:

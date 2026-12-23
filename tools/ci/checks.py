@@ -57,6 +57,9 @@ PROJECT = "resenas-checks"
 NETWORK = f"{PROJECT}_default"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / PROJECT
 KEEP_RUNS = 10
+# El archivo de la carpeta de registro que la corrida tiene tomado mientras dura: la poda de las
+# demás corridas no borra una carpeta cuyo candado sigue tomado.
+RUN_LOCK = "en-marcha.lock"
 COMPOSE = (
     "docker",
     "compose",
@@ -1302,12 +1305,32 @@ def select(args):
 
 
 def prepare_logs():
+    """La carpeta del registro de esta corrida, con su candado tomado, y la poda de las viejas:
+    quedan las KEEP_RUNS últimas y las de las corridas que siguen en marcha. Devuelve la carpeta y
+    el candado, que el sistema suelta al terminar el proceso, también si muere."""
     runs = CACHE / "registros"
     logs = runs / datetime.now().strftime("%Y-%m-%d-%H%M%S")
     logs.mkdir(parents=True, exist_ok=True)
+    # Compartido: dos corridas que empiezan en el mismo segundo comparten carpeta.
+    running = (logs / RUN_LOCK).open("a", encoding="utf-8")
+    fcntl.flock(running, fcntl.LOCK_SH)
     for old in sorted(path for path in runs.iterdir() if path.is_dir())[:-KEEP_RUNS]:
-        shutil.rmtree(old, ignore_errors=True)
-    return logs
+        if not in_progress(old):
+            shutil.rmtree(old, ignore_errors=True)
+    return logs, running
+
+
+def in_progress(folder):
+    """Si la corrida de la carpeta `folder` sigue en marcha: tiene tomado su candado. Una carpeta
+    sin candado es de una corrida anterior a él, que ya terminó."""
+    try:
+        with (folder / RUN_LOCK).open("rb") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
 
 
 def main(argv=None):
@@ -1334,14 +1357,14 @@ def main(argv=None):
         return stop()
 
     started = time.monotonic()
-    lock = None
+    lock = running = None
     try:
         parts = select(args)
         # Lo que no crea ni borra bases ni rehace la imagen de producción corre también mientras
         # corre lo demás: --fast, y las partes sueltas como ruff o gitleaks.
         shared = any(part.services or part.name in FULL for part in parts)
         lock = hold_lock() if shared and not args.fast else None
-        logs = prepare_logs()
+        logs, running = prepare_logs()
         ctx = Context(logs)
         ctx.solo = tuple(args.solo or ())
         ctx.fast, ctx.lock = args.fast, lock
@@ -1351,14 +1374,16 @@ def main(argv=None):
         before = fingerprint()
         results = run_parts(ctx, parts, runners)
         changed = fingerprint() != before
+        elapsed = time.monotonic() - started
+        return summarize(results, logs, elapsed, changed, fast=args.fast, only=bool(args.only))
     except CannotCheck as problem:
         say(f"No se comprobó nada: {problem}")
         return 2
     finally:
-        if lock:
-            lock.close()
-    elapsed = time.monotonic() - started
-    return summarize(results, logs, elapsed, changed, fast=args.fast, only=bool(args.only))
+        # El resumen lee los registros: la carpeta sigue protegida hasta después de él.
+        for handle in (lock, running):
+            if handle:
+                handle.close()
 
 
 if __name__ == "__main__":
