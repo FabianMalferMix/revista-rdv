@@ -25,6 +25,7 @@ from django.test import override_settings
 from django.urls import reverse
 from PIL import Image, ImageOps
 
+from apps.media.admin import UPLOAD_NOT_CLEANED
 from apps.media.models import ImageCleanupError, MediaAsset, Recording
 from apps.submissions.models import Submission
 from tests.factories import image_bytes
@@ -242,6 +243,107 @@ def test_the_panel_turns_an_upload_it_cannot_clean_into_a_form_error(
         "La imagen guardada no está en la biblioteca donde se buscan los archivos "
         f"({_library_files()}): la comprobación de que no queda archivo no probaría nada."
     )
+
+
+@override_settings(FILE_UPLOAD_MAX_MEMORY_SIZE=0)
+def test_a_full_disk_while_cleaning_an_upload_is_a_form_error_with_its_code(
+    client, autor, monkeypatch, sentry_events
+):
+    """Si el disco se llena mientras la foto recién subida se reescribe sin metadatos, la ficha
+    vuelve con el motivo, sin fila ni archivo, y el ERROR llega a Sentry con su código, que lleva a
+    quien opere a la entrada del catálogo y de ahí al disco. Sin esto, quien sube recibe un error
+    500 y el registro no dice el código. Control: la misma subida, con el disco en orden, se
+    guarda."""
+    client.force_login(autor)
+    client.raise_request_exception = False
+
+    # La copia limpia ocupa el lugar del original con os.replace: ahí falla.
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", _disk_full)
+        response = _upload_photo(client)
+
+    assert response.status_code == 200, (
+        f"Una imagen que no se pudo reescribir por el disco lleno respondió "
+        f"{response.status_code}, y no la ficha con el motivo. MediaAsset.strip_metadata "
+        "(apps/media/models.py) tiene que tratar un fallo al codificar o reemplazar el original de "
+        "una subida como uno al leerla: borrar el archivo, registrar el ERROR y lanzar "
+        "ImageCleanupError, que el panel convierte en el error del formulario."
+    )
+    page = BeautifulSoup(response.content, "html.parser")
+    errors = [" ".join(li.get_text().split()) for li in page.select(".field-file .errorlist li")]
+    assert errors == [UPLOAD_NOT_CLEANED], (
+        f"El campo de la imagen dice {errors}, y no el motivo de UploadNotCleanedField."
+    )
+    assert not MediaAsset.objects.exists(), (
+        "Quedó la fila de una imagen que no se pudo reescribir: la biblioteca la ofrecería sin "
+        "limpiar o sin su archivo."
+    )
+    assert _library_files() == [], (
+        f"Quedó {_library_files()} en la biblioteca tras una subida que no se pudo reescribir: "
+        "el original conserva la ubicación de la foto y se serviría en /media/."
+    )
+    reported = [(event["level"], event.get("tags", {}).get("event")) for event in sentry_events()]
+    assert reported == [("error", "media.upload_not_cleaned")], (
+        f"A Sentry le llegó {reported}, y no un solo ERROR con el código media.upload_not_cleaned: "
+        "quien opere no llegaría a la entrada del catálogo que lo manda a mirar el disco."
+    )
+
+    response = _upload_photo(client)
+    assert response.status_code == 302, (
+        f"La misma subida, con el disco en orden, respondió {response.status_code} y no guardó la "
+        "imagen: la prueba pasaría también con un panel que rechazara toda subida."
+    )
+    assert MediaAsset.objects.filter(alt_text="Recital en el patio").exists()
+
+
+def test_the_log_of_an_upload_it_cannot_clean_names_its_file_and_not_a_row(caplog):
+    """El ERROR de una subida que no se pudo limpiar nombra el archivo, que es lo que quien opere
+    puede buscar, y dice que no se guardó. No nombra la fila: la transacción la deshace, y su número
+    llevaría a buscar en el panel un recurso que no existe."""
+    with pytest.raises(ImageCleanupError) as rejected:
+        MediaAsset.objects.create(
+            file=SimpleUploadedFile("anim.gif", image_bytes("GIF", size=(20, 20), color=(1, 2, 3))),
+            alt_text="Gif",
+        )
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if getattr(record, "event", None) == "media.upload_not_cleaned"
+    ]
+    name = rejected.value.args[0]
+    expected = f"La imagen recién subida {name} no se pudo limpiar: no se guardó ni se publica"
+    assert messages == [expected], (
+        f"El registro de la subida rechazada dice {messages}. Tiene que nombrar el archivo "
+        f"({name}) y decir que no se guardó, sin el número de la fila, que la transacción deshace: "
+        "lo arma MediaAsset._reject_upload (apps/media/models.py)."
+    )
+
+
+def test_a_published_image_that_cannot_be_rewritten_lets_the_task_retry(monkeypatch):
+    """Con una imagen ya publicada, un fallo del disco al reescribirla sin metadatos sube, y la
+    tarea que la procesa (process_image) reintenta los del disco. Si strip_metadata lo atrapara,
+    el original seguiría con su ubicación y nadie volvería a intentarlo. Control: con el disco en
+    orden, la misma imagen queda limpia."""
+    asset = MediaAsset.objects.create(
+        file=SimpleUploadedFile("foto.jpg", image_bytes(size=(300, 200))), alt_text="Recital"
+    )
+    # La foto vuelve a llevar su ubicación, como una subida antes de que se limpiaran al subir.
+    Path(asset.file.path).write_bytes(image_bytes(size=(300, 200), gps=True))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", _disk_full)
+        with pytest.raises(OSError) as failure:
+            asset.strip_metadata()
+    assert failure.value.errno == errno.ENOSPC, (
+        "Con una imagen ya publicada, strip_metadata atrapó el fallo del disco al reescribirla: "
+        "la tarea process_image, que reintenta los OSError, no lo volvería a intentar, y el "
+        "original seguiría con su ubicación. Solo una subida nueva convierte ese fallo en "
+        "ImageCleanupError."
+    )
+
+    assert asset.strip_metadata() is True
+    with Image.open(asset.file.path) as image:
+        assert 0x8825 not in image.getexif()
 
 
 # ── Archivos huérfanos ────────────────────────────────────

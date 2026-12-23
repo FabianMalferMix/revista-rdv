@@ -327,7 +327,7 @@ limpiar de metadatos». El mensaje dice el archivo, y la traza, por qué.
 
 **Causa probable.** Al subirla se comprobó que es JPEG, PNG o WebP y que se lee entera, así que lo
 que falla es lo demás: un bloque de metadatos dañado que Pillow no sabe interpretar, o el disco,
-al leer el archivo recién escrito. La traza dice cuál.
+al leer el archivo recién escrito o al escribir su copia limpia. La traza dice cuál.
 
 **Qué hacer.** Lee la traza en Sentry (`tags[event]:media.upload_not_cleaned`) o en el log de
 `web`:

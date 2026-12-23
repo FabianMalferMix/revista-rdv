@@ -208,9 +208,11 @@ class MediaAsset(models.Model):
         para no recomprimirla en cada guardado. Aplica antes `exif_transpose`, para que la
         orientación quede en los píxeles y la imagen no se vea girada al perder la etiqueta.
 
-        Falla cerrado: si una imagen recién subida no se puede reescribir, se borra su archivo
-        y se lanza ImageCleanupError, que deshace el guardado. Con una imagen ya publicada,
-        registra el fallo y devuelve False. Devuelve True si el original queda limpio.
+        Falla cerrado: si una imagen recién subida no se puede leer, codificar o reescribir (un
+        disco lleno), se borra su archivo y se lanza ImageCleanupError, que deshace el guardado.
+        Con una imagen ya publicada, un fallo al leerla se registra y devuelve False, y uno al
+        escribirla sube: la tarea que la procesa reintenta los del disco. Devuelve True si el
+        original queda limpio.
         """
         if not self.file:
             return True
@@ -231,14 +233,7 @@ class MediaAsset(models.Model):
                 limpia = ImageOps.exif_transpose(img)
         except Exception as exc:
             if force:
-                logger.exception(
-                    "La imagen recién subida %s (recurso %s) no se pudo limpiar: no se publica",
-                    self.file.name,
-                    self.pk,
-                    extra={"event": "media.upload_not_cleaned"},
-                )
-                self.file.storage.delete(self.file.name)
-                raise ImageCleanupError(self.file.name) from exc
+                self._reject_upload(exc)
             if not isinstance(exc, (*IMAGE_ERRORS, ImageCleanupError)):
                 raise
             logger.warning(
@@ -250,19 +245,37 @@ class MediaAsset(models.Model):
             )
             return False
 
-        fmt_out, kwargs = REWRITE_FORMATS[fmt]
-        if fmt_out == "JPEG" and limpia.mode not in ("RGB", "L"):
-            limpia = limpia.convert("RGB")
-        if icc:
-            kwargs = {**kwargs, "icc_profile": icc}  # el perfil de color no delata nada
-
-        buf = BytesIO()
-        limpia.save(buf, format=fmt_out, **kwargs)  # sin exif= ni xmp=: los metadatos se pierden
-        self._replace_original(buf.getvalue())
+        try:
+            fmt_out, kwargs = REWRITE_FORMATS[fmt]
+            if fmt_out == "JPEG" and limpia.mode not in ("RGB", "L"):
+                limpia = limpia.convert("RGB")
+            if icc:
+                kwargs = {**kwargs, "icc_profile": icc}  # el perfil de color no delata nada
+            buf = BytesIO()
+            # Sin exif= ni xmp=: los metadatos se pierden.
+            limpia.save(buf, format=fmt_out, **kwargs)
+            self._replace_original(buf.getvalue())
+        except Exception as exc:
+            if not force:
+                raise
+            self._reject_upload(exc)
         self.width, self.height = limpia.width, limpia.height
         type(self).objects.filter(pk=self.pk).update(width=limpia.width, height=limpia.height)
         self._mark_stripped()
         return True
+
+    def _reject_upload(self, exc):
+        """Rechaza la imagen recién subida que no se pudo limpiar: registra el ERROR, con la
+        traza de `exc` (se llama desde el `except` que la atrapó), borra su archivo y lanza
+        ImageCleanupError, que deshace el guardado. El registro nombra el archivo y no la fila,
+        que la transacción deshace: quien opere no la encontraría en el panel."""
+        logger.exception(
+            "La imagen recién subida %s no se pudo limpiar: no se guardó ni se publica",
+            self.file.name,
+            extra={"event": "media.upload_not_cleaned"},
+        )
+        self.file.storage.delete(self.file.name)
+        raise ImageCleanupError(self.file.name) from exc
 
     def _mark_stripped(self):
         self.metadata_stripped_at = timezone.now()
