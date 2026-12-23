@@ -1,13 +1,14 @@
 """El catálogo de los errores de operación (docs/errores.md) cuadra con el registro de los códigos
-(config/events.py): cada código tiene su entrada, con el código como título, y cada título «## »
-del catálogo es un código del registro. Cada entrada dice qué significa, la causa probable y qué
-hacer, y su urgencia es una de tres, con su porqué.
+(config/events.py): cada código tiene su entrada, con el código como título, cada título «## »
+del catálogo es un código del registro, y las entradas van en el orden del registro. Cada entrada
+dice qué significa, la causa probable y qué hacer, y su urgencia es una de tres, con su porqué.
 
 Lee docs/errores.md, en la raíz del repositorio: en el contenedor de desarrollo, que solo monta
 backend/, se salta; la corren el CI y tools/ci/checks.py.
 """
 
 import re
+from bisect import bisect_left
 
 import pytest
 
@@ -130,6 +131,7 @@ def problems(text, codes=EVENTS):
             continue
         seen[code] = line
         found += _entry_problems(code, line, body)
+    found += _order_problems(seen, list(codes))
     for code in codes:
         if code not in seen:
             found.append(
@@ -138,6 +140,43 @@ def problems(text, codes=EVENTS):
                 f"hacer. Añade a {CATALOG}, en el orden de {REGISTRY}, el título «## `{code}`» "
                 f"con cuatro párrafos: {_listed(LABELS)}."
             )
+    return found
+
+
+def _out_of_order(ranks):
+    """Las posiciones de `ranks` que sobran para que las demás vayan de menor a mayor: las que
+    quedan fuera de la subsecuencia creciente más larga. Así se nombra solo la entrada que se
+    movió, y no todas las que dejó atrás."""
+    tails, tail_at, previous = [], [], []
+    for at, rank in enumerate(ranks):
+        k = bisect_left(tails, rank)
+        if k == len(tails):
+            tails.append(rank)
+            tail_at.append(at)
+        else:
+            tails[k], tail_at[k] = rank, at
+        previous.append(tail_at[k - 1] if k else None)
+    kept, at = set(), (tail_at[-1] if tail_at else None)
+    while at is not None:
+        kept.add(at)
+        at = previous[at]
+    return [at for at in range(len(ranks)) if at not in kept]
+
+
+def _order_problems(seen, order):
+    """Las entradas que no van en el orden del registro, cada una con su línea y con la entrada
+    tras la que va. `seen` son las entradas del catálogo, en su orden, con su línea."""
+    listed = list(seen)
+    found = []
+    for at in _out_of_order([order.index(code) for code in listed]):
+        code = listed[at]
+        before = [other for other in order[: order.index(code)] if other in seen]
+        where = f"tras la de «{before[-1]}»" if before else "al principio, antes de las demás"
+        found.append(
+            f"{CATALOG}:{seen[code]}: la entrada de «{code}» no va en el orden de {REGISTRY}, "
+            "que promete la introducción del catálogo y que deja juntas las entradas de cada "
+            f"área. Muévela {where}."
+        )
     return found
 
 
@@ -232,3 +271,39 @@ def test_a_code_with_two_entries_fails():
     found = problems(_catalog(*map(_entry, CODES), _entry(CODES[0])), CODES)
     assert len(found) == 1, _report(found)
     assert f"«{CODES[0]}» ya tiene entrada en la línea 5" in found[0], _report(found)
+
+
+# Un registro de tres códigos, para los controles del orden.
+ORDERED = (*CODES, "demo.third_error")
+
+
+@pytest.mark.parametrize(
+    ("catalog", "moved", "where"),
+    [
+        ((0, 2, 1), ORDERED[2], f"Muévela tras la de «{ORDERED[1]}»."),
+        ((2, 0, 1), ORDERED[2], f"Muévela tras la de «{ORDERED[1]}»."),
+        ((1, 2, 0), ORDERED[0], "Muévela al principio, antes de las demás."),
+    ],
+    ids=["dos-cambiadas-de-sitio", "una-adelantada", "una-atrasada"],
+)
+def test_an_entry_out_of_order_fails_naming_its_line_and_where_it_goes(catalog, moved, where):
+    """Una entrada fuera del orden del registro: el mensaje dice su línea y tras cuál va, y nombra
+    solo la que se movió, no todas las que dejó atrás. Con dos cambiadas de sitio, nombra la
+    primera que aparece. La introducción del catálogo promete ese orden, que deja juntas las
+    entradas de cada área."""
+    text = _catalog(*(_entry(ORDERED[rank]) for rank in catalog))
+    line = text.splitlines().index(f"## `{moved}`") + 1
+    found = problems(text, ORDERED)
+    assert len(found) == 1, _report(found)
+    assert found[0].startswith(f"{CATALOG}:{line}: la entrada de «{moved}» no va en el orden"), (
+        _report(found)
+    )
+    assert found[0].endswith(where), _report(found)
+
+
+def test_the_catalog_in_the_order_of_the_registry_passes():
+    """El control del orden: las mismas tres entradas, en el orden del registro, no dan ningún
+    problema. Sin él, las pruebas del orden pasarían también con una comprobación que rechazara
+    cualquier orden."""
+    found = problems(_catalog(*map(_entry, ORDERED)), ORDERED)
+    assert not found, _report(found)
