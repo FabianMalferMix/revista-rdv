@@ -14,6 +14,12 @@
 {% endblock %}
 
 {% block head_extra %}
+  {% comment %}
+     El texto del título (#lectura-titulo, data-titulo-llega) es adonde llega el título que viaja
+     desde una lista (static/js/transitions.js): la primera pintura lo espera, para que la
+     transición lo encuentre.
+  {% endcomment %}
+  <link rel="expect" href="#lectura-titulo" blocking="render">
   <script type="application/ld+json" nonce="{{ request.csp_nonce }}">
   {
     "@context": "https://schema.org",
@@ -46,7 +52,7 @@
       {% else %}
         {% include "partials/_cejilla_de_texto.html" with a=article only %}
       {% endif %}
-      <h1{% if article.title|long_for_ficha %} class="titulo-largo"{% endif %}>{{ article.title }}</h1>
+      <h1{% if article.title|long_for_ficha %} class="titulo-largo"{% endif %}><span id="lectura-titulo" data-titulo-llega>{{ article.title }}</span></h1>
       {% if article.subtitle %}<p class="dek">{{ article.subtitle }}</p>{% endif %}
       {% include "content/partials/_firmas_lectura.html" with personas=article.bylines only %}
       <p class="meta">{% joined %}{{ article.reading_time }} min{% part %}{% if article.published_at %}<time datetime="{{ article.published_at|date:'Y-m-d' }}">{{ article.published_at|date:"j M Y" }}</time>{% endif %}{% endjoined %}</p>

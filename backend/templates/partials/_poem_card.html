@@ -3,7 +3,8 @@
    Fila de poema. Bajo el título va su primer verso, como en el «índice de primeros
    versos» de una antología: es lo que permite reconocer un poema sin abrirlo. Sale del
    cuerpo que la consulta ya trae, no cuesta ninguna consulta más. Un poema de un libro lleva
-   el libro al lado del título.
+   el libro al lado del título. El título lleva `data-titulo-viaja`: al pulsarlo, viaja hasta
+   ser el de la página que abre (static/js/transitions.js).
 
    Parámetros (se incluye con `only`):
      p              el poema (obligatorio), de `published().for_row()`: trae las firmas, el
@@ -21,7 +22,7 @@
   {% if p.published_at %}<time class="meta fila-fecha" datetime="{{ p.published_at|date:'Y-m-d' }}">{{ p.published_at|date:"j M Y" }}</time>{% endif %}
   <div class="fila-cuerpo">
     {% if not sin_cejilla %}<span class="kicker">Poema</span>{% endif %}
-    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ p.get_absolute_url }}">{% piece_title p %}</a></h{{ nivel }}>
+    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ p.get_absolute_url }}" data-titulo-viaja>{% piece_title p %}</a></h{{ nivel }}>
     {% if versos %}
       {% with lineas=p.body|adelanto:versos %}{% if lineas %}<p class="fila-verso fila-versos">{% for v in lineas %}<span>{{ v }}</span>{% endfor %}</p>{% endif %}{% endwith %}
     {% else %}

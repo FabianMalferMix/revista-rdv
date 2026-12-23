@@ -5,7 +5,8 @@
    siguen siendo enlaces propios. Ver «Filas» en componentes.css.
    Si el texto tiene imagen, va en miniatura a la derecha, a una tinta como las fotos de
    los listados: acompaña al título, que ya la nombra. Un texto de un libro lleva el libro al
-   lado del título.
+   lado del título. El título lleva `data-titulo-viaja`: al pulsarlo, viaja hasta ser el de la
+   página que abre (static/js/transitions.js).
 
    Parámetros (se incluye con `only`):
      a              el texto (obligatorio), de `published().for_row()`: trae la sección, la
@@ -20,7 +21,7 @@
   {% if a.published_at %}<time class="meta fila-fecha" datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}
   <div class="fila-cuerpo">
     {% include "partials/_cejilla_de_texto.html" with a=a only %}
-    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}">{% piece_title a %}</a></h{{ nivel }}>
+    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}" data-titulo-viaja>{% piece_title a %}</a></h{{ nivel }}>
     {% if a.subtitle %}<p class="dek">{{ a.subtitle }}</p>{% endif %}
   </div>
   <p class="meta fila-pie">

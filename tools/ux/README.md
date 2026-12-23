@@ -100,6 +100,13 @@ guiones ejecutándose de verdad. Comprueba que:
   que llega con htmx se monta;
 - con «reducir movimiento», ningún guion anima nada ni pide transiciones de vista, y la tirada, el
   estante, «Las voces» y la cabecera cambian igual;
+- a 951 y a 390 px, al pasar de una página a otra, el primer cuadro de la transición es la
+  pantalla de antes del clic, también con la lectura bajada hasta «Seguir leyendo», y ninguna
+  pieza viaja salvo la página, la cabecera y el título. Con «siguiente» o «anterior» entre poemas
+  y textos, también dentro de un libro, la hoja pasa en ese sentido sin moverse en vertical. Desde
+  el índice de poemas, el de un libro y los resultados de la lupa, el título pulsado sale de donde
+  estaba y viaja hasta el de la página; con la lupa abierta, la cabecera va con la página. Lo
+  demás pasa con un fundido, y con «reducir movimiento», sin transición;
 - el reproductor externo solo se carga al pulsar, y entonces pide sonar y le envía al proveedor
   solo el origen del sitio;
 - el aviso del reproductor lleva a la sección de la política de cookies que nombra, sin cargar el

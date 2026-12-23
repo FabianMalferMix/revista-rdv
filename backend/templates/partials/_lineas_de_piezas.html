@@ -2,7 +2,9 @@
 {% comment %}
    Unas piezas de un libro, una por línea, dentro de la lista de quien incluye: el título, que
    lleva a su página y se pulsa en toda la línea, y a su lado el primer verso, que permite
-   reconocer un poema sin abrirlo, o cuánto toma leer un texto.
+   reconocer un poema sin abrirlo, o cuánto toma leer un texto. El título lleva
+   `data-titulo-viaja`: al pulsarlo, viaja hasta ser el de la página que abre
+   (static/js/transitions.js).
 
    Parámetros (se incluye con `only`):
      pieces   los poemas y los textos (obligatorio), con sus firmas (`bylines_prefetch()`)
@@ -11,7 +13,7 @@
 {% endcomment %}
 {% for piece in pieces %}
   <li class="pieza">
-    <a class="enlace-total" href="{{ piece.get_absolute_url }}">{{ piece.title }}</a>
+    <a class="enlace-total" href="{{ piece.get_absolute_url }}" data-titulo-viaja>{{ piece.title }}</a>
     {% if piece|is_poem %}
       {% with verso=piece.body|primer_verso %}{% if verso %}<span class="pieza-verso">{{ verso|truncatechars:90 }}</span>{% endif %}{% endwith %}
     {% elif piece.reading_time %}

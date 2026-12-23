@@ -165,7 +165,8 @@ html{scroll-padding-top:calc(var(--alto-cabecera) + var(--s2))}
   .menu-mapa .foot-group a{display:block; padding:12px 0; font-size:var(--t1); color:var(--ink); text-decoration:none}
 }
 
-/* Solo la cabecera cambia: la página no entra en la transición. La cápsula llega con un
+/* Solo la cabecera cambia: la página no entra en la transición (la del paso de una página a
+   otra le da nombre mientras dura: ver «Entre páginas» en estados.css). La cápsula llega con un
    fundido, bajando 10 px, y la fila se desvanece después, cuando la cápsula ya casi está:
    el centro nunca queda vacío. Al volver arriba, al revés. */
 :root{view-transition-name:none}

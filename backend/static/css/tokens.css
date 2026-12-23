@@ -77,6 +77,10 @@
   --r-1:3px;
   --dur-fast:140ms; --dur-base:220ms; --ease:cubic-bezier(.22,.61,.36,1);
   --ease-tirada:cubic-bezier(.45,.05,.25,1);
+  /* Lo que dura el paso de una página a otra (estados.css, «Entre páginas»): el fundido de la
+     página que llega, el cambio de forma de la cabecera, la hoja que pasa con «siguiente» o
+     «anterior» y el título que viaja desde una lista. */
+  --dur-pagina:300ms; --dur-cabecera:360ms; --dur-hoja:560ms; --dur-titulo:520ms;
   /* --border solo SEPARA: sobre el papel apenas se distingue. Lo que delimita un
      control —el borde de un campo de formulario— necesita 3:1 (WCAG 1.4.11), sobre el
      papel y sobre el blanco del campo: para eso está --edge. */
@@ -144,12 +148,15 @@
          (el fechador de un pliego);
        · en la tirada: --z-pliego, y cada lugar de la pila, unos niveles más;
        · en la cabecera: los resultados de la búsqueda y, encima, el mapa de «Menú»;
+       · en el paso de una página a otra: la hoja vieja sobre la nueva cuando se retira, con
+         «anterior»;
        · en la página: el telón de la portada sobre la obra, y la obra que recibe el foco
          sobre el telón; la cabecera fija sobre todo eso, la vista ampliada de una foto sobre
          la cabecera y «Saltar al contenido» sobre todo. */
   --z-fondo:-1; --z-encima:1; --z-sobreimpresion:2;
   --z-pliego:1;
   --z-resultados:60; --z-menu:80;
+  --z-hoja-que-sale:1;
   --z-telon:1; --z-obra-enfocada:2; --z-cabecera:100; --z-lightbox:120; --z-salto:200;
 }
 

@@ -75,6 +75,12 @@
      defer: su primera línea pone la marca de la que depende la hoja antes de la primera pintura.
   {% endcomment %}
   <script src="{% static 'js/cabecera.js' %}{{ version_estaticos }}"></script>
+  {% comment %}
+     El paso de una página a otra: dice a la transición que pide estados.css («Entre páginas») si
+     la hoja pasa o si viaja un título. Sin defer: la página nueva avisa de su transición
+     (pagereveal) antes de la primera pintura, y la escucha tiene que estar puesta.
+  {% endcomment %}
+  <script src="{% static 'js/transitions.js' %}{{ version_estaticos }}"></script>
   {% block head_extra %}{% endblock %}
 </head>
 {% comment %}
