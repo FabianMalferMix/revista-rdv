@@ -13,6 +13,15 @@
   {% for c in poem.bylines %}<meta property="article:author" content="{{ c.display_name }}">{% endfor %}
 {% endblock %}
 
+{% block head_extra %}
+  {% comment %}
+     El texto del título (#lectura-titulo, data-titulo-llega) es adonde llega el título que viaja
+     desde una lista (static/js/transitions.js): la primera pintura lo espera, para que la
+     transición lo encuentre.
+  {% endcomment %}
+  <link rel="expect" href="#lectura-titulo" blocking="render">
+{% endblock %}
+
 {% block lienzo %}lienzo--ancho{% endblock %}
 
 {% block content %}
@@ -33,7 +42,7 @@
       {% else %}
         <p class="kicker"><a href="{% url 'content:poem_index' %}">Poemas</a></p>
       {% endif %}
-      <h1{% if poem.title|long_for_ficha %} class="titulo-largo"{% endif %}>{{ poem.title }}</h1>
+      <h1{% if poem.title|long_for_ficha %} class="titulo-largo"{% endif %}><span id="lectura-titulo" data-titulo-llega>{{ poem.title }}</span></h1>
       {% if poem.epigraph %}<p class="dek poem-epigraph">{{ poem.epigraph }}</p>{% endif %}
       {% include "content/partials/_firmas_lectura.html" with personas=poem.bylines only %}
       {% if poem.published_at %}<p class="meta"><time datetime="{{ poem.published_at|date:'Y-m-d' }}">{{ poem.published_at|date:"j M Y" }}</time></p>{% endif %}

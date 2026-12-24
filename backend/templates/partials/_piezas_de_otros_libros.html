@@ -2,7 +2,8 @@
 {% comment %}
    La lista de las piezas que la persona de la ficha firma en libros en que no participa, como un
    prólogo. Cada fila dice de qué libro es, con enlace a su índice, y quiénes lo hicieron: sin sus
-   nombres, el libro parecería suyo.
+   nombres, el libro parecería suyo. El título lleva `data-titulo-viaja`: al pulsarlo, viaja
+   hasta ser el de la página que abre (static/js/transitions.js).
 
    Parámetros (se incluye con `only`):
      pieces   los poemas y los textos (obligatorio), con sus firmas y con la publicación de su
@@ -15,7 +16,7 @@
       <li class="fila{% if pub.cover %} fila--con-miniatura fila--con-tapa{% endif %}">
         {% if pub.year %}<span class="meta fila-fecha">{{ pub.year }}</span>{% endif %}
         <div class="fila-cuerpo">
-          <h3 class="fila-titulo"><a class="enlace-total" href="{{ piece.get_absolute_url }}">{{ piece.title }}</a></h3>
+          <h3 class="fila-titulo"><a class="enlace-total" href="{{ piece.get_absolute_url }}" data-titulo-viaja>{{ piece.title }}</a></h3>
           <p class="dek">de <a href="{{ book.get_index_url }}">{{ book.title }}</a>{% with people=pub.participants.all %}{% if people %}, de {% people_names people %}{% endif %}{% endwith %}</p>
         </div>
         <p class="meta fila-pie">{% firmas_sin piece.bylines person as others %}{% joined %}{% if others %}con {% people_names others link=False %}{% endif %}{% part %}{% if not piece|is_poem and piece.reading_time %}{{ piece.reading_time }}&nbsp;min{% endif %}{% endjoined %}</p>

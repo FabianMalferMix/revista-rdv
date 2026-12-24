@@ -92,7 +92,7 @@
     {% endcomment %}
     <section class="home-block featured">
       <span class="kicker">Poema destacado</span>
-      <h2><a href="{{ featured_poem.get_absolute_url }}">{% piece_title featured_poem %}</a></h2>
+      <h2><a href="{{ featured_poem.get_absolute_url }}" data-titulo-viaja>{% piece_title featured_poem %}</a></h2>
       <div class="poem-excerpt">{{ featured_poem.body|opening_stanzas|versos }}</div>
       <p class="meta">
         {% joined %}

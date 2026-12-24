@@ -18,10 +18,11 @@ register = template.Library()
 PIE = "partials/_pie_de_entidad.html"
 
 
-def puerta(rotulo, texto, url):
+def puerta(rotulo, texto, url, rel=None):
     """Una salida: un rótulo que dice qué es («Más de», «Índice») y el destino. Sin destino
-    (`url` None), la puerta nombra su texto sin enlace."""
-    return {"rotulo": rotulo, "texto": texto, "url": url}
+    (`url` None), la puerta nombra su texto sin enlace. `rel` es la relación del enlace con la
+    página, si la tiene."""
+    return {"rotulo": rotulo, "texto": texto, "url": url, "rel": rel}
 
 
 def firmas(personas):
@@ -63,9 +64,13 @@ def piece_neighbor_doors(piece, neighbors):
     """Las puertas a las vecinas de un texto o de un poema, cada una con su clase: en un libro, la
     vecina de un poema puede ser un texto. La vecina de otra parte del libro dice cuál: si cada
     parte numera sus poemas desde I, un «I» solo no diría que empieza otra. Una vecina que va en
-    otro libro, la de una pieza suelta en su lista por fecha, lleva su libro al lado."""
+    otro libro, la de una pieza suelta en su lista por fecha, lleva su libro al lado.
+
+    Sus enlaces dicen que son la lectura anterior y la siguiente (rel="prev" y rel="next"): con
+    eso, al pulsarlos, la hoja pasa en ese sentido (static/js/transitions.js)."""
     puertas = []
-    for vecina, lado in zip(neighbors, ("anterior", "siguiente"), strict=True):
+    lados = (("anterior", "prev"), ("siguiente", "next"))
+    for vecina, (lado, rel) in zip(neighbors, lados, strict=True):
         if not vecina:
             continue
         rotulo = f"{piece_name(vecina)} {lado}"
@@ -75,7 +80,7 @@ def piece_neighbor_doors(piece, neighbors):
             titulo = vecina.title
             if vecina.part_id and vecina.part_id != piece.part_id:
                 rotulo = f"{rotulo} · {vecina.part.title}"
-        puertas.append(puerta(rotulo, titulo, vecina.get_absolute_url()))
+        puertas.append(puerta(rotulo, titulo, vecina.get_absolute_url(), rel))
     return puertas
 
 

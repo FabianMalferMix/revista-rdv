@@ -1,7 +1,7 @@
 /* La capa estados (el orden de las capas, en tokens.css): lo que cambia la cabecera según una
    marca de la página o de su estado: la barra (data-barra), la página (data-pagina) y la
-   lupa abierta. Le gana a la pieza por su capa, así que su selector no lleva más que la
-   condición y la pieza. */
+   lupa abierta; y el paso de una página a otra, según el tipo de la transición. Le gana a la
+   pieza por su capa, así que su selector no lleva más que la condición y la pieza. */
 @layer estados{
 /* La cabecera al bajar (ver «La cabecera al bajar: opción C» en
    docs/deferidos-y-decisiones.md). Arriba, la cabecera completa sin el filete; en la portada,
@@ -83,4 +83,70 @@ html:has(.busqueda[open]){scroll-padding-top:0}
    (cabecera.js): cada forma con su nombre, para que no se deformen. */
 [data-barra="arriba"] > :not([data-pagina="portada"]) .masthead-fila{view-transition-name:cabecera-abierta}
 [data-barra="pildora"] > :not([data-pagina="portada"]) .masthead-fila{view-transition-name:cabecera-capsula}
+
+/* Entre páginas. Al ir de una página del sitio a otra, el navegador anima el cambio con una
+   transición de vista entre documentos, que esta regla pide en las dos. Quien pide menos
+   movimiento no la recibe: el cambio es instantáneo, como sin ella. Toda transición lleva el
+   tipo «pagina»; transitions.js le suma el de la hoja que pasa o el del título que viaja, y
+   cada regla de abajo depende de su tipo, así que en reposo ninguna aplica. */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto; types:pagina}
+}
+/* Durante el paso, el documento entero lleva el nombre «root» (en reposo, ninguno: ver la
+   cabecera en componentes.css). Su foto es la ventana, no la página: la hoja vieja es la
+   pantalla tal como estaba al pulsar. Ninguna otra pieza lleva un nombre que esté en las dos
+   páginas, salvo la cabecera y el título que viaja, así que nada de la hoja vieja se mueve en
+   vertical. */
+:root:active-view-transition-type(pagina){view-transition-name:root}
+/* La cabecera cambia de forma (de la cápsula a la cabecera completa) sin desaparecer. Arriba
+   de la portada no, porque ahí la cápsula está escondida; ni con la lupa o «Menú» abiertos,
+   porque su foto llevaría el panel desplegado: en los dos casos va con la página, sin el nombre
+   que le da la cabecera al bajar. */
+:root:active-view-transition-type(pagina)[data-barra] > :not([data-pagina="portada"]) .masthead-fila,
+:root:active-view-transition-type(pagina)[data-barra="pildora"] .masthead-fila{view-transition-name:cabecera}
+:root:active-view-transition-type(pagina)[data-barra] .masthead-fila:has(details[open]){view-transition-name:none}
+/* El título que viaja: el de la lista que se pulsó, que transitions.js marca al irse, y el de
+   la página que llega. */
+:root:active-view-transition-type(titulo-sale) [data-viajando],
+:root:active-view-transition-type(titulo-llega) [data-titulo-llega]{view-transition-name:titulo}
+/* El fundido: la hoja vieja se queda quieta y la nueva aparece encima. Sin la mezcla
+   «plus-lighter» del navegador, que, con la vieja entera debajo, sumaría la luz de las dos. */
+:root:active-view-transition-type(pagina)::view-transition-old(root),
+:root:active-view-transition-type(pagina)::view-transition-new(root){mix-blend-mode:normal}
+:root:active-view-transition-type(pagina)::view-transition-old(root){animation:none}
+:root:active-view-transition-type(pagina)::view-transition-new(root){animation:pagina-entra var(--dur-pagina) var(--ease) both}
+:root:active-view-transition-type(pagina)::view-transition-group(cabecera),
+:root:active-view-transition-type(pagina)::view-transition-old(cabecera),
+:root:active-view-transition-type(pagina)::view-transition-new(cabecera){animation-duration:var(--dur-cabecera); animation-timing-function:var(--ease)}
+/* La hoja que pasa, con «siguiente» o «anterior» entre poemas y textos. Adelante, la nueva
+   entra desde la derecha y la vieja se hunde un poco hacia la izquierda, a la sombra; atrás, al
+   revés: la vieja sale por la derecha y deja ver la anterior. La sombra del canto crece al
+   entrar y se apaga al salir, para que el primer cuadro y el último no la lleven en el borde.
+   Van después del fundido, al que reemplazan. */
+:root:active-view-transition-type(hoja-adelante)::view-transition-old(root){animation:hoja-hunde var(--dur-hoja) var(--ease-tirada) both}
+:root:active-view-transition-type(hoja-adelante)::view-transition-new(root){animation:hoja-entra var(--dur-hoja) var(--ease-tirada) both}
+:root:active-view-transition-type(hoja-atras)::view-transition-old(root){z-index:var(--z-hoja-que-sale); animation:hoja-sale var(--dur-hoja) var(--ease-tirada) both}
+:root:active-view-transition-type(hoja-atras)::view-transition-new(root){animation:hoja-emerge var(--dur-hoja) var(--ease-tirada) both}
+/* El título viaja del lugar del de la lista al del de la página, con la curva de la tirada. El
+   de la lista se apaga en el primer tramo, el de la página se enciende después y la página
+   nueva llega mientras tanto, más tarde que en el fundido. Los tiempos, en partes del viaje,
+   para que cambien con él. */
+:root:active-view-transition-type(titulo-llega)::view-transition-group(titulo){animation-duration:var(--dur-titulo); animation-timing-function:var(--ease-tirada)}
+:root:active-view-transition-type(titulo-llega)::view-transition-old(titulo),
+:root:active-view-transition-type(titulo-llega)::view-transition-new(titulo){mix-blend-mode:normal}
+:root:active-view-transition-type(titulo-llega)::view-transition-old(titulo){animation:pagina-sale calc(var(--dur-titulo) * .58) var(--ease) both}
+:root:active-view-transition-type(titulo-llega)::view-transition-new(titulo){animation:pagina-entra calc(var(--dur-titulo) * .73) var(--ease) calc(var(--dur-titulo) * .15) both}
+:root:active-view-transition-type(titulo-llega)::view-transition-new(root){animation:pagina-entra calc(var(--dur-titulo) * .65) var(--ease) calc(var(--dur-titulo) * .23) both}
+@keyframes pagina-entra{from{opacity:0}}
+@keyframes pagina-sale{to{opacity:0}}
+@keyframes hoja-entra{
+  from{transform:translateX(100%); box-shadow:-24px 0 40px transparent}
+  to{box-shadow:-24px 0 40px color-mix(in srgb, var(--ink) 25%, transparent)}
+}
+@keyframes hoja-hunde{to{transform:translateX(-12%); filter:brightness(.84)}}
+@keyframes hoja-sale{
+  from{box-shadow:-24px 0 40px color-mix(in srgb, var(--ink) 25%, transparent)}
+  to{transform:translateX(100%); box-shadow:-24px 0 40px transparent}
+}
+@keyframes hoja-emerge{from{transform:translateX(-12%); filter:brightness(.84)}}
 }

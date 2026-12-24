@@ -4,11 +4,12 @@
 // los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; lo que se
 // despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
-// cierre de la portada, de 320 a 1440 px, y las listas del panel, a 951 y a 1440 px. Con los
-// guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que mide no se
-// cumple, y también ante un error de página o de consola (salvo el aviso de `unload` del panel de
-// Django, más abajo), un recurso propio que no carga o una petición a un tercero que nadie pidió.
-// La corre el job `navegador` del CI.
+// cierre de la portada, de 320 a 1440 px; el paso de una página a otra (la hoja que pasa, el
+// título que viaja y el fundido), a 951 y a 390 px, y las listas del panel, a 951 y a 1440 px.
+// Con los guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que
+// mide no se cumple, y también ante un error de página o de consola (salvo el aviso de `unload`
+// del panel de Django, más abajo), un recurso propio que no carga o una petición a un tercero que
+// nadie pidió. La corre el job `navegador` del CI.
 //
 //   node tools/ux/browser-smoke.js [--base URL]
 //   node tools/ux/browser-smoke.js --lista                  # los nombres de las comprobaciones
@@ -147,6 +148,15 @@ async function visit(page, route) {
 
 function expect(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+// Una página a la que se llega con un clic o con un envío llega con su transición (estados.css,
+// «Entre páginas»), y mientras dura, su foto cubre la página nueva: lo que hay en un punto de la
+// pantalla se mide cuando terminó. La transición empieza en la primera pintura, así que antes se
+// espera un cuadro. `visit` no la necesita: el navegador no anima lo que abre por su cuenta.
+async function afterThePageTransition(page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+  await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'), null, { timeout: 5000 });
 }
 
 // La ficha del primer registro del índice con un reproductor externo, y la dirección de ese
@@ -526,6 +536,160 @@ function measureSeals() {
   };
 }
 
+// El paso de una página a otra (estados.css, «Entre páginas»), detenido en su primer cuadro: la
+// página nueva anota sus tipos y lo que anima, y para todas sus animaciones en cuanto empiezan.
+// Va en cada página antes que sus guiones (addInitScript).
+function pauseThePageTransition() {
+  window.addEventListener('pagereveal', (event) => {
+    const transition = event.viewTransition;
+    window.pageTransition = { state: transition ? 'running' : 'none' };
+    if (!transition) return;
+    transition.ready.then(
+      () => {
+        for (const animation of document.getAnimations()) animation.pause();
+        window.pageTransition = {
+          state: 'paused',
+          types: [...transition.types],
+          parts: [...new Set(document.getAnimations().map((a) => a.effect.pseudoElement).filter(Boolean))],
+        };
+      },
+      (error) => {
+        window.pageTransition = { state: `skipped: ${error.message}` };
+      }
+    );
+  });
+}
+
+// Pulsa un enlace como quien lee, con el dedo en el teléfono y con el puntero en la pantalla
+// ancha: con `scroll`, lo deja a la vista cerca del borde de abajo, como al terminar de leer;
+// guarda la pantalla de antes y espera a que la página nueva empiece su paso. Devuelve esa
+// pantalla, la caja del enlace, cuánto se había bajado y lo que anotó la página nueva. Las
+// capturas van a la escala del dispositivo: a escala CSS, Chrome cambia un momento la ventana del
+// teléfono emulado y la página baja hasta el final.
+async function followLink(page, selector, scroll, touch) {
+  const link = page.locator(selector).first();
+  if (scroll) {
+    await link.evaluate((a) => window.scrollTo(0, a.getBoundingClientRect().top + window.scrollY - window.innerHeight + 140));
+  }
+  if (!touch) await link.hover();
+  // Lo que se mueve solo al bajar (la cápsula) y el color del enlace bajo el puntero, ya quietos.
+  await page.waitForTimeout(SETTLE_MS);
+  const box = await link.boundingBox();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  const href = await link.getAttribute('href');
+  const before = await page.screenshot();
+  await page.evaluate(() => {
+    window.pageTransition = undefined;
+  });
+  if (touch) await link.tap();
+  else await link.click();
+  await page.waitForFunction(() => window.pageTransition && window.pageTransition.state !== 'running', null, { timeout: 5000 });
+  expect(new URL(page.url()).pathname === new URL(href, BASE).pathname, `${href} llevó a ${routeOf(page.url())}`);
+  return { before, box, scrolled, transition: await page.evaluate(() => window.pageTransition) };
+}
+
+// Cuánto de la pantalla cambia entre dos capturas, sin contar lo de dentro de las cajas de `holes`
+// (en píxeles CSS). Chrome pinta la foto de la transición con otro suavizado que la página (en el teléfono, a
+// otra escala), así que las dos se reducen a píxeles CSS (`width`) y se desenfocan un píxel, y
+// solo cuenta lo que cambia más de SHADE en algún canal. En las mediciones, el suavizado cambia
+// menos del 0,01 % de la pantalla y bajar la página un solo píxel, más del 2 %: SAME_SCREEN queda
+// entre los dos.
+const SHADE = 48;
+const SAME_SCREEN = 0.001;
+async function changedShare(context, width, first, second, holes) {
+  const blank = await context.newPage();
+  try {
+    return await blank.evaluate(
+      async ([first, second, width, holes, shade]) => {
+        const load = (src) =>
+          new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error('no se pudo leer una captura'));
+            image.src = src;
+          });
+        const [a, b] = await Promise.all([load(first), load(second)]);
+        if (a.width !== b.width || a.height !== b.height) return 1;
+        const height = Math.round((a.height * width) / a.width);
+        const pixels = (image) => {
+          const reduced = document.createElement('canvas');
+          reduced.width = width;
+          reduced.height = height;
+          const drawing = reduced.getContext('2d');
+          drawing.imageSmoothingQuality = 'high';
+          drawing.drawImage(image, 0, 0, width, height);
+          const blurred = document.createElement('canvas');
+          blurred.width = width;
+          blurred.height = height;
+          const blurring = blurred.getContext('2d', { willReadFrequently: true });
+          blurring.filter = 'blur(1px)';
+          blurring.drawImage(reduced, 0, 0);
+          return blurring.getImageData(0, 0, width, height).data;
+        };
+        const [pa, pb] = [pixels(a), pixels(b)];
+        const inHole = (x, y) =>
+          holes.some((hole) => x >= hole.x && x <= hole.x + hole.width && y >= hole.y && y <= hole.y + hole.height);
+        let changed = 0;
+        let counted = 0;
+        for (let i = 0; i < pa.length; i += 4) {
+          const x = (i / 4) % width;
+          if (inHole(x, Math.floor(i / 4 / width))) continue;
+          counted += 1;
+          const difference = Math.max(...[0, 1, 2].map((c) => Math.abs(pa[i + c] - pb[i + c])));
+          if (difference > shade) changed += 1;
+        }
+        return changed / counted;
+      },
+      [`data:image/png;base64,${first.toString('base64')}`, `data:image/png;base64,${second.toString('base64')}`, width, holes, SHADE]
+    );
+  } finally {
+    await blank.close();
+  }
+}
+
+const percent = (share) => `${(share * 100).toFixed(2).replace('.', ',')} %`;
+
+// Lo que lleva nombre en el paso de una página a otra: la página, la cabecera y el título que
+// viaja. Otra pieza con nombre en las dos páginas iría de su lugar en una al de la otra, también
+// en vertical: `strangers` dice cuáles viajan además.
+const TRAVELLERS = new Set(['root', 'cabecera', 'titulo']);
+const strangers = (transition) =>
+  transition.parts
+    .map((part) => part.match(/^::view-transition-group\((.+)\)$/)?.[1])
+    .filter((name) => name && !TRAVELLERS.has(name));
+
+// La caja de un enlace con 8 px de margen: lo que cambia con el puntero o el dedo encima (su
+// subrayado) y, en un título que viaja, su propia foto.
+const around = (box) => ({ x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 });
+
+// En la página nueva, a mitad del paso: cuánto se desplazan (x, y) la hoja vieja, la nueva y el
+// grupo que las lleva, y la opacidad de la nueva.
+function midway() {
+  for (const animation of document.getAnimations()) {
+    animation.currentTime = animation.effect.getComputedTiming().endTime / 2;
+  }
+  const style = (part) => getComputedStyle(document.documentElement, part);
+  const moved = (part) => {
+    const { transform } = style(part);
+    if (transform === 'none') return [0, 0];
+    const matrix = new DOMMatrixReadOnly(transform);
+    return [Math.round(matrix.m41 * 10) / 10, Math.round(matrix.m42 * 10) / 10];
+  };
+  return {
+    old: moved('::view-transition-old(root)'),
+    new: moved('::view-transition-new(root)'),
+    group: moved('::view-transition-group(root)'),
+    newOpacity: Number(style('::view-transition-new(root)').opacity),
+  };
+}
+
+// En la página nueva, en el primer cuadro: dónde empieza el título que viaja (x, y, ancho, alto).
+function titleStart() {
+  const style = getComputedStyle(document.documentElement, '::view-transition-group(titulo)');
+  const matrix = new DOMMatrixReadOnly(style.transform);
+  return [matrix.m41, matrix.m42, parseFloat(style.width), parseFloat(style.height)];
+}
+
 const CHECKS = [
   {
     name: 'Las páginas de pages.txt cargan sin errores y sin desbordar a lo ancho',
@@ -780,6 +944,7 @@ const CHECKS = [
       await page
         .waitForFunction(() => document.activeElement && document.activeElement.name === 'email', null, { timeout: 2000 })
         .catch(() => {});
+      await afterThePageTransition(page);
       const state = await page.evaluate(() => {
         const input = document.activeElement;
         const error = document.getElementById(`${input.id}_error`);
@@ -1356,6 +1521,119 @@ const CHECKS = [
           expect(still ? transitions === 0 : transitions > 0, `${label}, la cápsula llega con ${transitions} transiciones de vista`);
         }
       }
+    },
+  },
+  {
+    name: 'Con «siguiente» o «anterior» entre poemas y textos, la hoja pasa en ese sentido desde la pantalla de antes, sin moverse en vertical',
+    widths: [951, 390],
+    async run({ page, context }, width) {
+      const touch = Boolean(WINDOWS[width].hasTouch);
+      await page.addInitScript(pauseThePageTransition);
+      // Un poema suelto, hacia los dos lados; un texto largo, que se lee bajando, y un poema de un
+      // libro cuya siguiente es la primera de otra parte.
+      const steps = [
+        ['/poema/umbral/', 'next'],
+        ['/poema/umbral/', 'prev'],
+        ['/texto/resena-la-casa-vacia/', 'next'],
+        ['/poema/demo-lengua-de-sal-iii/', 'next'],
+      ];
+      let read = false;
+      for (const [route, rel] of steps) {
+        const forward = rel === 'next';
+        const label = `${route}, «${forward ? 'siguiente' : 'anterior'}»`;
+        await visit(page, route);
+        const { before, box, scrolled, transition } = await followLink(page, `.pie-entidad a[rel="${rel}"]`, true, touch);
+        read ||= scrolled > 0;
+        const kind = forward ? 'hoja-adelante' : 'hoja-atras';
+        expect(transition.state === 'paused', `${label}: el paso no tiene transición (${transition.state})`);
+        expect(transition.types.includes(kind), `${label}: el paso es «${transition.types.join(' + ')}», sin «${kind}»`);
+        expect(!strangers(transition).length, `${label}: con la hoja viajan también ${strangers(transition).join(', ')}`);
+        const changed = await changedShare(context, width, before, await page.screenshot(), [around(box)]);
+        expect(changed <= SAME_SCREEN, `${label}: el primer cuadro no es la pantalla de antes (cambia el ${percent(changed)})`);
+        const mid = await page.evaluate(midway);
+        expect(
+          mid.old[1] === 0 && mid.new[1] === 0 && mid.group[1] === 0,
+          `${label}: a mitad del paso, la hoja vieja baja ${mid.old[1]} px y la nueva, ${mid.new[1]} px`
+        );
+        const [oldX, newX] = [mid.old[0], mid.new[0]];
+        expect(
+          forward ? oldX < 0 && newX > 0 : oldX > 0 && newX < 0,
+          `${label}: a mitad del paso, la hoja vieja está en ${oldX} px y la nueva en ${newX} px`
+        );
+      }
+      expect(read, 'ningún paso sale de una lectura bajada: no se ve si la pantalla se queda donde estaba');
+    },
+  },
+  {
+    name: 'El título que se pulsa en una lista viaja hasta ser el de la lectura, y lo demás empieza donde estaba',
+    widths: [951, 390],
+    async run({ page, context }, width) {
+      const touch = Boolean(WINDOWS[width].hasTouch);
+      await page.addInitScript(pauseThePageTransition);
+      // El índice de los poemas, arriba; el de un libro, bajando hasta él, y los resultados de la
+      // lupa, con su panel abierto en la cabecera.
+      const steps = [
+        ['/poemas/', '.fila-titulo a[data-titulo-viaja]', false],
+        ['/publicacion/demo-lengua-de-sal/', '.libro a[data-titulo-viaja]', true],
+        ['/textos/', '.busqueda-resultados a[data-titulo-viaja]', false],
+      ];
+      for (const [route, selector, scroll] of steps) {
+        await visit(page, route);
+        const searching = selector.startsWith('.busqueda');
+        // Lo que no cuenta al comparar, además del título: con la lupa, el campo, que pierde el
+        // anillo del foco y su × porque el clic lleva el foco al resultado, antes del paso.
+        const holes = [];
+        if (searching) {
+          await page.focus('.busqueda summary');
+          await page.keyboard.press('Enter');
+          await page.waitForFunction(() => document.activeElement.matches('.busqueda input[type="search"]'), null, { timeout: 2000 });
+          await page.keyboard.type('casa');
+          await page.waitForSelector(selector, { timeout: 5000 });
+          holes.push(around(await page.locator('.busqueda input[type="search"]').boundingBox()));
+        }
+        const { before, box, transition } = await followLink(page, selector, scroll, touch);
+        expect(transition.state === 'paused', `${route}: el paso no tiene transición (${transition.state})`);
+        expect(
+          transition.types.includes('titulo-llega') && transition.parts.includes('::view-transition-group(titulo)'),
+          `${route}: el título no viaja (el paso es «${transition.types.join(' + ')}»)`
+        );
+        expect(!strangers(transition).length, `${route}: con el título viajan también ${strangers(transition).join(', ')}`);
+        // Con la lupa abierta, la cabecera va con la página: su foto llevaría el panel.
+        if (searching) {
+          expect(!transition.parts.includes('::view-transition-old(cabecera)'), `${route}: la cabecera viaja con el panel de la lupa abierto`);
+        }
+        const start = await page.evaluate(titleStart);
+        const was = [box.x, box.y, box.width, box.height];
+        expect(
+          was.every((value, i) => Math.abs(value - start[i]) <= 1),
+          `${route}: el título sale de ${start.map(Math.round).join(', ')} y estaba en ${was.map(Math.round).join(', ')}`
+        );
+        const changed = await changedShare(context, width, before, await page.screenshot(), [around(box), ...holes]);
+        expect(changed <= SAME_SCREEN, `${route}: fuera del título, el primer cuadro no es la pantalla de antes (cambia el ${percent(changed)})`);
+      }
+    },
+  },
+  {
+    name: 'Lo demás pasa con un fundido desde la pantalla de antes, y con «reducir movimiento» la página cambia sin transición',
+    widths: [951, 390],
+    async run({ page, context }, width) {
+      const touch = Boolean(WINDOWS[width].hasTouch);
+      await page.addInitScript(pauseThePageTransition);
+      await visit(page, '/poema/umbral/');
+      const { before, box, transition } = await followLink(page, '.pie-entidad a[href="/poemas/"]', true, touch);
+      expect(transition.state === 'paused', `del poema al índice, el paso no tiene transición (${transition.state})`);
+      expect(transition.types.join(' + ') === 'pagina', `del poema al índice, el paso es «${transition.types.join(' + ')}»`);
+      expect(!strangers(transition).length, `del poema al índice, con el fundido viajan también ${strangers(transition).join(', ')}`);
+      const changed = await changedShare(context, width, before, await page.screenshot(), [around(box)]);
+      expect(changed <= SAME_SCREEN, `del poema al índice, el primer cuadro no es la pantalla de antes (cambia el ${percent(changed)})`);
+      const mid = await page.evaluate(midway);
+      expect(mid.old.every((v) => v === 0), `del poema al índice, la hoja vieja se mueve (${mid.old.join(', ')} px)`);
+      expect(mid.newOpacity > 0 && mid.newOpacity < 1, `del poema al índice, a mitad del paso la página nueva tiene opacidad ${mid.newOpacity}`);
+      // Con la preferencia, el mismo enlace de «siguiente» cambia de página sin transición.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await visit(page, '/poema/umbral/');
+      const still = await followLink(page, '.pie-entidad a[rel="next"]', true, touch);
+      expect(still.transition.state === 'none', `con «reducir movimiento», «siguiente» llega con transición (${still.transition.state})`);
     },
   },
   {

@@ -97,9 +97,19 @@ SHEETS = {
 }
 
 # Lo que hace la persona en el navegador: señalar, enfocar, pulsar, haber visitado un enlace o
-# llegar con un ancla en la dirección (`:target`: la foto ampliada de la galería).
+# llegar con un ancla en la dirección (`:target`: la foto ampliada de la galería); y el tipo de
+# la transición de vista, mientras dura el paso a otra página.
 BROWSER_STATES = frozenset(
-    {"hover", "focus", "focus-visible", "focus-within", "active", "visited", "target"}
+    {
+        "hover",
+        "focus",
+        "focus-visible",
+        "focus-within",
+        "active",
+        "visited",
+        "target",
+        "active-view-transition-type",
+    }
 )
 # Y el desplegable que abre (la lupa, «Menú», «Ver las N fotos», la transcripción).
 BROWSER_ATTRIBUTES = frozenset({"open"})
@@ -122,6 +132,7 @@ SCRIPT_MARKS = (
     (None, ".integrante-tinta--atras", "js/integrantes.js", "la pasada al deslizar atrás"),
     (None, "iframe", "js/embeds.js", "el reproductor, al pulsar «Reproducir»"),
     (None, ".htmx-request", "vendor/htmx/htmx.min.js", "mientras dura la búsqueda en vivo"),
+    ("a", "[data-viajando]", "js/transitions.js", "en el título pulsado, al irse a su página"),
     ("#changelist", ".no-cabe", "admin/lists.js", "si la tabla no cabe sin partir sus títulos"),
 )
 

@@ -3,8 +3,8 @@
 Entre reglas de capas distintas gana la de la capa posterior, sea cual sea su especificidad
 (con `!important`, al revés: la anterior), y una regla fuera de las capas les gana a todas. Así
 el orden de la cascada lo dan la capa y el lugar de la regla dentro de ella, y un selector no
-necesita más especificidad que la de lo que elige: los estados de la cabecera van en una capa
-posterior a las piezas, y lo de imprimir, en la última. Cada capa va en su archivo, y las
+necesita más especificidad que la de lo que elige: los estados de la cabecera y los del paso de
+una página a otra van en una capa posterior a las piezas, y lo de imprimir, en la última. Cada capa va en su archivo, y las
 páginas los enlazan en el orden de la lista (`STYLESHEETS`).
 """
 
@@ -17,6 +17,9 @@ from tests import css
 # (`data-barra`, que pone js/cabecera.js), la página (`data-pagina`, en el <body>) y la lupa
 # abierta.
 HEADER_STATE = re.compile(r"\[data-barra|\[data-pagina|\.busqueda\[open\]")
+# Y el paso de una página a otra: el tipo de la transición de vista en curso, el de la hoja
+# (@view-transition) o el que le suma static/js/transitions.js.
+PAGE_TRANSITION = re.compile(r":active-view-transition-type\(")
 PRINT = "@media print"
 REDUCED_MOTION = "@media (prefers-reduced-motion:reduce)"
 STILL = "Con el movimiento reducido no se mueve nada, tampoco lo que mueve cada pieza en su capa."
@@ -78,12 +81,13 @@ def _misfiled(sheet, paths):
 
 
 def _misplaced_states(sheet):
-    """Los selectores de un estado de la cabecera fuera de su capa, y los de su capa que no son
-    un estado de la cabecera."""
+    """Los selectores de un estado (de la cabecera o del paso de una página a otra) fuera de su
+    capa, y los de su capa que no son un estado."""
     return [
         f"«{selector}» ({rule.place}, en {rule.layer})"
         for selector, rule in _selectors(sheet)
-        if bool(HEADER_STATE.search(selector)) != (rule.layer == "estados")
+        if bool(HEADER_STATE.search(selector) or PAGE_TRANSITION.search(selector))
+        != (rule.layer == "estados")
     ]
 
 
@@ -128,9 +132,10 @@ def test_every_rule_is_inside_a_layer():
     assert _outside_layers(sheet) == ["«.y» (línea 1)"]
 
 
-def test_the_header_states_and_only_they_live_in_their_layer():
-    """Un estado de la cabecera le gana a la pieza por ir en una capa posterior, así que su
-    selector no lleva más que la condición y la pieza; nada más lleva esas marcas."""
+def test_the_states_and_only_they_live_in_their_layer():
+    """Un estado de la cabecera o del paso de una página a otra le gana a la pieza por ir en
+    una capa posterior, así que su selector no lleva más que la condición y la pieza; nada más
+    lleva esas marcas."""
     layers = css.layers()
     assert layers.index("estados") > layers.index("componentes")
     assert any(rule.layer == "estados" for rule in css.rules())
@@ -139,10 +144,12 @@ def test_the_header_states_and_only_they_live_in_their_layer():
     sheet = css.Stylesheet(
         "@layer componentes, estados;"
         "@layer componentes{.busqueda[open] .search{top:0}}"
+        "@layer componentes{:root:active-view-transition-type(pagina){top:0}}"
         "@layer estados{.search{top:0}}"
     )
     assert _misplaced_states(sheet) == [
         "«.busqueda[open] .search» (línea 1, en componentes)",
+        "«:root:active-view-transition-type(pagina)» (línea 1, en componentes)",
         "«.search» (línea 1, en estados)",
     ]
 

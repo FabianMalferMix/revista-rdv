@@ -128,6 +128,18 @@ no una plantilla vacía.
 - [x] **`/poema/<slug>/`** — Ojo a la tipografía: cada verso conserva su sangría, y entre
       estrofas queda una línea en blanco. Un verso que no cabe sigue en la línea de abajo
       con sangría. Al final, salidas como «Todos los poemas» y «Poema siguiente».
+- [x] **De una lectura a otra** (D44), en Chrome, a 951 px y en el teléfono. Firefox no hace
+      transiciones de una página a otra: ahí la página cambia de golpe, como antes. En un poema,
+      baja hasta que asome «Seguir leyendo», sin llegar al fondo, y pulsa el título junto a
+      «Poema siguiente»: la página no se desplaza antes de cambiar. La nueva entra desde la
+      derecha y cubre a la vieja, que retrocede un poco y se oscurece, y nada sube ni baja. Con
+      «Poema anterior», al revés: la de encima se retira hacia la derecha y descubre la anterior.
+      Igual entre textos y dentro de un libro, y con «atrás» y «adelante» del navegador.
+      Desde `/poemas/`, la portada, la ficha de una persona, el índice de un libro o los
+      resultados de la lupa, el título que se pulsa sube y crece hasta ser el de la página, y lo
+      demás se funde. Cualquier otro enlace, como «Todos los poemas», funde la página nueva sobre
+      la vieja, y la cápsula pasa a cabecera completa sin desaparecer. Con «reducir movimiento»
+      activado, la página cambia de golpe, sin transición.
 - [x] **`/seccion/<slug>/`** — p. ej. `/seccion/resenas/`.
 - [x] **`/etiqueta/<slug>/`**
 - [x] **`/colaborador/<slug>/`** — Perfil con su obra. **Ojo:** si esa persona es
