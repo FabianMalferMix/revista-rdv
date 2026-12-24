@@ -11,8 +11,8 @@
 //
 // La página vieja sabe qué enlace se pulsó; la nueva, que es la que anima, no. Por eso la vieja
 // lo anota en sessionStorage al irse (pageswap) y la nueva lo lee y lo borra al mostrarse
-// (pagereveal). El destino lo dice el navegador (event.activation); donde no lo dice, como en
-// Firefox, sale del último enlace pulsado, así que «atrás» y «adelante» van con el fundido.
+// (pagereveal). El destino lo dice el navegador (event.activation); donde no lo dice, sale del
+// último enlace pulsado, así que «atrás» y «adelante» van con el fundido.
 //
 // Se carga en el <head>, sin defer: pagereveal llega antes de la primera pintura de la página,
 // y la escucha tiene que estar puesta. No escribe estilos (la CSP no admite estilos en línea):

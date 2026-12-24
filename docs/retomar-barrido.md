@@ -31,8 +31,10 @@ prueba automática podía ver, entre ellos `admin-acciones-por-rol`, `fix-dimens
 **Después, el rediseño UX/UI** (25 pasos, del 2026-10-08 al 2026-10-14; su plan sigue en git:
 `git show 38fdf03:docs/plan-ejecucion-ux.md`) cambió el sitio público, y la tanda 12 sumó
 §5.5 (los libros) y §5.6 (las listas del panel). El 2026-12-21, las publicaciones en la ficha
-de cada persona (B131) sumaron cuatro casos en §1.3 y cambiaron uno de §5.5. La guía tiene
-ahora **155 casillas, y las 155 están comprobadas**.
+de cada persona (B131) sumaron cuatro casos en §1.3 y cambiaron uno de §5.5. El editor del
+panel sumó nueve en §5.7 (B132 y B133), y el paso de una lectura a otra (B166), uno en §1.2, que
+el dueño comprobó en Chrome el 2026-12-24. La guía tiene ahora **165 casillas, y 164 están
+comprobadas**: queda sin marcar «Botón derecho sobre esa palabra», en §5.7.
 
 **El 2026-12-17 se comprobaron 45** con un navegador automático (Playwright, con el Chrome del
 sistema), a 951 px y a 390 px, en una copia aislada de la base de desarrollo: otra base, su
@@ -55,7 +57,7 @@ transacción que se deshizo.
 |---|---|
 | §1 Sitio público | completo; los seis casos visuales, comprobados por el dueño, con lo que dejaron (B129 y B130) en el backlog |
 | §2 Buscador | completo |
-| §3 a §11 | completos |
+| §3 a §11 | completos, salvo «Botón derecho sobre esa palabra» (§5.7), sin marcar |
 
 **Lo siguiente:** el barrido está completo. Lo que dejó, B129 y B130, está en
 `docs/backlog-codigo.md`. La verificación medida del rediseño sigue en git:
