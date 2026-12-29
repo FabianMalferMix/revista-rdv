@@ -244,6 +244,23 @@ html{scroll-padding-top:calc(var(--alto-cabecera) + var(--s2))}
 .seccion-cabeza[data-territorio="obra"] h2::after{background-color:var(--accent)}
 .index-head[data-territorio="colectivo"] h1::after,
 .seccion-cabeza[data-territorio="colectivo"] h2::after{background-color:var(--caratula)}
+/* El título de una sección de la portada que lleva a su página. En reposo se ve como los demás:
+   en tinta, sin subrayado y con la firma de siempre, porque su filete mide lo que el título y
+   un recorte deja ver solo el largo de la firma. Al señalarlo con un puntero que se posa, o al
+   llegar a él con el teclado, el recorte se abre hasta el ancho del título. Se anima el
+   recorte y no el ancho, que rehace el maquetado en cada cuadro: es la excepción a «solo
+   color» de este título, y con menos movimiento el filete cambia de golpe. En una pantalla
+   táctil no responde al toque: el filete seguiría largo al volver a la página. */
+.seccion-cabeza h2 > a{text-decoration:none; color:var(--ink)}
+.seccion-cabeza[data-territorio] h2:has(> a){width:fit-content}
+.seccion-cabeza[data-territorio] h2:has(> a)::after{width:100%; clip-path:inset(0 calc(100% - var(--s5)) 0 0)}
+.seccion-cabeza[data-territorio] h2:has(> a:focus-visible)::after{clip-path:inset(0)}
+@media (hover:hover) and (pointer:fine){
+  .seccion-cabeza[data-territorio] h2:has(> a:hover)::after{clip-path:inset(0)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .seccion-cabeza[data-territorio] h2:has(> a)::after{transition:clip-path var(--dur-base) var(--ease)}
+}
 .index-head .meta{margin:12px 0 0}
 /* Título de sección: un encabezado no puede medir menos que el texto que encabeza. */
 .subhead{margin:var(--s5) 0 var(--s3); font-size:var(--t5); font-weight:700; line-height:var(--lh-titulo);

@@ -71,7 +71,8 @@ def test_each_book_names_its_own_card(client):
 def test_hasta_ocho_y_el_catalogo_bajo_la_tabla(client):
     """Una de frente y hasta siete de lomo, lo que cabe a 951 px junto a la ficha angosta.
     Quien busca una que no está, tiene «Ver todo el catálogo →» bajo la tabla, como botón
-    lleno: un enlace en la cabeza de la sección pasaría inadvertido."""
+    lleno: un enlace aparte en la cabeza de la sección pasaría inadvertido. En la cabeza, solo
+    el título lleva al catálogo, como el de las demás secciones."""
     for i in range(10):
         make_publication(slug=f"p{i}", title=f"Publicación {i}", position=i)
     _, estante = _estante(client)
@@ -80,7 +81,12 @@ def test_hasta_ocho_y_el_catalogo_bajo_la_tabla(client):
     catalogo = estante.select_one(".estante-mueble > .estante-catalogo a.btn.btn--primary")
     assert catalogo["href"] == reverse("showcase:publication_index")
     assert catalogo.get_text(strip=True) == "Ver todo el catálogo→"
-    assert estante.select_one(".estante-cabeza a") is None
+    in_head = [(a.parent.name, a["href"]) for a in estante.select(".estante-cabeza a")]
+    assert in_head == [("h2", catalogo["href"])], (
+        f"la cabeza del estante lleva los enlaces {in_head}: el único es su título, que lleva al"
+        " catálogo (url en su cabeza de sección, en site/home.html). El camino que se ve es el"
+        " botón lleno bajo la tabla: un enlace aparte en la cabeza pasaba inadvertido, y no vuelve"
+    )
     # La tabla mide lo que sus libros, sin tramos vacíos, y la ficha ocupa el resto.
     assert css.rule((), ".estante")["grid-template-columns"] == "auto minmax(0, 1fr)"
     tabla = css.rule((), ".estante-tabla")

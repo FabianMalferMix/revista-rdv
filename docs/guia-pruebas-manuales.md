@@ -114,6 +114,15 @@ no una plantilla vacía.
       «Imagen de portada» y guarda: la portada la muestra en lugar de la lámina de círculos.
       Una imagen en «Imagen de portada para el teléfono» se ve solo en un teléfono. Vacía
       los dos campos y guarda: vuelve la lámina.
+- [x] **Los títulos de sección de la portada** (D45), a 951 px y en el teléfono. «Poemas»,
+      «Textos», «Las voces» y «Publicaciones» llevan a su página (los poemas, los textos, las
+      integrantes y el catálogo), y el enlace del final de cada sección sigue ahí. «Para
+      programadores y jurados» no es enlace. En reposo se ven como siempre: en tinta, sin
+      subrayado y con su filete corto. Al pasar el puntero, el filete (magenta en la obra,
+      azul en «Las voces») se alarga con suavidad hasta el ancho del título y vuelve al
+      retirarlo, y el título no cambia de color. Con el tabulador, el anillo de foco y el
+      filete largo. Con «reducir movimiento» activado, el filete cambia de largo de golpe. En
+      el teléfono no reacciona: tocar el título lleva a su página.
 - [x] **`/textos/`** — Archivo de textos, con paginación. Prueba `?page=2`: la cuenta dice
       «13–24 de …», o solo la posición («13 de 13 textos») si la página tiene una sola pieza.
       `?page=999`, `?page=0`, `?page=01` y `?page=x` dan la página **404**, no un 500.
