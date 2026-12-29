@@ -114,7 +114,7 @@ no una plantilla vacía.
       «Imagen de portada» y guarda: la portada la muestra en lugar de la lámina de círculos.
       Una imagen en «Imagen de portada para el teléfono» se ve solo en un teléfono. Vacía
       los dos campos y guarda: vuelve la lámina.
-- [ ] **Los títulos de sección de la portada** (D45), a 951 px y en el teléfono. «Poemas»,
+- [x] **Los títulos de sección de la portada** (D45), a 951 px y en el teléfono. «Poemas»,
       «Textos», «Las voces» y «Publicaciones» llevan a su página (los poemas, los textos, las
       integrantes y el catálogo), y el enlace del final de cada sección sigue ahí. «Para
       programadores y jurados» no es enlace. En reposo se ven como siempre: en tinta, sin
