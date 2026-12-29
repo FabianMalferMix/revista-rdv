@@ -86,6 +86,8 @@ guiones ejecutándose de verdad. Comprueba que:
   los campos trampa de los formularios no se ven;
 - la cabecera pasa a cápsula al bajar, y la portada se reconoce por su marca: arriba no tiene
   cabecera, y la cápsula le llega sin transición de vista;
+- si otra transición de vista empieza mientras la cabecera pasa a la cápsula, como la de irse a
+  otra página, la cápsula llega igual y el salto de su transición no queda como error de página;
 - arriba de la portada, la cápsula que se abre con el teclado busca con el mismo ancho que al bajar;
 - sin cada guion de la portada, sin lo que comparten (`common.js`), sin un nodo que necesita o si
   falla al montarse, la página sigue usable: la cabecera clásica, la tirada en fila, «Las voces»

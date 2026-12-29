@@ -1072,6 +1072,61 @@ const CHECKS = [
     },
   },
   {
+    name: 'Si otra transición de vista empieza mientras la cabecera pasa a la cápsula, como la de irse a otra página, la cápsula llega igual y sin error',
+    widths: [951, 375],
+    async run({ page }) {
+      // En cuanto cabecera.js pide su transición de vista, empieza otra, como la de irse a otra
+      // página antes de que se vea la de la cabecera. El navegador salta la de la cabecera y
+      // rechaza su `ready` con un AbortError, que sin quien lo atienda es un error de página. Solo
+      // se interrumpe la primera, y la que la interrumpe se guarda para esperar a que termine.
+      await page.addInitScript(() => {
+        window.interrupted = 0;
+        window.unhandledSkips = [];
+        window.addEventListener('unhandledrejection', (event) => {
+          if (event.reason?.name === 'AbortError') window.unhandledSkips.push(event.reason.message);
+        });
+        const start = Document.prototype.startViewTransition;
+        if (!start) return;
+        Document.prototype.startViewTransition = function (...args) {
+          Document.prototype.startViewTransition = start;
+          const transition = start.apply(this, args);
+          queueMicrotask(() => {
+            window.interrupting = start.call(this, () => {});
+            window.interrupted += 1;
+          });
+          return transition;
+        };
+      });
+      await visit(page, '/textos/');
+      // La primera decisión de la cabecera, al cargar, va sin animación: se espera a que la tome.
+      await page.waitForTimeout(SETTLE_MS);
+      await page.evaluate(() => window.scrollTo({ top: 800, behavior: 'instant' }));
+      await page
+        .waitForFunction(() => document.documentElement.getAttribute('data-barra') === 'pildora', null, { timeout: 3000 })
+        .catch(() => {});
+      const state = await page.evaluate(async () => {
+        await window.interrupting?.finished;
+        return {
+          barra: document.documentElement.getAttribute('data-barra'),
+          interrupted: window.interrupted,
+          unhandled: window.unhandledSkips,
+        };
+      });
+      expect(
+        state.interrupted === 1,
+        '/textos/: al bajar, cabecera.js no pidió su transición de vista, así que nada la interrumpió y la comprobación no vigiló el salto. Fuera de la portada y sin «reducir movimiento», el paso a la cápsula se anima con document.startViewTransition: revisa cabecera.js'
+      );
+      expect(
+        state.barra === 'pildora',
+        `/textos/: con su transición de vista saltada, la cabecera quedó en data-barra=${state.barra} y no en la cápsula. El navegador llama igual a la función que recibe startViewTransition: la marca se pone en ella, no al terminar la animación`
+      );
+      expect(
+        !state.unhandled.length,
+        `/textos/: el salto de la transición de la cabecera quedó como error de página («${state.unhandled[0]}»). Saltarla es esperable: cabecera.js atiende el rechazo de su ready cuando es un AbortError, y deja que cualquier otro motivo siga a la consola`
+      );
+    },
+  },
+  {
     name: 'Arriba de la portada, la cápsula que se abre con el teclado busca con el mismo ancho que al bajar',
     widths: [951, 375],
     async run({ page }) {
