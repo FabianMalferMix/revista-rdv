@@ -28,8 +28,14 @@
       // transición de vista. En la portada, la cápsula aparece con la hoja de estilos. La
       // primera decisión (una página que abre ya bajada) va sin animación.
       const animar = !portada && !primera && !quieto.matches && !document.hidden;
-      if (animar && document.startViewTransition) document.startViewTransition(aplicar);
-      else aplicar();
+      if (animar && document.startViewTransition) {
+        // Si otra transición de vista empieza antes de que esta se vea (la de irse a otra página
+        // mientras la cabecera cambia de forma), el navegador salta esta y pone la marca sin
+        // animarla. Ese salto (AbortError) no es un error; cualquier otro motivo sigue a la consola.
+        document.startViewTransition(aplicar).ready.catch((reason) => {
+          if (reason?.name !== "AbortError") throw reason;
+        });
+      } else aplicar();
     }
 
     function decidir() {
