@@ -993,7 +993,7 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    docs/deferidos-y-decisiones.md): cada registro que el colectivo marca como destacado se
    imprime como un pliego de una tirada. Los pliegos se apoyan uno junto a otro sobre el papel,
    en un carril que sangra por la derecha. El del frente va a dos tintas (la placa azul y el
-   título en tinta con su corrimiento magenta, marcas de corte y fechador de goma); los demás
+   título en tinta con su corrimiento magenta, y el fechador de goma); los demás
    esperan como pruebas a una tinta, en trama, y el siguiente asoma. Nada avanza solo: se pasa
    con la hoja de contactos, el teclado o deslizando (static/js/registros.js). Cada pliego lleva
    a la ficha del registro, donde se reproduce.
@@ -1002,11 +1002,11 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 @property --tinta{syntax:'<color>'; inherits:true; initial-value:transparent}
 @property --sobre{syntax:'<color>'; inherits:true; initial-value:transparent}
 @property --trama{syntax:'<color>'; inherits:true; initial-value:transparent}
-@property --marca{syntax:'<color>'; inherits:true; initial-value:transparent}
 @property --sello{syntax:'<color>'; inherits:true; initial-value:transparent}
 /* --borde: donde empieza el carril ancho; el primer pliego cae en la vertical de la portada.
-   --hueco: entre pliego y pliego, más que el borde y las marcas de corte juntos, para que el
-   pliego anterior no asome por la izquierda. */
+   --corte: el aire que rodea al pliego, como el margen de un pliego sin refilar.
+   --hueco: entre pliego y pliego, más que el borde y ese aire juntos, para que el pliego
+   anterior no asome por la izquierda. */
 .tirada{--borde:max(var(--gutter), (100cqi - var(--wide)) / 2); --corte:14px;
   --hueco:calc(var(--borde) + var(--corte) + 2px); --pliego:min(670px, (100cqi - 2 * var(--borde)) * .77);
   --margen:clamp(176px, 31%, 212px); container:tirada / inline-size;
@@ -1033,19 +1033,7 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   display:grid; grid-template-columns:minmax(0, 1fr) var(--margen); grid-template-rows:auto auto 1fr;
   grid-template-areas:"tipo tipo" "titulo titulo" "placa pie";
   column-gap:var(--s3); padding:var(--s3); background:var(--paper-2); color:var(--ink);
-  --tinta:var(--ink); --sobre:transparent; --trama:transparent; --marca:var(--ink); --sello:var(--ink)}
-/* Marcas de corte: ocho trazos de tinta fuera de las esquinas, como en un pliego sin refilar. */
-.pliego::before{content:""; position:absolute; inset:calc(-1 * var(--corte)); pointer-events:none;
-  --l:calc(var(--corte) - 4px);
-  background:
-    linear-gradient(var(--marca) 0 0) left 0 top var(--corte) / var(--l) 1px no-repeat,
-    linear-gradient(var(--marca) 0 0) left var(--corte) top 0 / 1px var(--l) no-repeat,
-    linear-gradient(var(--marca) 0 0) right 0 top var(--corte) / var(--l) 1px no-repeat,
-    linear-gradient(var(--marca) 0 0) right var(--corte) top 0 / 1px var(--l) no-repeat,
-    linear-gradient(var(--marca) 0 0) left 0 bottom var(--corte) / var(--l) 1px no-repeat,
-    linear-gradient(var(--marca) 0 0) left var(--corte) bottom 0 / 1px var(--l) no-repeat,
-    linear-gradient(var(--marca) 0 0) right 0 bottom var(--corte) / var(--l) 1px no-repeat,
-    linear-gradient(var(--marca) 0 0) right var(--corte) bottom 0 / 1px var(--l) no-repeat}
+  --tinta:var(--ink); --sobre:transparent; --trama:transparent; --sello:var(--ink)}
 /* El sello de tipo: un filete de tinta, sin relleno. */
 .pliego-tipo{grid-area:tipo; justify-self:start; margin:0 0 var(--s2); padding:3px 8px 2px;
   border:1px solid var(--sello); color:var(--sello)}
@@ -1104,15 +1092,13 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .pliego:hover .pliego-invita span{text-decoration-color:var(--accent)}
 
 /* Con JavaScript: el pliego al frente y las pruebas. El frente lleva aria-current; los demás
-   son pruebas a una tinta: el título en el azul de la placa, la placa en trama, sin marcas de
-   corte y el fechador apagado. Pulsar una prueba la trae al frente; su título sigue llevando a
-   la ficha. */
+   son pruebas a una tinta: el título en el azul de la placa, la placa en trama y el fechador
+   apagado. Pulsar una prueba la trae al frente; su título sigue llevando a la ficha. */
 .tirada.con-js .pliego:not([aria-current]){--tinta:var(--caratula); --trama:var(--paper-2);
-  --marca:transparent; --sello:var(--muted); cursor:pointer}
+  --sello:var(--muted); cursor:pointer}
 .tirada.con-js .pliego:not([aria-current]) .enlace-total::after{content:none}
 .tirada.con-js .pliego:not([aria-current]) .pliego-invita{visibility:hidden}
 .tirada.con-js .pliego:not([aria-current]) :is(.pliego-fechador, .pliego-tipo){border-color:var(--line); outline-color:var(--line)}
-.tirada.con-js .pliego:not([aria-current]):hover{--marca:var(--edge)}
 .tirada.con-js .pliego:not([aria-current]):hover .pliego-titulo a:not(:hover){text-decoration:none}
 .tirada.con-js .pliego[aria-current]{--sobre:var(--accent)}
 /* La pila (ver «La tirada apilada» en docs/deferidos-y-decisiones.md). Con JavaScript la
@@ -1175,7 +1161,7 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    reparte el guion. Con menos movimiento, todo de golpe. */
 @media (prefers-reduced-motion:no-preference){
   .tirada.con-js .pliego{transition:--tinta var(--dur-base) var(--ease), --trama var(--dur-base) var(--ease),
-    --marca var(--dur-base) var(--ease), --sello var(--dur-base) var(--ease),
+    --sello var(--dur-base) var(--ease),
     --sobre var(--dur-base) var(--ease) calc(var(--dur-base) - var(--dur-fast)),
     translate calc(3 * var(--dur-base)) var(--ease), rotate calc(3 * var(--dur-base)) var(--ease)}
   .tirada.con-js .pliego.pliego--repartiendo{transition-property:none}
