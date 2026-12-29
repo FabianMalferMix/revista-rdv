@@ -23,6 +23,7 @@ from django.core.paginator import Paginator
 from django.template import TemplateSyntaxError, engines
 from django.template.loader import get_template
 from django.template.loader_tags import IncludeNode
+from django.urls import reverse
 
 from apps.community.templatetags.newsletter import newsletter_form
 from apps.content.models import (
@@ -307,6 +308,7 @@ SAMPLES = {
         "titulo": "Las voces",
         "cejilla": "El colectivo",
         "territorio": "colectivo",
+        "url": reverse("people:member_index"),
     },
     "agenda/partials/_foto.html": lambda x: {
         "foto": x["photo"],

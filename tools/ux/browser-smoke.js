@@ -4,7 +4,8 @@
 // los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; lo que se
 // despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
-// cierre de la portada, de 320 a 1440 px; el paso de una página a otra (la hoja que pasa, el
+// cierre de la portada, de 320 a 1440 px; el filete de los títulos de sección de la portada que
+// llevan a su página, a 951 y a 390 px; el paso de una página a otra (la hoja que pasa, el
 // título que viaja y el fundido), a 951 y a 390 px, y las listas del panel, a 951 y a 1440 px.
 // Con los guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que
 // mide no se cumple, y también ante un error de página o de consola (salvo el aviso de `unload`
@@ -558,6 +559,40 @@ function pauseThePageTransition() {
       }
     );
   });
+}
+
+// En la página: el filete del título de sección de la portada que dice `text`, si es enlace.
+// `shown` es el largo que se ve: el del filete menos lo que tapa su recorte por la derecha, que
+// el navegador da como un largo, un porcentaje o `calc(p% - q px)`, también a mitad de una
+// transición. `firma` es el largo del filete de un título que no es enlace, y `transitions`, la
+// duración de cada transición de su recorte en curso.
+function sectionTitleLine(text) {
+  const link = [...document.querySelectorAll('.seccion-cabeza h2 > a')].find((a) => a.textContent.trim() === text);
+  if (!link) return null;
+  const title = link.parentElement;
+  const line = getComputedStyle(title, '::after');
+  const width = parseFloat(line.width);
+  const inset = line.clipPath.match(/^inset\((.*)\)$/);
+  const sides = inset ? inset[1].match(/calc\([^)]*\)|-?[\d.]+(?:px|%)?/g) : [];
+  const right = sides.length > 1 ? sides[1] : (sides[0] ?? '0px');
+  const calc = right.match(/^calc\((-?[\d.]+)% ([-+]) (-?[\d.]+)px\)$/);
+  let cut = parseFloat(right);
+  if (calc) cut = (parseFloat(calc[1]) / 100) * width + (calc[2] === '-' ? -1 : 1) * parseFloat(calc[3]);
+  else if (right.endsWith('%')) cut = (parseFloat(right) / 100) * width;
+  const unlinked = [...document.querySelectorAll('.seccion-cabeza[data-territorio] h2')].find((h2) => !h2.querySelector('a'));
+  const style = getComputedStyle(link);
+  return {
+    shown: width - cut,
+    title: link.getBoundingClientRect().width,
+    firma: unlinked ? parseFloat(getComputedStyle(unlinked, '::after').width) : NaN,
+    underlined: style.textDecorationLine !== 'none',
+    recolored: style.color !== getComputedStyle(title).color,
+    focused: link.matches(':focus-visible'),
+    transitions: document
+      .getAnimations()
+      .filter((animation) => animation.transitionProperty === 'clip-path' && animation.effect.target === title)
+      .map((animation) => animation.effect.getComputedTiming().duration),
+  };
 }
 
 // Pulsa un enlace como quien lee, con el dedo en el teléfono y con el puntero en la pantalla
@@ -1826,6 +1861,83 @@ const CHECKS = [
         `/: ${broken.map((word) => `«${word.text}» va en ${word.lines} renglones`).join(', ')}`
       );
       expect(seen.spare >= -0.5, `/: la fila de sellos desborda su caja ${-seen.spare} px`);
+    },
+  },
+  {
+    name: 'El título de una sección de la portada que lleva a su página alarga su filete al señalarlo o al llegar con el teclado, sin transición con «reducir movimiento» y sin reaccionar en el teléfono',
+    widths: [951, 390],
+    async run({ page }, width) {
+      const touch = Boolean(WINDOWS[width].hasTouch);
+      const line = () => page.evaluate(sectionTitleLine, 'Poemas');
+      // Espera solo a las transiciones del recorte: la portada tiene otras animaciones en marcha.
+      const settle = () =>
+        page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((animation) => animation.transitionProperty === 'clip-path')
+              .map((animation) => animation.finished.catch(() => null))
+          )
+        );
+      const near = (a, b) => Math.abs(a - b) < 0.5;
+      for (const reducedMotion of ['no-preference', 'reduce']) {
+        const still = reducedMotion === 'reduce';
+        const label = `${width} px, ${still ? 'con' : 'sin'} «reducir movimiento»`;
+        await page.emulateMedia({ reducedMotion });
+        await visit(page, '/');
+        const title = page.locator('.seccion-cabeza h2 > a', { hasText: /^Poemas$/ });
+        expect(
+          (await title.count()) === 1,
+          `/: el título «Poemas» no es enlace, y quien quiere ver todos los poemas lo pulsa: pásale url a su cabeza de sección en site/home.html`
+        );
+        await title.scrollIntoViewIfNeeded();
+        const rest = await line();
+        expect(
+          !Number.isNaN(rest.firma),
+          `/: todos los títulos de sección son enlaces, y el de «Para programadores y jurados», que abre varias puertas, no debe serlo: quítale url en site/home.html`
+        );
+        // Control: el título mide más que la firma, así que hay un largo que ganar.
+        expect(rest.title > rest.firma + 1, `${label}: «Poemas» mide ${rest.title} px y la firma ${rest.firma}: no hay largo que medir`);
+        expect(near(rest.shown, rest.firma), `${label}: en reposo, el filete de «Poemas» enseña ${rest.shown} px y no los ${rest.firma} de la firma de los demás títulos: su recorte, en componentes.css, deja ver el largo de la firma`);
+        const dur = parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dur-base')));
+        await title.hover();
+        const entering = await line();
+        if (touch) {
+          expect(
+            !entering.transitions.length && near(entering.shown, rest.shown),
+            `${label}: en el teléfono, señalar «Poemas» cambia su filete a ${entering.shown} px, y tras el toque quedaría largo al volver: en componentes.css, su regla de :hover va dentro de «(hover:hover) and (pointer:fine)»`
+          );
+          continue;
+        }
+        expect(
+          still ? entering.transitions.every((ms) => ms <= 0.01) : entering.transitions.length === 1 && entering.transitions[0] === dur,
+          `${label}: al señalar «Poemas», su filete empieza ${JSON.stringify(entering.transitions)} ms de transición, y se esperan ${still ? 'ninguna' : `${dur} ms`}: en componentes.css, la transición de su recorte va con --dur-base dentro de «prefers-reduced-motion:no-preference»`
+        );
+        await settle();
+        const open = await line();
+        expect(near(open.shown, open.title), `${label}: señalado, el filete de «Poemas» llega a ${open.shown} px y el título mide ${open.title}: en componentes.css, el título enlazado mide lo que su texto y su recorte se abre entero`);
+        expect(!open.underlined && !open.recolored, `${label}: señalado, el título «Poemas» se subraya o cambia de tinta, y solo se alarga su filete: revisa «.seccion-cabeza h2 > a» en componentes.css`);
+        await page.mouse.move(0, 0);
+        const leaving = await line();
+        expect(
+          still ? leaving.transitions.every((ms) => ms <= 0.01) : leaving.transitions.length === 1 && leaving.transitions[0] === dur,
+          `${label}: al retirar el puntero, el filete empieza ${JSON.stringify(leaving.transitions)} ms de transición, y se esperan ${still ? 'ninguna' : `${dur} ms`}: la transición del recorte va en la regla del filete en reposo, no en la de :hover`
+        );
+        await settle();
+        const back = await line();
+        expect(near(back.shown, rest.shown), `${label}: al retirar el puntero, el filete de «Poemas» queda en ${back.shown} px y no vuelve a los ${rest.shown} de reposo: revisa sus reglas de :hover y de :focus-visible en componentes.css`);
+        // Con el teclado: el tabulador llega al título desde su cabecera.
+        await title.evaluate((link) => {
+          const head = link.closest('.seccion-cabeza');
+          head.setAttribute('tabindex', '-1');
+          head.focus();
+        });
+        await page.keyboard.press('Tab');
+        await settle();
+        const keyed = await line();
+        expect(keyed.focused, `${label}: el tabulador no llega a «Poemas» con el anillo de foco: el título enlazado debe ser el primer enlace de su cabecera`);
+        expect(near(keyed.shown, keyed.title), `${label}: con el teclado, el filete de «Poemas» llega a ${keyed.shown} px y el título mide ${keyed.title}: en componentes.css, su regla de :focus-visible abre el recorte como la de :hover`);
+      }
     },
   },
   {

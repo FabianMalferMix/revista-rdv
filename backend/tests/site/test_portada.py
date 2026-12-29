@@ -178,6 +178,46 @@ def test_cada_seccion_lleva_su_cejilla_y_su_territorio(client):
     assert sopa.select_one(".home-obra-cejilla").get_text() == "La obra"
 
 
+def test_a_section_title_leads_to_the_page_the_section_shows_in_part(client):
+    """Quien ve en la portada unos pocos poemas, textos, integrantes o publicaciones y quiere
+    verlos todos pulsa el título de su sección, como pulsa el de cada pieza: lleva a esa página,
+    que responde. El cierre abre varias puertas y no una página, así que su título no es enlace.
+    El enlace del final de cada sección se queda, y lleva adonde lleva su título."""
+    for i in range(3):
+        Contributor.objects.create(slug=f"m{i}", display_name=f"Integrante {i}", is_member=True)
+    make_poem(status=PUBLICADO, published_at=timezone.now())
+    make_article(status=PUBLICADO, published_at=timezone.now())
+    make_publication()
+    page = soup(client, reverse("site:home"))
+    targets = {}
+    for head in page.select(".seccion-cabeza"):
+        link = head.select_one("h2 > a")
+        targets[head.h2.get_text()] = link["href"] if link else None
+    expected = {
+        "Poemas": reverse("content:poem_index"),
+        "Textos": reverse("content:text_archive"),
+        "Las voces": reverse("people:member_index"),
+        "Publicaciones": reverse("showcase:publication_index"),
+        "Para programadores y jurados": None,
+    }
+    assert targets == expected, (
+        f"en la portada, los títulos de sección llevan a {targets}, y deben llevar a {expected}:"
+        " en site/home.html, pásale a su cabeza de sección la dirección en url, y ninguna al cierre"
+    )
+    pages = [target for target in targets.values() if target]
+    for target in pages:
+        status = client.get(target).status_code
+        assert status == 200, (
+            f"el título de sección que lleva a {target} da {status}: quien lo pulsa no llega a la"
+            " página de la sección. Revisa la dirección que le pasa site/home.html y su vista"
+        )
+    ends = [a["href"] for a in page.select(".home-mas a, .integrantes-cta a, .estante-catalogo a")]
+    assert ends == pages, (
+        f"en la portada, los enlaces del final de las secciones llevan a {ends}, y sus títulos a"
+        f" {pages}: en site/home.html, el enlace del final se queda y usa la dirección del título"
+    )
+
+
 def test_las_publicaciones_las_ensena_todas(client):
     """Arriba no va ningún libro: el bloque de publicaciones los enseña todos, también los que
     tienen cubierta."""

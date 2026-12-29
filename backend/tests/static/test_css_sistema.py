@@ -775,6 +775,69 @@ def test_la_firma_de_territorio_es_un_filete_de_tres_pixeles():
     assert colectivo["background-color"] == "var(--caratula)"
 
 
+# El filete del título de una sección de la portada que lleva a su página, y donde un puntero
+# se posa: en una pantalla táctil, tras el toque, el filete seguiría abierto al volver.
+LINKED_TITLE = ".seccion-cabeza[data-territorio] h2:has(> a)"
+FINE_POINTER = ("@media (hover:hover) and (pointer:fine)",)
+
+
+def test_the_line_of_a_linked_section_title_opens_its_clip_and_never_its_width():
+    """Al señalar el título de una sección que lleva a su página, o al llegar a él con el
+    teclado, su filete se alarga hasta el ancho del título; en reposo enseña el largo de la
+    firma, como el de cualquier otro título. Se anima el recorte y nunca el ancho, que rehace
+    el maquetado en cada cuadro, y solo para quien no pidió menos movimiento: es la excepción a
+    «solo color» de las cabeceras. El puntero lo abre solo donde se posa."""
+    firma = css.rule(
+        (), ".index-head[data-territorio] h1::after, .seccion-cabeza[data-territorio] h2::after"
+    )
+    # El filete mide lo que el título, y el recorte deja ver el largo de la firma.
+    assert css.rule((), LINKED_TITLE)["width"] == "fit-content", (
+        "en componentes.css, el título enlazado no mide lo que su texto (width:fit-content), y su"
+        " filete abierto pasaría del título"
+    )
+    rest = css.rule((), f"{LINKED_TITLE}::after")
+    assert rest["width"] == "100%", (
+        f"en componentes.css, el filete del título enlazado mide {rest['width']} y no lo que el"
+        " título (width:100%): abierto, no llegaría a su ancho"
+    )
+    assert rest["clip-path"] == f"inset(0 calc(100% - {firma['width']}) 0 0)", (
+        f"en componentes.css, el recorte del filete del título enlazado es {rest['clip-path']}: en"
+        f" reposo debe dejar ver el largo de la firma, inset(0 calc(100% - {firma['width']}) 0 0)"
+    )
+    keyboard = css.rule((), ".seccion-cabeza[data-territorio] h2:has(> a:focus-visible)::after")
+    pointer = css.rule(FINE_POINTER, ".seccion-cabeza[data-territorio] h2:has(> a:hover)::after")
+    assert keyboard["clip-path"] == pointer["clip-path"] == "inset(0)", (
+        f"en componentes.css, el teclado abre el filete con {keyboard['clip-path']} y el puntero"
+        f" con {pointer['clip-path']}: los dos lo abren entero, con inset(0)"
+    )
+    opened_by_pointer = [
+        r.context for r in css.rules() if ".seccion-cabeza" in r.selector and ":hover" in r.selector
+    ]
+    assert opened_by_pointer == [FINE_POINTER], (
+        f"componentes.css abre el filete de la cabeza de sección con :hover en {opened_by_pointer}:"
+        " fuera de «(hover:hover) and (pointer:fine)», en una pantalla táctil queda abierto tras el"
+        " toque. Lleva la regla de :hover dentro de esa consulta."
+    )
+    moving = [
+        (r.context, r.selector)
+        for r in css.rules()
+        if ".seccion-cabeza" in r.selector and r.values("transition")
+    ]
+    assert moving == [(MOTION, f"{LINKED_TITLE}::after")], (
+        f"componentes.css anima la cabeza de sección en {moving}: solo se anima el filete del"
+        " título enlazado y solo sin «reducir movimiento». Lleva su transition dentro de"
+        " «@media (prefers-reduced-motion:no-preference)»."
+    )
+    animated = {
+        item.split()[0]
+        for item in css.split_commas(css.rule(MOTION, f"{LINKED_TITLE}::after")["transition"])
+    }
+    assert animated == {"clip-path"}, (
+        f"el filete del título enlazado anima {sorted(animated)} en componentes.css: animar el ancho"
+        " u otra medida rehace el maquetado en cada cuadro. Deja solo clip-path en su transition."
+    )
+
+
 def test_el_sello_de_convocatoria_esta_quieto():
     """Un timbre girado, no un aviso que se mueve: nada que distraiga de leer."""
     assert css.rule((), ".sello-convocatoria")["transform"] == "rotate(-3deg)"

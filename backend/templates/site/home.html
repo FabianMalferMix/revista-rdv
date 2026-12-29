@@ -136,19 +136,21 @@
       <div class="band-in home-obra-columnas">
         {% if obra.poemas %}
           <div class="home-obra-columna">
-            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Poemas" territorio="obra" only %}
+            {% url 'content:poem_index' as poem_index %}
+            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Poemas" territorio="obra" url=poem_index only %}
             <ul class="filas">
               {% for p in obra.poemas %}{% include "partials/_poem_card.html" with p=p nivel=3 sin_cejilla=True versos=3 only %}{% endfor %}
             </ul>
-            <p class="home-mas"><a href="{% url 'content:poem_index' %}">Todos los poemas →</a></p>
+            <p class="home-mas"><a href="{{ poem_index }}">Todos los poemas →</a></p>
           </div>
         {% endif %}
         {% if obra.articles %}
           <div class="home-obra-columna">
-            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Textos" territorio="obra" only %}
+            {% url 'content:text_archive' as text_archive %}
+            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Textos" territorio="obra" url=text_archive only %}
             {# Con los poemas al lado, la lista no llena el carril: su miniatura es otra. #}
             {% if obra.poemas %}{% include "partials/_article_list.html" with articles=obra.articles pagina=None nivel=3 miniaturas="miniatura-obra" only %}{% else %}{% include "partials/_article_list.html" with articles=obra.articles pagina=None nivel=3 only %}{% endif %}
-            <p class="home-mas"><a href="{% url 'content:text_archive' %}">Todos los textos →</a></p>
+            <p class="home-mas"><a href="{{ text_archive }}">Todos los textos →</a></p>
           </div>
         {% endif %}
       </div>
@@ -167,9 +169,10 @@
     <section class="home-block sangre home-integrantes" data-integrantes data-a-la-vista="{{ voces.a_la_vista }}" data-a-la-vista-telefono="{{ voces.a_la_vista_telefono }}" data-telefono="{{ voces.phone_media }}">
       <div class="band-in integrantes-fila">
         <div class="integrantes-cabeza">
-          {% include "site/partials/_cabeza_de_seccion.html" with cejilla="El colectivo" titulo="Las voces" territorio="colectivo" only %}
+          {% url 'people:member_index' as member_index %}
+          {% include "site/partials/_cabeza_de_seccion.html" with cejilla="El colectivo" titulo="Las voces" territorio="colectivo" url=member_index only %}
           <p class="integrantes-lead">Quiénes integran el colectivo: poetas, trayectorias y obra.</p>
-          <p class="integrantes-cta"><a class="btn" href="{% url 'people:member_index' %}">Conoce al colectivo <span aria-hidden="true">→</span></a></p>
+          <p class="integrantes-cta"><a class="btn" href="{{ member_index }}">Conoce al colectivo <span aria-hidden="true">→</span></a></p>
         </div>
         <ul class="integrantes-retratos">
           {% for m in voces.integrantes_vista %}{% if forloop.counter > voces.a_la_vista_telefono %}{% include "site/partials/_member_card_portada.html" with m=m solo_ancho=True only %}{% else %}{% include "site/partials/_member_card_portada.html" with m=m only %}{% endif %}{% endfor %}
@@ -190,7 +193,8 @@
     <section class="home-block band home-publicaciones" data-estante>
       <div class="band-in">
         <div class="estante-cabeza">
-          {% include "site/partials/_cabeza_de_seccion.html" with cejilla="La obra" titulo="Publicaciones" territorio="obra" only %}
+          {% url 'showcase:publication_index' as publication_index %}
+          {% include "site/partials/_cabeza_de_seccion.html" with cejilla="La obra" titulo="Publicaciones" territorio="obra" url=publication_index only %}
         </div>
         <div class="estante">
           <div class="estante-mueble">
@@ -214,7 +218,7 @@
                Bajo la tabla, donde termina la fila de libros: quien busca una publicación que no
                está en el estante la encuentra aquí.
             {% endcomment %}
-            <p class="estante-catalogo"><a class="btn btn--primary" href="{% url 'showcase:publication_index' %}">Ver todo el catálogo <span aria-hidden="true">→</span></a></p>
+            <p class="estante-catalogo"><a class="btn btn--primary" href="{{ publication_index }}">Ver todo el catálogo <span aria-hidden="true">→</span></a></p>
           </div>
           <div class="estante-fichas">
             {% for pub in publications %}
