@@ -309,6 +309,7 @@ SAMPLES = {
         "cejilla": "El colectivo",
         "territorio": "colectivo",
         "url": reverse("people:member_index"),
+        "id": "voces-titulo",
     },
     "agenda/partials/_foto.html": lambda x: {
         "foto": x["photo"],

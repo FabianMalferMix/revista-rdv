@@ -13,8 +13,8 @@
 {% endcomment %}
 <section class="home-block sangre tirada" aria-labelledby="tirada-titulo" data-tirada>
   <div class="tirada-cabeza">
-    <h2 class="tirada-h" id="tirada-titulo">Registros</h2>
-    <p class="meta tirada-todos"><a href="{% url 'media:recording_index' %}">Todos los registros →</a></p>
+    {% url 'media:recording_index' as recording_index %}
+    {% include "site/partials/_cabeza_de_seccion.html" with titulo="Registros" territorio="obra" url=recording_index id="tirada-titulo" only %}
   </div>
   <div class="tirada-carril">
     <ol class="tirada-pista" id="tirada-pista">

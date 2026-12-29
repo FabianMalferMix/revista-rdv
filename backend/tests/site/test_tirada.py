@@ -231,9 +231,6 @@ def test_sin_javascript_estan_todos_y_la_hoja_de_contactos_espera_al_guion(clien
     for i, slug in enumerate(["a", "b", "c"]):
         _registro(slug, title=f"Registro {slug}", position=i)
     _, tirada = _tirada(client)
-    assert tirada["aria-labelledby"] == "tirada-titulo"
-    assert tirada.select_one("#tirada-titulo").get_text() == "Registros"
-    assert tirada.select_one(".tirada-todos a")["href"] == reverse("media:recording_index")
     # La hoja de contactos llega escondida: sin el guion no haría nada. Flechas no hay: se
     # navega con la hoja de contactos, que desde 1100 px es un índice al lado de la pila.
     assert tirada.select_one(".tirada-contactos").has_attr("hidden")
@@ -251,6 +248,34 @@ def test_sin_javascript_estan_todos_y_la_hoja_de_contactos_espera_al_guion(clien
     )
     # Nadie lleva aria-current en el HTML: el frente lo pone el guion.
     assert not tirada.select("[aria-current]")
+
+
+def test_the_title_is_the_way_to_all_the_recordings_and_names_the_section(client):
+    """Quien ve en la portada unos pocos registros y quiere verlos todos pulsa «Registros», como
+    el título de las demás secciones, con la cabeza de la obra. Es la única salida a todos en la
+    tirada: no hay otra al lado del título ni al final de la sección. Con ese título, el lector de
+    pantalla nombra la sección."""
+    for i, slug in enumerate(["a", "b"]):
+        _registro(slug, title=f"Registro {slug}", position=i)
+    _, tirada = _tirada(client)
+    index = reverse("media:recording_index")
+    title = tirada.select_one(".seccion-cabeza[data-territorio='obra'] h2#tirada-titulo")
+    link = title.a if title else None
+    assert link is not None and link["href"] == index, (
+        "en la tirada, «Registros» no lleva a los registros: en site/partials/_tirada.html, su"
+        " cabeza es la de las demás secciones (site/partials/_cabeza_de_seccion.html), con"
+        " territorio obra, la dirección de los registros en url e id tirada-titulo"
+    )
+    assert tirada["aria-labelledby"] == "tirada-titulo" and title.get_text() == "Registros", (
+        f"la tirada se nombra por aria-labelledby={tirada['aria-labelledby']} y su título dice"
+        f" «{title.get_text()}»: el lector de pantalla la llama «Registros», por el id"
+        " tirada-titulo del título"
+    )
+    exits = tirada.select(f'a[href="{index}"]')
+    assert exits == [link], (
+        f"la tirada lleva a los registros desde {len(exits)} enlaces: la salida es su título, y"
+        " al lado del título o al final de la sección no va otra"
+    )
 
 
 def test_el_guion_no_avanza_solo_ni_escribe_estilos():
