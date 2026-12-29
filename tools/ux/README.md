@@ -95,6 +95,9 @@ guiones ejecutándose de verdad. Comprueba que:
 - el estante y la tirada responden al teclado (la tirada, también al dedo, y solo anuncia lo que
   no mueve el foco). El gesto cuenta solo con el dedo o el lápiz, si es largo y horizontal, y el
   clic que le sigue no abre lo que quedó debajo;
+- a 951 y a 390 px, los pliegos de la tirada no llevan marcas de corte: junto a las dos esquinas de
+  la izquierda del de arriba solo se ve el papel de la página, en una captura que sí ve el filete
+  de 1 px de su sello;
 - en el estante, el libro elegido gira desde el lomo en 900 ms y los demás se deslizan en 800, con
   la curva de la tirada (`--ease-tirada`); elegir otro antes de que termine corta el cambio a
   medias, y la página no se mueve;

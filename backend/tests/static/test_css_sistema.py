@@ -909,14 +909,13 @@ def test_la_tirada_sin_js_es_una_fila_y_con_js_una_pila_que_se_mueve_si_se_puede
     ):
         assert carril.get(propiedad) == valor, propiedad
     registradas = {a.prelude for a in css.at_rules("property")}
-    for tinta in ("--tinta", "--sobre", "--trama", "--marca", "--sello"):
+    for tinta in ("--tinta", "--sobre", "--trama", "--sello"):
         assert tinta in registradas, f"la tinta {tinta} no está registrada"
     transicion = css.rule(MOTION, ".tirada.con-js .pliego")["transition"]
     propiedades = {item.split()[0] for item in css.split_commas(transicion)}
     assert propiedades <= {
         "--tinta",
         "--trama",
-        "--marca",
         "--sello",
         "--sobre",
         "border-color",

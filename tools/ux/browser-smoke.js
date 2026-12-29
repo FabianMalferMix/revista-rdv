@@ -682,6 +682,48 @@ async function changedShare(context, width, first, second, holes) {
   }
 }
 
+// Cuántos píxeles de cada zona de una captura se apartan más de SHADE, en algún canal, del color de
+// su punto de referencia: lo que se pinta donde solo debería verse el papel. Las zonas van en
+// píxeles CSS, y la captura se reduce a ellos sin desenfocar: lo que se busca es un trazo de 1 px.
+async function offColorPixels(context, width, shot, zones) {
+  const blank = await context.newPage();
+  try {
+    return await blank.evaluate(
+      async ([src, width, zones, shade]) => {
+        const image = await new Promise((resolve, reject) => {
+          const loaded = new Image();
+          loaded.onload = () => resolve(loaded);
+          loaded.onerror = () => reject(new Error('no se pudo leer una captura'));
+          loaded.src = src;
+        });
+        const height = Math.round((image.height * width) / image.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const drawing = canvas.getContext('2d', { willReadFrequently: true });
+        drawing.imageSmoothingQuality = 'high';
+        drawing.drawImage(image, 0, 0, width, height);
+        const data = drawing.getImageData(0, 0, width, height).data;
+        const color = (x, y) => data.slice((y * width + x) * 4, (y * width + x) * 4 + 3);
+        return zones.map(({ reference, x, y, w, h }) => {
+          const paper = color(Math.round(reference.x), Math.round(reference.y));
+          let off = 0;
+          for (let row = Math.max(0, Math.round(y)); row < Math.min(height, Math.round(y + h)); row += 1) {
+            for (let column = Math.max(0, Math.round(x)); column < Math.min(width, Math.round(x + w)); column += 1) {
+              const pixel = color(column, row);
+              if ([0, 1, 2].some((c) => Math.abs(pixel[c] - paper[c]) > shade)) off += 1;
+            }
+          }
+          return off;
+        });
+      },
+      [`data:image/png;base64,${shot.toString('base64')}`, width, zones, SHADE]
+    );
+  } finally {
+    await blank.close();
+  }
+}
+
 const percent = (share) => `${(share * 100).toFixed(2).replace('.', ',')} %`;
 
 // Lo que lleva nombre en el paso de una página a otra: la página, la cabecera y el título que
@@ -1462,6 +1504,70 @@ const CHECKS = [
       await page.waitForTimeout(500);
       const late = await tapBelow();
       expect(!late.cut && late.after === late.below, 'pasado el gesto, pulsar un pliego de abajo no lo sube');
+    },
+  },
+  {
+    name: 'Los pliegos de la tirada no llevan marcas de corte: junto a las esquinas del de arriba solo se ve el papel',
+    widths: [951, 390],
+    async run({ page, context }, width) {
+      // Sin transiciones: la cápsula y las tintas, quietas en la captura.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await visit(page, '/');
+      const sheet = page.locator('[data-tirada].con-js .pliego[aria-current]');
+      expect((await sheet.count()) === 1, '/: la tirada no tiene un pliego arriba: registros.js no la montó');
+      // Las dos esquinas de la izquierda, donde junto al pliego solo está el papel: a la derecha
+      // caen el fechador y los pliegos de abajo. Cada una, lejos de la cápsula y del final de la
+      // ventana. AIR cubre lo que se alejaba del pliego una marca, 14 px.
+      const AIR = 16;
+      for (const corner of ['de arriba', 'de abajo']) {
+        const top = corner === 'de arriba';
+        await sheet.evaluate((element, top) => {
+          const box = element.getBoundingClientRect();
+          const shift = top ? box.top - 160 : box.bottom - (window.innerHeight - 160);
+          window.scrollTo({ top: window.scrollY + shift, behavior: 'instant' });
+        }, top);
+        await page.waitForTimeout(SETTLE_MS);
+        const { box, seal } = await sheet.evaluate((element) => {
+          const rect = (r) => ({ left: r.left, top: r.top, bottom: r.bottom });
+          return {
+            box: rect(element.getBoundingClientRect()),
+            seal: rect(element.querySelector('.pliego-tipo').getBoundingClientRect()),
+          };
+        });
+        const paper = { x: box.left - 24, y: top ? box.top + 24 : box.bottom - 24 };
+        // Al lado de la esquina, y encima o debajo de ella hasta antes de la sombra del pliego, que
+        // empieza 6 px a la derecha de su borde.
+        const zones = top
+          ? [
+              { reference: paper, x: box.left - AIR, y: box.top - AIR, w: AIR - 1, h: AIR + 2 },
+              { reference: paper, x: box.left - 1, y: box.top - AIR, w: 42, h: AIR - 1 },
+            ]
+          : [
+              { reference: paper, x: box.left - AIR, y: box.bottom - 2, w: AIR - 1, h: AIR + 2 },
+              { reference: paper, x: box.left - 1, y: box.bottom + 1, w: 5, h: AIR - 1 },
+            ];
+        // Control, con el pliego bajo la cápsula: el filete de 1 px del sello del tipo, del grueso
+        // de una marca, se ve sobre la hoja.
+        const control = {
+          reference: { x: seal.left - 8, y: (seal.top + seal.bottom) / 2 },
+          x: seal.left - 3,
+          y: seal.top + 3,
+          w: 6,
+          h: seal.bottom - seal.top - 6,
+        };
+        const counts = await offColorPixels(context, width, await page.screenshot(), top ? [...zones, control] : zones);
+        if (top) {
+          expect(
+            counts[2] > 0,
+            `${width} px: en la captura no se ve el filete de 1 px del sello del pliego de arriba, así que tampoco se vería una marca de corte: revisa offColorPixels en browser-smoke.js y el filete de .pliego-tipo en componentes.css`
+          );
+        }
+        const painted = counts[0] + counts[1];
+        expect(
+          painted === 0,
+          `${width} px: junto a la esquina ${corner} de la izquierda del pliego de arriba se pintan ${painted} píxeles que no son el papel de la página. Los pliegos no llevan marcas de corte (ver «La tirada, sin marcas de corte» en docs/deferidos-y-decisiones.md): busca en componentes.css qué pinta fuera de .pliego, como un ::before o un ::after`
+        );
+      }
     },
   },
   {
