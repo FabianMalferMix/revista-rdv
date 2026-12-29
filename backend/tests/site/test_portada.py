@@ -30,6 +30,7 @@ from tests.factories import (
     make_poem,
     make_publication,
     make_published_article,
+    make_recording,
     soup,
 )
 
@@ -179,12 +180,14 @@ def test_cada_seccion_lleva_su_cejilla_y_su_territorio(client):
 
 
 def test_a_section_title_leads_to_the_page_the_section_shows_in_part(client):
-    """Quien ve en la portada unos pocos poemas, textos, integrantes o publicaciones y quiere
-    verlos todos pulsa el título de su sección, como pulsa el de cada pieza: lleva a esa página,
-    que responde. El cierre abre varias puertas y no una página, así que su título no es enlace.
-    El enlace del final de cada sección se queda, y lleva adonde lleva su título."""
+    """Quien ve en la portada unos pocos registros, poemas, textos, integrantes o publicaciones y
+    quiere verlos todos pulsa el título de su sección, como pulsa el de cada pieza: lleva a esa
+    página, que responde. El cierre abre varias puertas y no una página, así que su título no es
+    enlace. El enlace del final de una sección se queda, y lleva adonde lleva su título; la tirada
+    de registros no lo tiene: su título es su salida."""
     for i in range(3):
         Contributor.objects.create(slug=f"m{i}", display_name=f"Integrante {i}", is_member=True)
+    make_recording(featured=True)
     make_poem(status=PUBLICADO, published_at=timezone.now())
     make_article(status=PUBLICADO, published_at=timezone.now())
     make_publication()
@@ -194,6 +197,7 @@ def test_a_section_title_leads_to_the_page_the_section_shows_in_part(client):
         link = head.select_one("h2 > a")
         targets[head.h2.get_text()] = link["href"] if link else None
     expected = {
+        "Registros": reverse("media:recording_index"),
         "Poemas": reverse("content:poem_index"),
         "Textos": reverse("content:text_archive"),
         "Las voces": reverse("people:member_index"),
@@ -212,9 +216,11 @@ def test_a_section_title_leads_to_the_page_the_section_shows_in_part(client):
             " página de la sección. Revisa la dirección que le pasa site/home.html y su vista"
         )
     ends = [a["href"] for a in page.select(".home-mas a, .integrantes-cta a, .estante-catalogo a")]
-    assert ends == pages, (
+    with_end = [target for title, target in targets.items() if target and title != "Registros"]
+    assert ends == with_end, (
         f"en la portada, los enlaces del final de las secciones llevan a {ends}, y sus títulos a"
-        f" {pages}: en site/home.html, el enlace del final se queda y usa la dirección del título"
+        f" {with_end}: en site/home.html, el enlace del final se queda y usa la dirección del"
+        " título. La tirada de registros no lleva enlace al final: su título es su salida"
     )
 
 

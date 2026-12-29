@@ -1015,15 +1015,7 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   .tirada{--corte:10px; --pliego:calc(100cqi - var(--borde) - var(--hueco) - 26px)}
 }
 .tirada-cabeza, .tirada-pie{width:min(var(--wide), 100% - 2 * var(--gutter)); margin-inline:auto}
-.tirada-cabeza{display:grid; grid-template-columns:auto minmax(0, 1fr);
-  grid-template-areas:"h todos"; align-items:center; column-gap:var(--s3); min-height:44px}
-.tirada-h{grid-area:h; margin:0; font-family:var(--display); font-weight:700; font-size:var(--t5);
-  line-height:var(--lh-titulo); letter-spacing:var(--tr-titulo); color:var(--ink)}
-.tirada-todos{grid-area:todos; margin:0}
-@media (max-width:719px){
-  .tirada-cabeza{grid-template-columns:minmax(0, 1fr); grid-template-areas:"h" "todos"; row-gap:2px}
-  .tirada-todos{justify-self:start}
-}
+.tirada-cabeza .seccion-cabeza{margin:0}
 
 /* El carril: nativo, con imán y una barra fina a la vista. */
 .tirada-carril{overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain;

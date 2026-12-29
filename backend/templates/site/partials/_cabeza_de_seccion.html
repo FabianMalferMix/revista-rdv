@@ -11,11 +11,13 @@
      cejilla     «La obra», «El colectivo», «Prensa y gestión»: los grupos del pie. Sin
                  ella, solo el título (la obra la lleva una vez sobre sus dos columnas)
      territorio  «obra», «colectivo» o «prensa»
-     url         la página que la sección enseña en parte: los poemas, los textos, las
-                 integrantes o el catálogo. Sin ella, el título no es enlace: el cierre abre
-                 varias puertas, no una página
+     url         la página que la sección enseña en parte: los registros, los poemas, los
+                 textos, las integrantes o el catálogo. Sin ella, el título no es enlace: el
+                 cierre abre varias puertas, no una página
+     id          el id del título, para la sección que se nombra con él (aria-labelledby),
+                 como la tirada
 {% endcomment %}
 <header class="seccion-cabeza"{% if territorio %} data-territorio="{{ territorio }}"{% endif %}>
   {% if cejilla %}<p class="rotulo">{{ cejilla }}</p>{% endif %}
-  <h2 class="subhead">{% if url %}<a href="{{ url }}">{{ titulo }}</a>{% else %}{{ titulo }}{% endif %}</h2>
+  <h2 class="subhead"{% if id %} id="{{ id }}"{% endif %}>{% if url %}<a href="{{ url }}">{{ titulo }}</a>{% else %}{{ titulo }}{% endif %}</h2>
 </header>
