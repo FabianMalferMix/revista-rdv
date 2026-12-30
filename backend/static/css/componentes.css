@@ -10,7 +10,7 @@ a:hover{text-decoration-thickness:2px}
 .brand,
 .index-head h1, .article h1, .poem h1, .dossier-head h1, .dossier-doc h3, .ficha-texto h1, .lectura-firmas a, .pie-entidad a,
 .lectura-firmas .sin-enlace, .pie-entidad .sin-enlace,
-.fila-titulo, .featured h2, .next-event h2, .pub-abierta-titulo, .pieza > a, .parte-nombre,
+.fila-titulo, .tarjeta-titulo, .cuartilla-titulo, .featured h2, .next-event h2, .pub-abierta-titulo, .pieza > a, .parte-nombre,
 .recording-card h2, .collection-list h2, .event-card h2,
 .member-name, .pub-title, .album-title, .year-mark, .rec-caratula-titulo, .subhead, .nav a, .subnav a{
   font-family:var(--display); letter-spacing:var(--tr-titulo);
@@ -351,11 +351,102 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   .fila--poema .kicker{grid-column:1 / -1}
   .fila--poema .fila-verso{margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 }
+/* Tarjetas y cuartillas: la obra como en una revista. La tarjeta de un texto lleva arriba su
+   imagen y debajo la cejilla, el título, la bajada, quién firma y el pie; la cuartilla de un
+   poema, sus primeros versos en una hoja blanca y debajo el título, quién firma y el pie. En el
+   DOM el título va primero, que es lo que lee un lector de pantalla, y lo de arriba sube con
+   `order`. Toda la pieza es el enlace de su título (`.enlace-total`). La hoja de la cuartilla,
+   el recuadro de la cita y la tapa son objetos sobre la página, como una cubierta: van en
+   blanco, con la sombra plana de los objetos del sitio, que se tiñe de magenta al señalarlos. */
+.plana, .cuartillas{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr)}
+.plana{gap:var(--s5) var(--s4)}
+.cuartillas{gap:var(--s5) var(--s4)}
+.tarjeta{display:flex; flex-direction:column; gap:var(--s2)}
+.tarjeta-cuerpo{display:flex; flex-direction:column; gap:10px}
+.tarjeta .kicker{margin:0}
+.tarjeta-titulo, .cuartilla-titulo{margin:0; font-size:var(--t3); font-weight:700; line-height:var(--lh-titulo);
+  text-wrap:balance; overflow-wrap:break-word}
+.tarjeta-titulo a, .cuartilla-titulo a{text-decoration:none; color:var(--ink)}
+.tarjeta .dek{margin:0; font-size:var(--t1); line-height:var(--lh-lectura)}
+/* Quien firma, en la letra de lectura y en su propia línea: pesa tanto como el título. */
+.tarjeta-firma, .cuartilla-firma{margin:0; font-size:var(--t1); line-height:var(--lh-ui); color:var(--ink)}
+.tarjeta-firma a, .cuartilla-firma a{color:inherit; text-decoration-color:var(--accent); text-underline-offset:3px}
+.tarjeta-pie, .cuartilla-pie{margin:0}
+.tarjeta-pie time, .cuartilla-pie time{white-space:nowrap}
+/* Lo de arriba de la tarjeta, en 3:2: la imagen del texto, a una tinta (`.riso-duo`) hasta que
+   se señala; sin ella, la tapa de la obra reseñada, de pie sobre el papel; sin ninguna, una
+   frase del texto en azul, con el grano de la hoja. Deja pasar el pulsado al enlace del
+   título. La imagen se posiciona contra los bordes del recuadro: su alto no sale de su ancho. */
+.tarjeta-imagen{order:-1; position:relative; aspect-ratio:3/2; overflow:hidden; pointer-events:none}
+.tarjeta-imagen img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+/* La tapa, de pie en el centro, en 5:7 como las cubiertas del catálogo. Su ancho, una parte del
+   de la tarjeta, lo repite `TAPA_EN_TARJETA` (apps/media/templatetags/images.py) para pedir la
+   imagen que se pinta. */
+.tarjeta-imagen--tapa{background:var(--paper)}
+.tarjeta-imagen--tapa img{inset:auto; top:50%; left:50%; translate:-50% -50%; width:39%; height:auto;
+  aspect-ratio:5/7; box-shadow:6px 6px 0 var(--line); transition:box-shadow var(--dur-base) var(--ease)}
+/* La frase sube de paso donde el recuadro lo permite: la más larga que se cita
+   (`CARD_QUOTE_LETTERS`, en apps/content/templatetags/tarjetas.py) cabe entera en cada uno, desde
+   el de un teléfono de 320 px. Que quepa a cada ancho lo mide la prueba de humo. */
+.tarjeta-imagen--cita{container:cita / inline-size; display:flex; align-items:center; padding:clamp(20px, 8%, 48px);
+  background:var(--surface); box-shadow:6px 6px 0 var(--line); transition:box-shadow var(--dur-base) var(--ease)}
+.tarjeta-cita{margin:0; font-style:italic; font-size:var(--t1); line-height:1.22; color:var(--caratula);
+  text-wrap:pretty; -webkit-mask-image:var(--grano); mask-image:var(--grano); -webkit-mask-size:180px; mask-size:180px}
+.tarjeta-cita::before{content:"«"}
+.tarjeta-cita::after{content:"»"}
+@container cita (min-width:250px){
+  .tarjeta-cita{font-size:var(--t2)}
+}
+@container cita (min-width:290px){
+  .tarjeta-cita{font-size:var(--t3)}
+}
+@container cita (min-width:340px){
+  .tarjeta-cita{font-size:var(--t4)}
+}
+/* La cuartilla: los primeros versos en la letra de lectura, en cursiva, con la sangría francesa
+   de la ficha del poema y un salto de estrofa más corto. */
+.cuartilla{display:flex; flex-direction:column; gap:8px}
+.cuartilla-hoja{order:-1; margin:0 0 var(--s1); padding:var(--s3) var(--s3) calc(var(--s3) + 4px);
+  background:var(--surface); box-shadow:6px 6px 0 var(--line); transition:box-shadow var(--dur-base) var(--ease);
+  font-style:italic; font-size:var(--t2); line-height:var(--lh-verso); color:var(--ink)}
+.cuartilla-hoja .estrofa + .estrofa{margin-top:.7em}
+:is(.tarjeta, .cuartilla):is(:hover, :focus-within) :is(.tarjeta-imagen--tapa img, .tarjeta-imagen--cita, .cuartilla-hoja){
+  box-shadow:6px 6px 0 var(--accent)}
+.tarjeta--abre{grid-column:1 / -1}
+.tarjeta--abre .tarjeta-titulo{font-size:var(--t4)}
+/* De a dos desde 720 px y, desde 900, las cuartillas de a tres, con sus partes alineadas
+   (subgrid): los versos, el título, la firma y el pie empiezan a la misma altura en las
+   cuartillas de una fila. Entre las filas de la lista va el hueco de dentro de cada cuartilla:
+   con subgrid, la diferencia entre los dos se repartiría dentro de las filas y separaría la
+   firma del pie. El aire entre una fila de cuartillas y la siguiente lo lleva arriba cada
+   cuartilla que empieza una fila. */
+@media (min-width:720px){
+  .plana{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .cuartillas{grid-template-columns:repeat(2, minmax(0,1fr)); row-gap:8px}
+  .cuartilla{display:grid; grid-row:span 4; grid-template-rows:subgrid; row-gap:8px; align-content:start}
+  .cuartilla-hoja{grid-row:1}
+  .cuartilla-titulo{grid-row:2}
+  .cuartilla-firma{grid-row:3}
+  .cuartilla-pie{grid-row:4}
+  .cuartilla:nth-child(n+3){margin-top:calc(var(--s5) - 8px)}
+}
+/* La tarjeta que abre la plana va al lado de su imagen, que toma siete doceavos del ancho tras
+   el hueco: lo repite `_opening` (apps/media/templatetags/images.py) para pedir la imagen. */
+@media (min-width:900px){
+  .cuartillas{grid-template-columns:repeat(3, minmax(0,1fr))}
+  .cuartilla:nth-child(n+3){margin-top:0}
+  .tarjeta--abre{display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); column-gap:var(--s4); align-items:center}
+  .tarjeta--abre > .tarjeta-imagen{grid-column:1; grid-row:1}
+  .tarjeta--abre > .tarjeta-cuerpo{grid-column:2; grid-row:1; gap:var(--s2)}
+  .tarjeta--abre .tarjeta-titulo{font-size:var(--t5)}
+  .tarjeta--abre .dek{font-size:var(--t2)}
+}
 .kicker a{color:var(--accent); text-decoration:none}
 .kicker a:hover{text-decoration:underline}
 /* Títulos que son enlaces. En reposo no se subrayan: ya se leen como título. Al pasar
    el puntero, el mismo subrayado magenta que el resto de los enlaces. */
-.fila-titulo a:hover, .pie-entidad a:hover, .collection-list h2 a:hover, .event-card h2 a:hover,
+.fila-titulo a:hover, .tarjeta-titulo a:hover, .cuartilla-titulo a:hover, .pie-entidad a:hover,
+.collection-list h2 a:hover, .event-card h2 a:hover,
 .pub-abierta-titulo a:hover, .pieza > a:hover, .parte > summary:hover .parte-nombre,
 .next-event h2 a:hover, .recording-card h2 a:hover, .featured h2 a:hover,
 .member-card a:hover .member-name, .pub-card a:hover .pub-title, .album-card a:hover .album-title,
@@ -418,11 +509,11 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   background-color:var(--paper); mix-blend-mode:multiply;
   transition:background-color var(--dur-base) var(--ease)}
 .band .riso-duo::after{background-color:var(--paper-2)}
-/* Dónde se señala: un enlace, la tarjeta de un registro o de un evento, la placa del
-   reproductor, una fila o la próxima actividad. Solo la imagen señalada pasa a color. */
-:is(a, .recording-card, .event-card, .player-consent, .fila, .next-event):is(:hover, :focus-within)
+/* Dónde se señala: un enlace, la tarjeta de un registro, de un evento o de un texto, la placa
+   del reproductor, una fila o la próxima actividad. Solo la imagen señalada pasa a color. */
+:is(a, .recording-card, .event-card, .player-consent, .fila, .tarjeta, .next-event):is(:hover, :focus-within)
   .riso-duo img{filter:none; mix-blend-mode:normal}
-:is(a, .recording-card, .event-card, .player-consent, .fila, .next-event):is(:hover, :focus-within)
+:is(a, .recording-card, .event-card, .player-consent, .fila, .tarjeta, .next-event):is(:hover, :focus-within)
   .riso-duo::after{background-color:transparent}
 .poetics{margin:26px 0; padding:4px 0 4px 20px; border-left:3px solid var(--ink);
   font-style:italic; font-size:var(--t2); color:var(--ink); max-width:var(--medida)}
@@ -843,14 +934,8 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 .seccion-cabeza .rotulo{margin:0 0 var(--s1)}
 .seccion-cabeza .subhead{margin:0}
 .home-mas{margin:var(--s3) 0 0}
-/* La obra: poemas y textos, lado a lado desde 900 px; apilados, cada uno ocuparía su
-   pantalla. Con una sola de las dos listas, va a todo el ancho. */
-.home-obra-columna + .home-obra-columna{margin-top:var(--s5)}
-@media (min-width:900px){
-  .home-obra-columnas:has(> :nth-child(2)){display:grid; grid-template-columns:repeat(2, minmax(0,1fr));
-    column-gap:clamp(32px, 5vw, 96px); align-items:start}
-  .home-obra-columnas:has(> :nth-child(2)) > .home-obra-columna + .home-obra-columna{margin-top:0}
-}
+/* La obra, como en una revista: los poemas en cuartillas y, debajo, los textos en su plana. */
+.home-obra-revista{display:grid; gap:var(--s6)}
 /* ── El estante de la portada ──
    Lo decidido, desde «El estante de publicaciones», está en docs/deferidos-y-decisiones.md.
    Como en una librería: una publicación de frente y las demás de lomo, de pie sobre la tabla
@@ -929,8 +1014,6 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   .estante-titulo{font-size:var(--t6)}
   .estante-sinopsis{font-size:var(--t1)}
 }
-/* Tres versos, uno por línea: se lee el poema sin abrirlo. */
-.fila-versos span{display:block}
 /* El cierre de la portada, «Prensa y gestión»: las puertas, una por fila en el teléfono, de
    dos en dos desde 720 px y desde 900 px todas en una fila (en una rejilla de tres,
    «Escríbenos» quedaría sola en la segunda). Es el último bloque: abajo, el aire lo pone el
@@ -978,10 +1061,6 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   .home-cierre .pie-entidad li:is(:hover, :focus-within){rotate:0deg; scale:1.04}
 }
 .home-cierre-datos{margin:var(--s3) 0 0; text-align:center}
-/* Una fila señalada sobre la hoja clara pasa al papel: el mismo salto que da la hoja clara
-   sobre el papel, en sentido contrario. */
-.band .fila:has(.fila-titulo a):hover::before,
-.band .fila:focus-within::before{background-color:var(--paper)}
 
 /* El poema destacado: sale solo cuando la tirada no tiene registros. Va sobre el papel, a
    continuación de la hoja. */

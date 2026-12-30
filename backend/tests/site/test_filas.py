@@ -12,7 +12,6 @@ import re
 from datetime import timedelta
 
 import pytest
-from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.utils import timezone
 
@@ -67,13 +66,6 @@ def test_un_primer_verso_muy_largo_se_corta(client):
     make_published_poem(slug="prosa", body="palabra " * 60)
     verso = soup(client, reverse("content:poem_index")).select_one("p.fila-verso").get_text()
     assert len(verso) <= 90 and verso.endswith("…")
-
-
-def test_la_portada_no_se_llena_con_un_poema_en_prosa(client):
-    make_published_poem(slug="prosa", body=("Un párrafo de prosa muy largo. " * 30 + "\n") * 3)
-    sopa = BeautifulSoup(client.get(reverse("site:home")).content, "html.parser")
-    citado = sopa.select_one("li.fila--poema .fila-versos").get_text()
-    assert len(citado) <= 162 and citado.endswith("…")
 
 
 def test_un_poema_sin_texto_no_deja_un_parrafo_vacio(client):
@@ -154,8 +146,9 @@ def test_la_fila_tiene_un_solo_enlace_al_texto(client):
 
 def test_card_titles_sit_one_level_below_the_heading_they_hang_from(client):
     """Quien recorre una página por sus encabezados no se salta ningún nivel: bajo el h1 de un
-    índice, el título de cada tarjeta es un h2; bajo el h2 de una sección (los textos de una
-    integrante, las reseñas de una obra, la obra de la portada), un h3."""
+    índice, el título de cada fila es un h2; bajo el h2 de una sección (los textos de una
+    integrante, las reseñas de una obra, las tarjetas y las cuartillas de la obra de la portada),
+    un h3."""
     section = Section.objects.create(slug="cronica", name="Crónica")
     tag = Tag.objects.create(slug="ciudad", name="Ciudad")
     member = Contributor.objects.create(
@@ -197,7 +190,11 @@ def test_card_titles_sit_one_level_below_the_heading_they_hang_from(client):
     levels = {f"h{n}": n for n in range(1, 7)}
     for url in pages:
         headings = soup(client, url).select("main :is(h1, h2, h3, h4, h5, h6)")
-        cards = [h for h in headings if h.find_parent("li", class_="article-card")]
+        cards = [
+            h
+            for h in headings
+            if h.find_parent("li", class_=["article-card", "tarjeta", "cuartilla"])
+        ]
         assert cards, f"control: {url} no enseña ninguna tarjeta"
         for card in cards:
             above = [h for h in headings[: headings.index(card)] if h not in cards]

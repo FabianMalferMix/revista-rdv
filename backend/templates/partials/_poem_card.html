@@ -12,10 +12,6 @@
      nivel          el nivel de su título: 2 si no se da, bajo el h1 de la página; 3 bajo el
                     título h2 de una sección
      sin_cejilla    en un listado donde todo son poemas, «Poema» en cada fila no dice nada
-     versos         cuántos versos enseñar, uno por línea, en vez del primero solo. La
-                    portada enseña tres: es lo que permite leer un poema sin abrirlo. Con un
-                    tope de letras (`adelanto`): los versos larguísimos o la prosa no llenan
-                    la portada
      sin_firma_de   la persona de la ficha: su firma no se repite en cada fila
 {% endcomment %}
 <li class="article-card fila fila--poema">
@@ -23,11 +19,7 @@
   <div class="fila-cuerpo">
     {% if not sin_cejilla %}<span class="kicker">Poema</span>{% endif %}
     {% firstof nivel 2 as nivel %}<h{{ nivel }} class="fila-titulo"><a class="enlace-total" href="{{ p.get_absolute_url }}" data-titulo-viaja>{% piece_title p %}</a></h{{ nivel }}>
-    {% if versos %}
-      {% with lineas=p.body|adelanto:versos %}{% if lineas %}<p class="fila-verso fila-versos">{% for v in lineas %}<span>{{ v }}</span>{% endfor %}</p>{% endif %}{% endwith %}
-    {% else %}
-      {% with verso=p.body|primer_verso %}{% if verso %}<p class="fila-verso">{{ verso|truncatechars:90 }}</p>{% endif %}{% endwith %}
-    {% endif %}
+    {% with verso=p.body|primer_verso %}{% if verso %}<p class="fila-verso">{{ verso|truncatechars:90 }}</p>{% endif %}{% endwith %}
   </div>
   <p class="meta fila-pie">
     {% if sin_firma_de %}{% firmas_sin p.bylines sin_firma_de as firmas %}{% else %}{% firmas_sin p.bylines None as firmas %}{% endif %}{% joined %}{% for c in firmas %}<a href="{{ c.get_absolute_url }}">{{ c.display_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% part %}{% if p.published_recording %}<span class="fila-marca">♫ con registro</span>{% endif %}{% endjoined %}

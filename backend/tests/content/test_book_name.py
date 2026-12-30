@@ -122,8 +122,13 @@ def test_the_rows_of_the_listings_name_the_book_of_a_piece_and_not_of_a_loose_on
     texts = _rows(soup(client, reverse("content:text_archive")))
     assert _named("Prólogo") in texts
     assert ("Crónica", None) in texts
-    # La portada enseña la obra con las mismas filas.
-    home = _rows(soup(client, reverse("site:home")))
+    # La portada enseña la obra en tarjetas y en cuartillas, con el libro al lado igual.
+    home = [
+        _title(link)
+        for link in soup(client, reverse("site:home")).select(
+            ".tarjeta-titulo a, .cuartilla-titulo a"
+        )
+    ]
     assert {_named("I"), ("Marea", None), _named("Prólogo"), ("Crónica", None)} <= set(home)
 
 

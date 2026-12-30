@@ -104,6 +104,9 @@ PARES = [
     # El manifiesto de la hoja va en azul, pero en letra de cartel (--t5, 28 px o más, en
     # negrita): ahí AA pide 3:1. En letra corriente, el par sigue en PROHIBIDOS.
     ("manifiesto en letra de cartel, azul sobre el papel", "caratula", "paper", AA_GRANDE),
+    # La frase de la tarjeta de un texto sin imagen va en el azul del cartel, pero sobre el
+    # blanco de su recuadro, no sobre el papel.
+    ("frase de una tarjeta, azul sobre su recuadro blanco", "caratula", "surface", AA_NORMAL),
 ]
 
 # Pares que NO se pueden usar como texto sobre fondo. No es una lista de deseos: cada uno
@@ -191,6 +194,7 @@ SIN_FONDO_PROPIO = {
     "la pequeña va en el azul hundido",
     ".foot-group h2": "sobre la tinta del pie",
     ".site-foot .news-consent": "sobre la tinta del pie",
+    ".tarjeta-cita": "sobre el blanco de su recuadro (`.tarjeta-imagen--cita`)",
 }
 
 

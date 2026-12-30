@@ -623,6 +623,10 @@ BLANCO_PERMITIDO = {
     ".newsletter [type=email]",
     ".form input, .form textarea, .form select",
     ".pub-card img, .pub-cover-fallback",
+    # La hoja de una cuartilla y el recuadro de la frase de una tarjeta: objetos sobre la página,
+    # como una cubierta, con su sombra plana.
+    ".cuartilla-hoja",
+    ".tarjeta-imagen--cita",
     ".embed-play",
     ".embed-play:hover::after",
     ".rec-miniatura::before",
@@ -667,13 +671,10 @@ def test_los_avisos_son_hoja_clara_sin_borde():
         assert "border-radius" not in aviso, f"«{selector}» es una caja redondeada"
 
 
-def test_la_banda_es_la_hoja_clara_y_la_fila_senalada_sobre_ella_pasa_al_papel():
+def test_la_banda_es_la_hoja_clara():
+    """Las bandas de la portada (la obra, las publicaciones) van en la hoja clara, la segunda
+    superficie del sitio: separan un bloque del siguiente sin un color sólido."""
     assert css.rule((), ".band")["background"] == "var(--paper-2)"
-    # La hoja clara es también la fila señalada: sobre una banda, el estado sería invisible.
-    estado = css.rule(
-        (), ".band .fila:has(.fila-titulo a):hover::before, .band .fila:focus-within::before"
-    )
-    assert estado["background-color"] == "var(--paper)"
 
 
 # Lo único que puede pintar un fondo de tinta: los botones y sus estados, el filete de
@@ -1052,7 +1053,15 @@ def test_al_senalar_o_enfocar_se_ve_el_original():
     """Hay que quitar a la vez el filtro y la mezcla: si solo se quita uno, el original sale
     teñido. Y la capa del papel se vuelve transparente. Una sola regla con `:is()` dice
     dónde se señala: un enlace, las tarjetas, la placa, una fila."""
-    lugares = {"a", ".recording-card", ".event-card", ".player-consent", ".fila", ".next-event"}
+    lugares = {
+        "a",
+        ".recording-card",
+        ".event-card",
+        ".player-consent",
+        ".fila",
+        ".tarjeta",
+        ".next-event",
+    }
     estado = ":is(:hover, :focus-within)"
     for capa, propiedad, valor in (
         (".riso-duo img", "filter", "none"),
@@ -1071,8 +1080,9 @@ def test_al_senalar_o_enfocar_se_ve_el_original():
 
 # El duotono va en las imágenes de los listados: tarjetas de integrante (también las de la
 # portada), hoja de contactos, pósters de los registros (índice y placa), imágenes de los
-# textos y afiches de la agenda, la trayectoria y la próxima actividad de la portada. Las
-# cubiertas de las publicaciones, los logos y las demás imágenes de las fichas se ven tal cual.
+# textos (en sus filas y en sus tarjetas) y afiches de la agenda, la trayectoria y la próxima
+# actividad de la portada. Las cubiertas de las publicaciones, también la tapa de la obra
+# reseñada en una tarjeta, los logos y las demás imágenes de las fichas se ven tal cual.
 CON_DUOTONO = {
     # El retrato, a una tinta cuando la tarjeta lo pide (`{% portrait … duotone=True %}`).
     "_retrato.html",
@@ -1082,6 +1092,7 @@ CON_DUOTONO = {
     "_player.html",
     "recording_index.html",
     "_article_card.html",
+    "_tarjeta.html",
     "_event_card.html",
     "trayectoria.html",
     "home.html",
@@ -1421,9 +1432,30 @@ def test_el_boton_del_titular_se_oculta_donde_aparece_el_de_la_cabecera():
 # ── La portada completa ───────────────────────────────────────────────────
 
 
-def test_la_obra_va_a_dos_columnas_solo_con_poemas_y_textos():
-    """Con una sola de las dos listas va a todo el ancho: en media columna dejaría un hueco."""
-    assert css.rule(DESKTOP, ".home-obra-columnas:has(> :nth-child(2))")["display"] == "grid"
+def test_las_cuartillas_de_una_fila_alinean_sus_partes():
+    """Desde que van de a dos, las cuartillas de una fila empiezan sus versos, su título, su
+    firma y su pie a la misma altura: cada cuartilla toma filas de la lista (subgrid), tantas
+    como partes tiene, y cada parte va en la suya, aunque a un poema le falte alguna. El hueco
+    entre las filas de la lista es el de dentro de la cuartilla: si fueran distintos, la
+    diferencia se repartiría dentro de las filas y separaría la firma del pie. Que en el
+    navegador queden alineadas lo mide la prueba de humo."""
+    desde = ("@media (min-width:720px)",)
+    cuartilla = css.rule(desde, ".cuartilla")
+    assert cuartilla["display"] == "grid" and cuartilla["grid-template-rows"] == "subgrid"
+    partes = (".cuartilla-hoja", ".cuartilla-titulo", ".cuartilla-firma", ".cuartilla-pie")
+    filas = sorted(int(css.rule(desde, parte)["grid-row"]) for parte in partes)
+    assert filas == list(range(1, len(partes) + 1))
+    assert cuartilla["grid-row"] == f"span {len(partes)}"
+    assert css.rule(desde, ".cuartillas")["row-gap"] == cuartilla["row-gap"]
+
+
+def test_la_imagen_de_la_tarjeta_deja_pasar_el_pulsado():
+    """Toda la tarjeta es el enlace de su título: la capa del enlace la cubre entera. Lo de
+    arriba va después del título y posicionado, encima de esa capa, así que deja pasar el
+    pulsado: pulsar la imagen, la tapa o la frase lleva adonde lleva el título."""
+    _enlace_total()
+    hueco = css.rule((), ".tarjeta-imagen")
+    assert hueco["position"] == "relative" and hueco["pointer-events"] == "none"
 
 
 def test_las_puertas_del_cierre_van_en_una_fila_sin_huecos():

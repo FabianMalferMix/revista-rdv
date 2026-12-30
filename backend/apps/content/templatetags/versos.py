@@ -25,33 +25,6 @@ def primeros_versos(cuerpo, cuantos=3):
     return versos
 
 
-# Lo que la portada cita de un poema, como mucho: tres versos de hasta cincuenta letras caben
-# enteros.
-LETRAS_DEL_ADELANTO = 160
-
-
-@register.filter
-def adelanto(cuerpo, cuantos=3):
-    """Los versos que la portada cita de un poema: hasta `cuantos`, y no más de
-    LETRAS_DEL_ADELANTO letras entre todos.
-
-    Un poema de versos largos, o en prosa, abre con párrafos: sin tope, sus tres «versos»
-    llenarían la portada (un poema en prosa pondría tres párrafos enteros). El verso que no
-    cabe se corta en una palabra, con puntos suspensivos; si para él quedan menos de
-    cuarenta letras, no se cita.
-    """
-    citados, quedan = [], LETRAS_DEL_ADELANTO
-    for verso in primeros_versos(cuerpo, cuantos):
-        if len(verso) <= quedan:
-            citados.append(verso)
-            quedan -= len(verso)
-            continue
-        if not citados or quedan >= 40:
-            citados.append(_cut_at_word(verso, quedan))
-        break
-    return citados
-
-
 def _cut_at_word(verso, letras):
     """El verso cortado en la última palabra que cabe en `letras`, con puntos suspensivos."""
     corte = verso[: letras + 1].rsplit(" ", 1)[0] if " " in verso[:letras] else verso[:letras]
@@ -86,7 +59,7 @@ def opening_stanzas(cuerpo, cuantos=FEATURED_VERSES):
     letras: el extracto no corta una estrofa si puede evitarlo. Si ya la primera no cabe,
     se corta en el verso, y el verso que no cabe, en una palabra con puntos suspensivos
     (un poema en prosa es un solo verso largo); si para él quedan menos de cuarenta letras,
-    no se cita. Conserva la sangría y los saltos de estrofa, que `adelanto` descarta.
+    no se cita. Conserva la sangría y los saltos de estrofa.
     """
     citadas, versos_citados, letras = [], 0, 0
     for estrofa in _stanzas(cuerpo):
@@ -110,6 +83,47 @@ def opening_stanzas(cuerpo, cuantos=FEATURED_VERSES):
                 break
             citadas.append(cortada)
         break
+    return "\n\n".join("\n".join(estrofa) for estrofa in citadas)
+
+
+# Lo que cita de un poema su cuartilla (`partials/_cuartilla.html`), como mucho.
+CUARTILLA_VERSES = 5
+CUARTILLA_LETTERS = 150
+
+
+@register.filter
+def opening_verses(cuerpo):
+    """El comienzo del poema para su cuartilla, tal como está escrito, para componerlo con
+    `versos`: hasta CUARTILLA_VERSES versos y CUARTILLA_LETTERS letras entre todos.
+
+    A diferencia de `opening_stanzas`, una estrofa puede quedar a medias: la cuartilla enseña
+    los primeros versos, sean de una estrofa o de dos, y conserva la sangría y el salto entre
+    ellas. Un poema de versos largos, o en prosa, no la llena: el verso que no cabe se corta en
+    una palabra, con puntos suspensivos, y ahí termina la cita. Si para él quedan menos de
+    cuarenta letras, no se cita.
+    """
+    citadas, versos_citados, letras = [], 0, 0
+    sigue = True
+    for estrofa in _stanzas(cuerpo):
+        citada = []
+        for linea in estrofa:
+            quedan = CUARTILLA_LETTERS - letras
+            if len(linea.strip()) > quedan:
+                if not versos_citados or quedan >= 40:
+                    sangria = linea[: len(linea) - len(linea.lstrip())]
+                    citada.append(sangria + _cut_at_word(linea.strip(), quedan))
+                sigue = False
+                break
+            citada.append(linea)
+            versos_citados += 1
+            letras += len(linea.strip())
+            if versos_citados == CUARTILLA_VERSES:
+                sigue = False
+                break
+        if citada:
+            citadas.append(citada)
+        if not sigue:
+            break
     return "\n\n".join("\n".join(estrofa) for estrofa in citadas)
 
 

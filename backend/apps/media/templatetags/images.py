@@ -36,6 +36,26 @@ def _column(count, gap, width=LANE):
     return f"calc(({width} - {(count - 1) * gap}px) / {count})"
 
 
+# El hueco entre las columnas de la plana de textos, y entre la imagen de la tarjeta que la abre
+# y su texto (`var(--s4)` en la hoja).
+PLANA_GAP = 40
+
+
+def _opening(width):
+    """La imagen de la tarjeta que abre la plana (`.tarjeta--abre`), al lado de su texto: siete
+    doceavos de `width`, tras el hueco entre la imagen y el texto."""
+    return f"calc(({width} - {PLANA_GAP}px) * 7 / 12)"
+
+
+def _scaled(measure, factor):
+    """Lo que mide una imagen que ocupa `factor` del ancho de otra, medida por `measure` (los
+    tramos y el resto de una entrada de SIZES), a cada ancho de ventana."""
+    tramos, resto = measure
+    return [(media, f"calc({length} * {factor})") for media, length in tramos], (
+        f"calc({resto} * {factor})"
+    )
+
+
 def _reading(width):
     """El texto de la sala de lectura (`.lectura-sala`): siete onceavos de `width`, tras el
     hueco entre el ancla y el texto."""
@@ -110,6 +130,29 @@ SIZES = {
     "tapa-estante": ([(below(PHONE), "160px"), (from_cut(ESTANTE_WIDE), "270px")], "200px"),
     "tapa-sin-indice": ([(below(PHONE), "104px"), (below(TIRADA_WIDE), "200px")], "260px"),
     "tapa-sin-indice-lectura": ([(below(PHONE), "104px")], "200px"),
+    # La imagen de la tarjeta de un texto (`.tarjeta-imagen`, 3:2), en la plana de la portada: la
+    # que abre, a lo ancho y, desde OBRA_WIDE, al lado de su texto; las demás, de a dos desde
+    # PHONE.
+    "tarjeta-abre": (
+        [(below(OBRA_WIDE), LANE), (from_cut(CARRIL_WIDE), _opening(LANE_FROM_CARRIL))],
+        _opening(LANE),
+    ),
+    "tarjeta-plana": (
+        [
+            (below(PHONE), LANE),
+            (from_cut(CARRIL_WIDE), _column(2, PLANA_GAP, LANE_FROM_CARRIL)),
+        ],
+        _column(2, PLANA_GAP),
+    ),
+}
+
+# La tapa de la obra reseñada en la tarjeta de un texto sin imagen (`.tarjeta-imagen--tapa img`):
+# TAPA_EN_TARJETA del ancho de la tarjeta, en cada lista donde va. Su nombre es el de la imagen de
+# la tarjeta con «tapa-» delante.
+TAPA_EN_TARJETA = 0.39
+SIZES |= {
+    f"tapa-{slot}": _scaled(SIZES[slot], TAPA_EN_TARJETA)
+    for slot in ("tarjeta-abre", "tarjeta-plana")
 }
 
 
@@ -171,16 +214,12 @@ class InGrid:
 class InRow:
     """La miniatura de una fila (`.fila-miniatura`): 72 px donde su lista mide FILAS_WIDE o más
     (`@container filas`), y 56 donde no. La lista llena su carril, el ancho o el de lectura, que
-    pasan los dos de FILAS_WIDE en la misma ventana; desde `beside`, va al lado de otra y no
-    llega."""
+    pasan los dos de FILAS_WIDE en la misma ventana."""
 
-    beside: int = 0
     counts = False
 
     def length(self, viewport, pieces):
-        if lane_px(viewport) < FILAS_WIDE or (self.beside and viewport >= self.beside):
-            return "56px"
-        return "72px"
+        return "56px" if lane_px(viewport) < FILAS_WIDE else "72px"
 
 
 # Un álbum de la galería (`.album-grid`): columnas de 440 px o más, `auto-fit`.
@@ -209,9 +248,8 @@ GRIDS = {
     "galeria-primera": InGrid(ALBUM, cap=880, part="calc(({} - 6px) * 2 / 3)"),
     "galeria-resto": InGrid(ALBUM, cap=880, part="calc(({} - 6px) / 3)"),
     "galeria-sola": InGrid(ALBUM, cap=880),
-    # La miniatura de una fila. En la portada, la de un texto, cuando los poemas van a su lado.
+    # La miniatura de una fila.
     "miniatura-fila": InRow(),
-    "miniatura-obra": InRow(beside=OBRA_WIDE),
     # Un registro en el índice (`.recording-list`, columnas de 380 px o más, `auto-fit`): 720 px
     # como mucho.
     "poster-indice": InGrid(((0, Grid(380, 28, fits=True)),), cap=720),

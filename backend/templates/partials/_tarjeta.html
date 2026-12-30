@@ -1,0 +1,37 @@
+{% load images joined personas piece_title tarjetas %}
+{% comment %}
+   Tarjeta de un texto, como en una revista: arriba su imagen, a una tinta hasta que se señala;
+   debajo la cejilla, el título, la bajada, quién firma y el pie (minutos y fecha). Sin imagen,
+   arriba va la tapa de la obra que reseña y, sin ninguna, una frase del propio texto impresa en
+   azul (`{% card_media %}`, en apps/content/templatetags/tarjetas.py): el hueco nunca queda
+   vacío. En el DOM el título va primero, que es lo que lee un lector de pantalla, y la imagen
+   sube con `order`: es decorativa, el título ya la nombra. Toda la tarjeta es el enlace del
+   título (su ::after la cubre); la cejilla y las firmas quedan por encima y siguen siendo
+   enlaces propios. El título lleva `data-titulo-viaja`: al pulsarlo, viaja hasta ser el de la
+   página que abre (static/js/transitions.js).
+
+   Parámetros (se incluye con `only`):
+     a              el texto (obligatorio), de `published().for_card()`: trae la sección, la
+                    imagen, el libro, las firmas con su ficha y las obras reseñadas con su tapa
+     tamano         el nombre de lo que mide su imagen en `{% sizes %}` (obligatorio):
+                    «tarjeta-abre» la que abre la plana, «tarjeta-plana» las demás. La tapa se
+                    mide con el mismo nombre y «tapa-» delante
+     nivel          el nivel de su título: 2 si no se da, bajo el h1 de la página; 3 bajo el
+                    título h2 de una sección
+     abre           la tarjeta que abre la plana: a lo ancho y, con sitio, al lado de su imagen
+{% endcomment %}
+<li class="tarjeta{% if abre %} tarjeta--abre{% endif %}">
+  <div class="tarjeta-cuerpo">
+    {% include "partials/_cejilla_de_texto.html" with a=a only %}
+    {% firstof nivel 2 as nivel %}<h{{ nivel }} class="tarjeta-titulo"><a class="enlace-total" href="{{ a.get_absolute_url }}" data-titulo-viaja>{% piece_title a %}</a></h{{ nivel }}>
+    {% if a.subtitle %}<p class="dek">{{ a.subtitle }}</p>{% endif %}
+    {% with firmas=a.bylines %}{% if firmas %}<p class="tarjeta-firma">{% people_names firmas %}</p>{% endif %}{% endwith %}
+    <p class="meta tarjeta-pie">{% joined %}{{ a.reading_time }} min{% part %}{% if a.published_at %}<time datetime="{{ a.published_at|date:'Y-m-d' }}">{{ a.published_at|date:"j M Y" }}</time>{% endif %}{% endjoined %}</p>
+  </div>
+  {% card_media a tamano as media %}
+  {% if media.kind == "cita" %}
+    <div class="tarjeta-imagen tarjeta-imagen--cita" aria-hidden="true"><p class="tarjeta-cita">{{ media.quote }}</p></div>
+  {% else %}
+    <div class="tarjeta-imagen{% if media.kind == 'tapa' %} tarjeta-imagen--tapa{% else %} riso-duo{% endif %}" aria-hidden="true">{% responsive_img media.asset sizes=media.sizes decorativa=True %}</div>
+  {% endif %}
+</li>

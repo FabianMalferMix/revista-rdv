@@ -1,10 +1,10 @@
 """La portada completa.
 
 Después de la hoja, la portada ordena sus bloques: el destacado (la tirada de registros o el
-poema destacado), la próxima actividad, la obra (los últimos poemas con sus tres primeros
-versos, junto a los últimos textos), «Las voces», las publicaciones y un cierre para
-programadores y jurados. Cada sección lleva encima su parte del sitio y, bajo el título, el
-filete de su territorio.
+poema destacado), la próxima actividad, la obra (los últimos poemas en cuartillas, con sus
+primeros versos, y debajo los últimos textos en una plana de tarjetas), «Las voces», las
+publicaciones y un cierre para programadores y jurados. Cada sección lleva encima su parte del
+sitio y, bajo el título, el filete de su territorio.
 """
 
 from datetime import timedelta
@@ -16,9 +16,17 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.content.models import EditorialStatus
+from apps.content.models import (
+    Article,
+    ArticleContributor,
+    EditorialStatus,
+    PoemContributor,
+    ReviewedWork,
+)
+from apps.content.templatetags.versos import CUARTILLA_LETTERS
 from apps.media.models import Recording
 from apps.people.models import Contributor
+from apps.reviews.models import Work
 from apps.showcase.models import SiteProfile
 from apps.site.services import ultima_publicacion
 from tests import css
@@ -30,6 +38,7 @@ from tests.factories import (
     make_poem,
     make_publication,
     make_published_article,
+    make_published_poem,
     make_recording,
     soup,
 )
@@ -100,24 +109,172 @@ def test_featured_poem_long_first_stanza_stops_at_six_verses(client):
     assert [v.get_text() for v in extracto.select(".verso")] == [f"verso {n}" for n in range(1, 7)]
 
 
-def test_los_poemas_se_leen_por_sus_tres_primeros_versos(client):
-    """Los tres últimos, cada uno con sus tres primeros versos: sin las líneas en blanco y
-    sin la sangría, que en una cita no se compone."""
+def test_los_poemas_van_en_cuartillas_con_sus_primeros_versos(client):
+    """Los tres últimos poemas, cada uno en una cuartilla con sus primeros versos tal como están
+    escritos: hasta cinco, con la sangría y el salto entre estrofas. Es lo que permite leer un
+    poema sin abrirlo."""
     ahora = timezone.now()
     for dias, titulo in ((4, "El más viejo"), (3, "Tercero"), (2, "Segundo"), (1, "Primero")):
         make_poem(
             title=titulo,
             status=PUBLICADO,
             published_at=ahora - timedelta(days=dias),
-            body="\nUno\n    dos, con sangría\n\ntres\ncuatro",
+            body="\nUno\n    dos, con sangría\n\ntres\ncuatro\ncinco\nseis",
         )
-    filas = soup(client, reverse("site:home")).select(".home-obra .fila--poema")
-    assert [f.h3.get_text(strip=True) for f in filas] == ["Primero", "Segundo", "Tercero"]
-    assert [v.get_text() for v in filas[0].select(".fila-versos span")] == [
-        "Uno",
-        "dos, con sangría",
-        "tres",
+    cuartillas = soup(client, reverse("site:home")).select(".home-obra .cuartillas > .cuartilla")
+    assert [c.h3.get_text(strip=True) for c in cuartillas] == ["Primero", "Segundo", "Tercero"]
+    estrofas = cuartillas[0].select(".cuartilla-hoja .estrofa")
+    assert [[v.get_text() for v in e.select(".verso")] for e in estrofas] == [
+        ["Uno", "    dos, con sangría"],
+        ["tres", "cuatro", "cinco"],
     ]
+
+
+def test_un_poema_en_prosa_no_llena_su_cuartilla(client):
+    """Un poema en prosa es un solo verso largo: su cuartilla cita el arranque, cortado en una
+    palabra, y no tres párrafos."""
+    make_published_poem(body=("Un párrafo de prosa muy largo. " * 30 + "\n") * 3)
+    (verso,) = soup(client, reverse("site:home")).select(".home-obra .cuartilla-hoja .verso")
+    assert len(verso.get_text()) <= CUARTILLA_LETTERS + 1 and verso.get_text().endswith("…")
+
+
+def test_la_plana_abre_con_el_ultimo_texto_que_tiene_imagen(client):
+    """La tarjeta que abre la plana va a lo ancho y se luce con una foto: es la del último texto
+    con imagen, y los demás siguen por fecha. Sin ninguno con imagen, abre el último."""
+    ahora = timezone.now()
+    make_published_article(title="Sin imagen, el último", published_at=ahora)
+    make_published_article(
+        slug="con-imagen",
+        title="Con imagen",
+        published_at=ahora - timedelta(days=1),
+        cover_image=make_image("foto"),
+    )
+    make_published_article(title="Sin imagen, el primero", published_at=ahora - timedelta(days=2))
+
+    def plana():
+        tarjetas = soup(client, reverse("site:home")).select(".home-obra .plana > .tarjeta")
+        abre = [t.h3.get_text(strip=True) for t in tarjetas if "tarjeta--abre" in t["class"]]
+        return abre, [t.h3.get_text(strip=True) for t in tarjetas]
+
+    assert plana() == (
+        ["Con imagen"],
+        ["Con imagen", "Sin imagen, el último", "Sin imagen, el primero"],
+    )
+    Article.objects.filter(slug="con-imagen").update(cover_image=None)
+    assert plana() == (
+        ["Sin imagen, el último"],
+        ["Sin imagen, el último", "Con imagen", "Sin imagen, el primero"],
+    )
+
+
+def test_sin_imagen_la_tarjeta_lleva_la_tapa_de_la_obra_y_sin_ella_una_frase(client):
+    """El hueco de arriba de una tarjeta nunca queda vacío: la imagen del texto, a una tinta;
+    sin ella, la tapa de la obra que reseña, tal cual, como las cubiertas (la primera por título
+    que la tiene, en el orden en que la página del texto enseña sus obras); sin ninguna, una
+    frase del texto. Las tres son decorativas: el título ya nombra la tarjeta."""
+    ahora = timezone.now()
+    foto = make_published_article(
+        title="Con foto", cover_image=make_image("foto"), published_at=ahora
+    )
+    resena = make_published_article(title="Reseña", published_at=ahora - timedelta(days=1))
+    tapa = make_image("tapa-b")
+    for slug, titulo, cubierta in (
+        ("c", "C, con tapa", make_image("tapa-c")),
+        ("a", "A, sin tapa", None),
+        ("b", "B, con tapa", tapa),
+    ):
+        obra = Work.objects.create(slug=slug, title=titulo, cover_image=cubierta)
+        ReviewedWork.objects.create(article=resena, work=obra)
+    make_published_article(
+        title="Con frase", excerpt="Lo que se lee primero.", published_at=ahora - timedelta(days=2)
+    )
+    tarjetas = {
+        t.h3.get_text(strip=True): t.select_one(".tarjeta-imagen")
+        for t in soup(client, reverse("site:home")).select(".home-obra .tarjeta")
+    }
+    assert set(tarjetas) == {"Con foto", "Reseña", "Con frase"}
+    assert "riso-duo" in tarjetas["Con foto"]["class"]
+    assert tarjetas["Con foto"].img["src"] == foto.cover_image.file.url
+    assert "tarjeta-imagen--tapa" in tarjetas["Reseña"]["class"]
+    assert "riso-duo" not in tarjetas["Reseña"]["class"]
+    assert tarjetas["Reseña"].img["src"] == tapa.file.url
+    assert tarjetas["Con frase"].select_one(".tarjeta-cita").get_text() == "Lo que se lee primero."
+    assert tarjetas["Con frase"].img is None
+    for hueco in tarjetas.values():
+        assert hueco["aria-hidden"] == "true"
+        assert hueco.img is None or hueco.img["alt"] == ""
+
+
+def test_las_firmas_de_la_obra_van_en_el_orden_de_la_coautoria(client):
+    """En la tarjeta de un texto y en la cuartilla de un poema firma primero quien la coautoría
+    pone primero, no quien va antes en el alfabeto, y cada firma lleva a su ficha. Es el orden
+    que eligió quien publica, el mismo de la página de la pieza."""
+    zulema = Contributor.objects.create(slug="zulema", display_name="Zulema Paz", is_member=True)
+    ana = Contributor.objects.create(slug="ana", display_name="Ana Rojas", is_member=True)
+    article = make_published_article(title="A dos manos")
+    poem = make_published_poem(title="A dos voces")
+    # Ana se suma antes a la pieza y va antes en el alfabeto, pero la coautoría pone primero a
+    # Zulema.
+    for position, person in ((1, ana), (0, zulema)):
+        ArticleContributor.objects.create(article=article, contributor=person, position=position)
+        PoemContributor.objects.create(poem=poem, contributor=person, position=position)
+    firmas = soup(client, reverse("site:home")).select(
+        ".home-obra :is(.tarjeta-firma, .cuartilla-firma)"
+    )
+    # Control: firman la tarjeta y la cuartilla.
+    assert [firma["class"] for firma in firmas] == [["cuartilla-firma"], ["tarjeta-firma"]]
+    for firma in firmas:
+        assert [(a.get_text(), a["href"]) for a in firma.select("a")] == [
+            ("Zulema Paz", zulema.get_absolute_url()),
+            ("Ana Rojas", ana.get_absolute_url()),
+        ], firma["class"]
+
+
+def test_la_obra_no_hace_una_consulta_por_pieza(client):
+    """Las tarjetas y las cuartillas traen con su lista lo que pintan: la imagen o la tapa de la
+    obra reseñada, la cejilla, las firmas con su ficha, el libro y el registro. La portada cuesta
+    lo mismo con una pieza de cada una que con tres."""
+    member = Contributor.objects.create(slug="firma", display_name="Firma", is_member=True)
+    ahora = timezone.now()
+
+    def seed(start, stop):
+        for i in range(start, stop):
+            article = make_published_article(
+                slug=f"t{i}", title=f"Texto {i}", published_at=ahora - timedelta(hours=i)
+            )
+            work = Work.objects.create(
+                slug=f"o{i}", title=f"Obra {i}", cover_image=make_image(f"o{i}")
+            )
+            ReviewedWork.objects.create(article=article, work=work)
+            ArticleContributor.objects.create(article=article, contributor=member)
+            poem = make_published_poem(
+                slug=f"p{i}", published_at=ahora - timedelta(hours=i), recording=make_recording()
+            )
+            PoemContributor.objects.create(poem=poem, contributor=member)
+
+    def queries():
+        with CaptureQueriesContext(connection) as captured:
+            page = soup(client, reverse("site:home"))
+        return len(captured), page
+
+    seed(0, 1)
+    # La primera petición crea el perfil del sitio (SiteProfile.load): se descuenta.
+    client.get(reverse("site:home"))
+    with_one, _ = queries()
+    seed(1, 3)
+    with_three, page = queries()
+    # Control: se ven las tres tarjetas con su tapa y su firma enlazada, y las tres cuartillas
+    # con su firma y su registro.
+    tarjetas = page.select(".home-obra .tarjeta")
+    assert len(tarjetas) == 3
+    for tarjeta in tarjetas:
+        assert tarjeta.select_one(".tarjeta-imagen--tapa img") is not None
+        assert tarjeta.select_one(".tarjeta-firma a")["href"] == member.get_absolute_url()
+    cuartillas = page.select(".home-obra .cuartilla")
+    assert len(cuartillas) == 3
+    assert all("♫ con registro" in c.get_text() for c in cuartillas)
+    assert all(c.select_one(".cuartilla-firma a") is not None for c in cuartillas)
+    assert with_three == with_one, "cada pieza de la obra añade consultas"
 
 
 def test_home_shows_next_event(client):
@@ -134,7 +291,7 @@ def test_home_caps_articles_and_links_to_archive(client):
     assert resp.status_code == 200
     # Portada curada: los tres últimos textos. El resto vive en el archivo, a un enlace.
     sopa = BeautifulSoup(resp.content, "html.parser")
-    assert len(sopa.select(".home-obra li.article-card:not(.fila--poema)")) == 3
+    assert len(sopa.select(".home-obra .plana > li.tarjeta")) == 3
     assert sopa.select_one(f'.home-obra a[href="{reverse("content:text_archive")}"]') is not None
 
 
@@ -175,7 +332,7 @@ def test_cada_seccion_lleva_su_cejilla_y_su_territorio(client):
         "Textos": ("obra", None),
         "Para programadores y jurados": ("prensa", "Prensa y gestión"),
     }
-    # La obra lleva su cejilla una vez, sobre las dos columnas.
+    # La obra lleva su cejilla una vez, sobre sus dos secciones.
     assert sopa.select_one(".home-obra-cejilla").get_text() == "La obra"
 
 

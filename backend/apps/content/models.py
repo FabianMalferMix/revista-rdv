@@ -369,6 +369,21 @@ class ArticleQuerySet(SignedItemQuerySet):
             .prefetch_related(self.model.bylines_prefetch())
         )
 
+    def for_card(self):
+        """Lo que pinta la tarjeta de cada texto (`partials/_tarjeta.html`), traído con la lista:
+        lo de la fila y, para el texto sin imagen, sus obras reseñadas con su cubierta, que hacen
+        de imagen. Las firmas llegan con `has_page`: la tarjeta las nombra con `{% people_names
+        %}`, que enlaza a quien tiene ficha. Cada precarga es una consulta para toda la lista."""
+        works = self.model._meta.get_field("reviewed_works").related_model.objects
+        return (
+            self.with_book()
+            .select_related("section", "cover_image")
+            .prefetch_related(
+                self.model.bylines_prefetch(with_page=True),
+                models.Prefetch("reviewed_works", queryset=works.select_related("cover_image")),
+            )
+        )
+
 
 class Article(SignedItem):
     # Cómo lo nombran quien lee y un libro, en singular y en plural: el panel lo llama
@@ -549,6 +564,15 @@ class PoemQuerySet(SignedItemQuerySet):
             self.with_book()
             .select_related("recording")
             .prefetch_related(self.model.bylines_prefetch())
+        )
+
+    def for_card(self):
+        """Lo que pinta la cuartilla de cada poema (`partials/_cuartilla.html`), traído con la
+        lista: lo de la fila, con las firmas con `has_page`, como en la tarjeta de un texto."""
+        return (
+            self.with_book()
+            .select_related("recording")
+            .prefetch_related(self.model.bylines_prefetch(with_page=True))
         )
 
 
