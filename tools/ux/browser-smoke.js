@@ -5,7 +5,8 @@
 // despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
 // cierre de la portada, de 320 a 1440 px; el filete de los títulos de sección de la portada que
-// llevan a su página, a 951 y a 390 px; el paso de una página a otra (la hoja que pasa, el
+// llevan a su página, a 951 y a 390 px; el pliego de abajo de la tirada que se asoma al
+// señalarlo, a los mismos anchos; el paso de una página a otra (la hoja que pasa, el
 // título que viaja y el fundido), a 951 y a 390 px, y las listas del panel, a 951 y a 1440 px.
 // Con los guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que
 // mide no se cumple, y también ante un error de página o de consola (salvo el aviso de `unload`
@@ -593,6 +594,87 @@ function sectionTitleLine(text) {
       .filter((animation) => animation.transitionProperty === 'clip-path' && animation.effect.target === title)
       .map((animation) => animation.effect.getComputedTiming().duration),
   };
+}
+
+// En la página: el pliego `i` de la tirada apilada. `shift` es cuánto se asoma: su `transform` solo
+// lleva el asomo, porque la pila coloca cada pliego con `translate` y `rotate`. `center` es el
+// centro de su caja en la pantalla, y `transitions`, la duración de cada transición del asomo en
+// curso.
+function tiradaSheet(i) {
+  const sheet = document.querySelectorAll('[data-tirada].con-js .pliego')[i];
+  if (!sheet) return null;
+  const style = getComputedStyle(sheet);
+  const box = sheet.getBoundingClientRect();
+  return {
+    current: sheet.hasAttribute('aria-current'),
+    hovered: sheet.matches(':hover'),
+    shift: new DOMMatrix(style.transform).m41,
+    center: (box.left + box.right) / 2,
+    tinta: style.getPropertyValue('--tinta'),
+    sobre: style.getPropertyValue('--sobre'),
+    transitions: sheet
+      .getAnimations()
+      .filter((animation) => animation.transitionProperty === 'transform')
+      .map((animation) => animation.effect.getComputedTiming().duration),
+  };
+}
+
+// En la página: un punto de la pantalla donde se ve el pliego `i`, vecino del de arriba, en la
+// franja que deja ver junto a él, a media altura. Null si ahí se ve otra cosa.
+function tiradaStripPoint(i) {
+  const sheets = [...document.querySelectorAll('[data-tirada].con-js .pliego')];
+  const top = sheets.findIndex((sheet) => sheet.hasAttribute('aria-current'));
+  const front = sheets[top].getBoundingClientRect();
+  const box = sheets[i].getBoundingClientRect();
+  const x = i > top ? (front.right + box.right) / 2 : (box.left + front.left) / 2;
+  const y = (front.top + front.bottom) / 2;
+  return document.elementFromPoint(x, y)?.closest('.pliego') === sheets[i] ? [x, y] : null;
+}
+
+// En la página: un punto donde el pliego `i`, de los de abajo, asoma bajo el de encima a menos
+// de --s2 de su borde de atrás, el que deja libre al asomarse. Si nada se lo conservara al
+// puntero, ahí temblaría: al asomarse lo dejaría fuera, volvería y lo encontraría otra vez. El
+// punto y el que tiene 2 px a la derecha muestran el pliego, para que el pulso de la mano no
+// cruce a otro. Null si el pliego no asoma así por ningún lado.
+function tiradaTrailingCorner(i) {
+  const sheets = [...document.querySelectorAll('[data-tirada].con-js .pliego')];
+  const sheet = sheets[i];
+  const side = i > sheets.findIndex((p) => p.hasAttribute('aria-current')) ? 1 : -1;
+  const s2 = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s2'));
+  const turn = ((parseFloat(getComputedStyle(sheet).rotate) || 0) * Math.PI) / 180;
+  const [dx, dy] = [Math.cos(turn) * side * s2, Math.sin(turn) * side * s2];
+  const shows = (x, y) => document.elementFromPoint(x, y)?.closest('.pliego') === sheet;
+  const box = sheet.getBoundingClientRect();
+  // Girado unos grados, su borde de atrás cae en los primeros 64 px de su caja por ese lado.
+  const [from, to] = side > 0 ? [box.left, box.left + 64] : [box.right - 64, box.right];
+  const found = [];
+  for (let x = Math.ceil(from); x <= to; x += 2) {
+    for (let y = Math.ceil(box.top); y <= box.bottom; y += 2) {
+      if (x < 0 || y < 0 || x + 2 >= innerWidth || y >= innerHeight || !shows(x, y) || !shows(x + 2, y)) continue;
+      if (!document.elementsFromPoint(x - dx, y - dy).some((element) => sheet.contains(element))) found.push([x, y]);
+    }
+  }
+  return found.length ? found[Math.floor(found.length / 2)] : null;
+}
+
+// En la página: el pliego `i` cuadro a cuadro durante `ms`: cuánto se asoma, el centro de su
+// caja y si el puntero está encima.
+function watchTiradaSheet([i, ms]) {
+  const sheet = document.querySelectorAll('[data-tirada].con-js .pliego')[i];
+  return new Promise((done) => {
+    const frames = [];
+    const end = performance.now() + ms;
+    (function frame() {
+      const box = sheet.getBoundingClientRect();
+      frames.push({
+        shift: new DOMMatrix(getComputedStyle(sheet).transform).m41,
+        center: (box.left + box.right) / 2,
+        hovered: sheet.matches(':hover'),
+      });
+      if (performance.now() < end) requestAnimationFrame(frame);
+      else done(frames);
+    })();
+  });
 }
 
 // Pulsa un enlace como quien lee, con el dedo en el teléfono y con el puntero en la pantalla
@@ -1568,6 +1650,156 @@ const CHECKS = [
           `${width} px: junto a la esquina ${corner} de la izquierda del pliego de arriba se pintan ${painted} píxeles que no son el papel de la página. Los pliegos no llevan marcas de corte (ver «La tirada, sin marcas de corte» en docs/deferidos-y-decisiones.md): busca en componentes.css qué pinta fuera de .pliego, como un ::before o un ::after`
         );
       }
+    },
+  },
+  {
+    name: 'Un pliego de abajo de la tirada se asoma hacia su lado al señalarlo con el ratón y vuelve al dejarlo, sin temblar en su esquina ni saltar atrás al pulsarlo; con «reducir movimiento» toma la tinta y en el teléfono no se mueve',
+    widths: [951, 390],
+    async run({ page }, width) {
+      // Ver «El pliego de abajo se asoma al señalarlo» en docs/deferidos-y-decisiones.md. Sus
+      // reglas, en componentes.css, van en «(hover:hover) and (pointer:fine)».
+      const RULES = 'las reglas del asomo en componentes.css, en «(hover:hover) and (pointer:fine)»';
+      const touch = Boolean(WINDOWS[width].hasTouch);
+      const sheet = (i) => page.evaluate(tiradaSheet, i);
+      const root = (name) =>
+        page.evaluate((name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)), name);
+      // Abre la portada con la pila a la vista, quieta, y el puntero fuera de ella. Al montarse,
+      // la pila se acomoda con su transición (también el de arriba se corre): un punto medido
+      // antes de que termine cae, después, en otro pliego.
+      const open = async (reducedMotion) => {
+        await page.emulateMedia({ reducedMotion });
+        await visit(page, '/');
+        const track = page.locator('[data-tirada].con-js .tirada-pista');
+        expect((await track.count()) === 1, `${width} px: / no tiene la tirada apilada: registros.js no la montó`);
+        await page.evaluate(() => document.fonts.ready);
+        await track.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.mouse.move(0, 0);
+        const still = await until(
+          () => track.evaluate((element) => [...element.querySelectorAll('.pliego')].every((sheet) => !sheet.getAnimations().length)),
+          3000
+        );
+        expect(still, `${width} px: la pila de la tirada sigue moviéndose 3 s después de abrir la portada, y no hay dónde señalar un pliego: revisa sus transiciones en componentes.css`);
+      };
+      const pointAt = async (i, what) => {
+        const point = await page.evaluate(tiradaStripPoint, i);
+        expect(point, `${width} px: no se ve ${what} junto al de arriba, a media altura: la pila cambió y esta comprobación no sabe dónde señalarlo; revisa tiradaStripPoint en browser-smoke.js`);
+        return point;
+      };
+      const settled = (i, shift) => until(async () => (await sheet(i)).shift === shift, 2000);
+
+      await open('no-preference');
+      const s2 = await root('--s2');
+      const dur = await root('--dur-base');
+      expect((await sheet(0)).current, `${width} px: la tirada no abre con el primer registro arriba`);
+      const second = await pointAt(1, 'el segundo pliego');
+      if (touch) {
+        // En el teléfono, el puntero que pasa por encima (lo que deja un toque) no lo mueve ni lo
+        // entinta: quedaría así tras tocarlo.
+        await page.mouse.move(...second);
+        await page.waitForTimeout(2 * dur + 100);
+        const touched = await sheet(1);
+        const front = await sheet(0);
+        expect(touched.hovered, `${width} px: el puntero no queda sobre el segundo pliego, así que esta comprobación no mide nada: revisa tiradaStripPoint en browser-smoke.js`);
+        expect(
+          touched.shift === 0 && touched.tinta !== front.tinta,
+          `${width} px: en el teléfono, con el puntero encima, el segundo pliego se corre ${touched.shift} px o toma la tinta del de arriba, y tras un toque quedaría así: ${RULES}`
+        );
+        return;
+      }
+
+      // El de arriba no se mueve.
+      const middle = await page.evaluate(() => {
+        const box = document.querySelector('[data-tirada].con-js .pliego[aria-current]').getBoundingClientRect();
+        return [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+      });
+      await page.mouse.move(...middle);
+      await page.waitForTimeout(2 * dur + 100);
+      const still = await sheet(0);
+      expect(still.hovered, `${width} px: el puntero no queda sobre el pliego de arriba, en el centro de su caja, así que no se ve si se mueve: revisa esta comprobación en browser-smoke.js`);
+      expect(still.shift === 0, `${width} px: al señalar el pliego de arriba se corre ${still.shift} px, y el de arriba no se mueve: ${RULES} solo alcanzan a los de abajo`);
+
+      // El segundo sale a la derecha, el lado por el que sale al pulsarlo, en --dur-base, y vuelve.
+      await page.mouse.move(...second);
+      const entering = await sheet(1);
+      expect(
+        entering.transitions.length === 1 && entering.transitions[0] === dur,
+        `${width} px: al señalar el segundo pliego empiezan ${JSON.stringify(entering.transitions)} ms de transición del asomo, y se espera una de ${dur} ms (--dur-base): revisa la transición de transform del pliego en componentes.css`
+      );
+      expect(
+        await settled(1, s2),
+        `${width} px: señalado, el segundo pliego se corre ${(await sheet(1)).shift} px, y se espera ${s2} (--s2) hacia la derecha, el lado por el que sale al pulsarlo: ${RULES}`
+      );
+      await page.mouse.move(0, 0);
+      const leaving = await sheet(1);
+      expect(
+        leaving.transitions.length === 1 && leaving.transitions[0] === dur && (await settled(1, 0)),
+        `${width} px: al dejarlo, el segundo pliego empieza ${JSON.stringify(leaving.transitions)} ms de transición y queda en ${(await sheet(1)).shift} px: debe volver a su sitio en ${dur} ms (--dur-base). La transición de transform va en la regla del pliego, no en la de :hover`
+      );
+
+      // Donde asoma por una esquina bajo el de encima, cerca del borde que deja al asomarse, el
+      // pulso de la mano no lo hace temblar.
+      let corner = null;
+      let cornered = 0;
+      const count = await page.evaluate(() => document.querySelectorAll('[data-tirada].con-js .pliego').length);
+      for (let i = 1; i < count && !corner; i++) {
+        corner = await page.evaluate(tiradaTrailingCorner, i);
+        cornered = i;
+      }
+      expect(corner, `${width} px: ningún pliego de abajo asoma bajo el de encima cerca del borde que deja al asomarse, así que esta comprobación no ve dónde podría temblar: la pila cambió; revisa tiradaTrailingCorner en browser-smoke.js`);
+      await page.mouse.move(...corner);
+      expect(await settled(cornered, s2), `${width} px: señalado en su esquina, el pliego ${cornered + 1} no se asoma: ${RULES}`);
+      const watching = page.evaluate(watchTiradaSheet, [cornered, 1000]);
+      for (let k = 1, end = Date.now() + 1000; Date.now() < end; k++) {
+        await page.mouse.move(corner[0] + (k % 2), corner[1]);
+        await page.waitForTimeout(40);
+      }
+      const pulse = await watching;
+      const lost = pulse.filter((frame) => !frame.hovered).length;
+      const lowest = Math.min(...pulse.map((frame) => frame.shift));
+      expect(
+        !lost && lowest > s2 - 0.5,
+        `${width} px: con el puntero en la esquina del pliego ${cornered + 1} que asoma bajo el de encima (${corner.join(', ')}), al moverse 1 px el pliego lo pierde en ${lost} de ${pulse.length} cuadros y baja a ${lowest} px: tiembla. La franja que deja al asomarse debe seguir siendo suya (el ::before de :hover en ${RULES}), del ancho del asomo`
+      );
+
+      // Al pulsarlo asomado, el reparto sale de donde está: no salta hacia atrás.
+      await page.mouse.move(0, 0);
+      await settled(cornered, 0);
+      await page.mouse.move(...second);
+      await settled(1, s2);
+      const dealing = page.evaluate(watchTiradaSheet, [1, 300]);
+      await page.mouse.down();
+      await page.mouse.up();
+      const deal = await dealing;
+      const from = deal[0].center;
+      const back = from - Math.min(...deal.map((frame) => frame.center));
+      const out = Math.max(...deal.map((frame) => frame.center)) - from;
+      expect((await sheet(1)).current && out > 100, `${width} px: pulsar el segundo pliego asomado no lo reparte (sale ${out} px por su lado): revisa el clic de static/js/registros.js`);
+      expect(
+        back < 1.5,
+        `${width} px: al pulsar el segundo pliego asomado, retrocede ${back.toFixed(1)} px antes de salir por su lado: mientras dura el reparto, el pliego debe conservar la transición de transform (.pliego--repartiendo en componentes.css), para que el asomo vuelva a cero desde donde estaba`
+      );
+
+      // Los ya vistos salen a la izquierda.
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(SETTLE_MS);
+      await page.mouse.move(...(await pointAt(0, 'el primer pliego, ya visto,')));
+      expect(
+        await settled(0, -s2),
+        `${width} px: señalado, el primer pliego, ya visto, se corre ${(await sheet(0)).shift} px, y se espera −${s2} (--s2) hacia la izquierda, el lado por el que sale al pulsarlo: ${RULES}`
+      );
+
+      // Con «reducir movimiento» no se mueve: toma la tinta del de arriba, sin su magenta.
+      await open('reduce');
+      const rest = await sheet(1);
+      const top = await sheet(0);
+      expect(rest.tinta !== top.tinta, `${width} px: en reposo, el segundo pliego ya lleva la tinta del de arriba, así que no se ve si la toma al señalarlo: revisa las tintas de los pliegos de abajo en componentes.css`);
+      await page.mouse.move(...(await pointAt(1, 'el segundo pliego')));
+      await page.waitForTimeout(100);
+      const inked = await sheet(1);
+      expect(
+        inked.hovered && inked.shift === 0 && inked.tinta === top.tinta && inked.sobre !== top.sobre,
+        `${width} px: con «reducir movimiento», señalado, el segundo pliego se corre ${inked.shift} px, lleva la tinta ${inked.tinta} (la del de arriba es ${top.tinta}) y el corrimiento ${inked.sobre}: debe quedarse quieto y tomar la tinta del de arriba, sin el magenta, que es solo del de arriba. Revisa sus reglas en «(prefers-reduced-motion:reduce)» de componentes.css`
+      );
     },
   },
   {

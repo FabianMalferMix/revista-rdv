@@ -899,8 +899,9 @@ def test_la_tirada_sin_js_es_una_fila_y_con_js_una_pila_que_se_mueve_si_se_puede
     el gesto horizontal para el guion (ver «La tirada apilada» en
     docs/deferidos-y-decisiones.md). Al cambiar de registro cambian las tintas (registradas
     con @property) y los pliegos se corren a su lugar, la excepción a «solo color» del
-    movimiento del sitio, solo para quien no pidió menos movimiento. El magenta es un
-    estado: lo lleva el pliego de arriba, nunca uno en reposo."""
+    movimiento del sitio, solo para quien no pidió menos movimiento; la otra excepción de la
+    pila, el asomo del pliego de abajo que se señala (`transform`), la vigila la prueba que
+    sigue. El magenta es un estado: lo lleva el pliego de arriba, nunca uno en reposo."""
     carril = css.rule((), ".tirada-carril")
     for propiedad, valor in (
         ("overflow-x", "auto"),
@@ -913,7 +914,7 @@ def test_la_tirada_sin_js_es_una_fila_y_con_js_una_pila_que_se_mueve_si_se_puede
         assert tinta in registradas, f"la tinta {tinta} no está registrada"
     transicion = css.rule(MOTION, ".tirada.con-js .pliego")["transition"]
     propiedades = {item.split()[0] for item in css.split_commas(transicion)}
-    assert propiedades <= {
+    de_la_pila = {
         "--tinta",
         "--trama",
         "--sello",
@@ -922,7 +923,14 @@ def test_la_tirada_sin_js_es_una_fila_y_con_js_una_pila_que_se_mueve_si_se_puede
         "outline-color",
         "translate",
         "rotate",
+        "transform",
     }
+    assert propiedades <= de_la_pila, (
+        f"en componentes.css, el pliego de la pila anima {sorted(propiedades - de_la_pila)}: fuera"
+        " de las tintas, el acomodo (translate, rotate) y el asomo (transform), la pila no se"
+        " mueve, como manda «solo color». Si es una excepción nueva, va con su decisión en"
+        " docs/deferidos-y-decisiones.md y se dice su motivo al sumarla aquí."
+    )
     pila = css.rule((), ".tirada.con-js .pliego")
     assert pila["grid-area"] == "1 / 1" and pila["translate"] == "calc(66px + var(--x)) var(--y)"
     assert css.rule((), ".tirada.con-js .tirada-pista")["touch-action"] == "pan-y pinch-zoom"
@@ -940,6 +948,70 @@ def test_la_tirada_sin_js_es_una_fila_y_con_js_una_pila_que_se_mueve_si_se_puede
     sobre = [r.selector for r in css.rules() if r.get("--sobre") == "var(--accent)"]
     assert sobre == [".tirada.con-js .pliego[aria-current]"]
     assert css.rule((), ".pliego-titulo")["font-size"] == "var(--t7)"
+
+
+# El asomo del pliego de abajo: solo donde un puntero se posa, y según el movimiento pedido.
+PEEK = ("@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)",)
+PEEK_STILL = ("@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce)",)
+PEEK_RIGHT = ".tirada.con-js .pliego[aria-current] ~ .pliego:hover"
+PEEK_LEFT = ".tirada.con-js .pliego:has(~ .pliego[aria-current]):hover"
+
+
+def test_a_pliego_below_peeks_toward_its_side_only_under_a_mouse_and_with_motion():
+    """Al señalarlo con el ratón, un pliego de abajo de la tirada se asoma hacia el lado por el
+    que sale al pulsarlo: los que siguen, a la derecha; los ya vistos, a la izquierda (ver «El
+    pliego de abajo se asoma al señalarlo» en docs/deferidos-y-decisiones.md). Es la otra
+    excepción a «solo color» de la pila: va solo con un puntero que se posa (en el teléfono, un
+    toque dejaría el pliego asomado) y con movimiento permitido; con menos movimiento, la señal
+    es la tinta del de arriba, sin su magenta. El de arriba nunca se mueve. La franja que el
+    pliego deja al asomarse sigue siendo suya, del ancho del asomo: si no, el puntero en una de
+    sus esquinas lo haría temblar. Y mientras dura el reparto solo vuelve el asomo: sin su
+    transición saltaría hacia atrás, y una de `translate` o de `rotate` le ganaría a la
+    animación del guion."""
+    moved = {
+        (r.context, r.selector)
+        for r in _screen_rules()
+        if ("pliego" in r.selector or "tirada" in r.selector) and "transform" in r
+    }
+    assert moved == {(PEEK, PEEK_RIGHT), (PEEK, PEEK_LEFT)}, (
+        f"componentes.css mueve un pliego de la tirada con transform en {sorted(moved)}: solo se"
+        " asoma el pliego de abajo que se señala (:hover; el de arriba, con aria-current, no), y"
+        f" solo dentro de «{PEEK[0]}». Fuera de esa consulta, un toque en el teléfono lo dejaría"
+        " asomado y quien pidió menos movimiento lo vería moverse."
+    )
+    strip = css.rule(PEEK, ".tirada.con-js .pliego:not([aria-current]):hover::before")
+    width = strip["width"]
+    shifts = (css.rule(PEEK, PEEK_RIGHT)["transform"], css.rule(PEEK, PEEK_LEFT)["transform"])
+    assert shifts == (f"translateX({width})", f"translateX(calc(-1 * {width}))"), (
+        f"en componentes.css, los pliegos de abajo se asoman con {shifts} y la franja que conserva"
+        f" el puntero mide {width}: los que siguen salen a la derecha y los ya vistos a la"
+        " izquierda, y la franja mide lo que el asomo. Más angosta, el puntero en la esquina que"
+        " asoma bajo el pliego de encima lo haría temblar."
+    )
+    sides = (
+        css.rule(PEEK, f"{PEEK_RIGHT}::before").get("right"),
+        css.rule(PEEK, f"{PEEK_LEFT}::before").get("left"),
+    )
+    assert sides == ("100%", "100%"), (
+        f"en componentes.css, la franja de los que siguen va en right:{sides[0]} y la de los ya"
+        f" vistos en left:{sides[1]}: va del lado que el pliego deja libre al asomarse (right:100%"
+        " para el que sale a la derecha, left:100% para el que sale a la izquierda)."
+    )
+    still = {d.name for r in _screen_rules() if r.context == PEEK_STILL for d in r.declarations}
+    colors = {"--tinta", "--trama", "--sello", "border-color", "outline-color"}
+    assert still and still <= colors, (
+        f"en componentes.css, con menos movimiento el pliego de abajo que se señala declara"
+        f" {sorted(still)}: su señal es solo de color, la tinta del de arriba ({sorted(colors)}),"
+        " sin moverse y sin el magenta, que es del de arriba."
+    )
+    dealing = css.rule(MOTION, ".tirada.con-js .pliego.pliego--repartiendo")
+    kept = {item.split()[0] for item in css.split_commas(dealing.get("transition", "none"))}
+    assert kept == {"transform"}, (
+        f"en componentes.css, mientras dura el reparto el pliego que sube anima {sorted(kept)}:"
+        " solo debe conservar transform, para que el asomo vuelva a cero desde donde estaba (sin"
+        " esa transición, el pliego saltaría hacia atrás al pulsarlo). Una transición de translate"
+        " o de rotate le ganaría a la animación de static/js/registros.js."
+    )
 
 
 def test_en_la_portada_el_poster_de_la_tirada_se_queda_a_una_tinta():

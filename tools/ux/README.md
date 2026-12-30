@@ -98,6 +98,12 @@ guiones ejecutándose de verdad. Comprueba que:
 - a 951 y a 390 px, los pliegos de la tirada no llevan marcas de corte: junto a las dos esquinas de
   la izquierda del de arriba solo se ve el papel de la página, en una captura que sí ve el filete
   de 1 px de su sello;
+- a 951 px, un pliego de abajo de la tirada, al señalarlo con el ratón, se asoma `--s2` en
+  `--dur-base` hacia el lado por el que sale al pulsarlo (los que siguen, a la derecha; los ya
+  vistos, a la izquierda) y vuelve al dejarlo; el de arriba no se mueve. Con el puntero en la
+  esquina por la que asoma bajo el de encima, el pulso de la mano no lo hace temblar, y al
+  pulsarlo asomado no retrocede antes de salir. Con «reducir movimiento» no se mueve y toma la
+  tinta del de arriba, sin su magenta. A 390, el puntero encima no lo mueve ni lo entinta;
 - en el estante, el libro elegido gira desde el lomo en 900 ms y los demás se deslizan en 800, con
   la curva de la tirada (`--ease-tirada`); elegir otro antes de que termine corta el cambio a
   medias, y la página no se mueve;
