@@ -82,13 +82,48 @@
     </div>
   </section>
 
+  {% if obra.poemas or obra.articles %}
+    {% comment %}
+       La obra, como en una revista (ver «“La obra”, como una revista» en
+       docs/deferidos-y-decisiones.md): los últimos poemas en cuartillas, con sus primeros versos,
+       y debajo los últimos textos en una plana de tarjetas que abre con uno a lo ancho, el
+       último que tiene imagen (`build_obra`). Va justo después de la hoja, antes que los
+       registros y que las integrantes (ver «“La obra”, primero»).
+    {% endcomment %}
+    <section class="home-block band home-obra">
+      <div class="band-in"><p class="rotulo home-obra-cejilla">La obra</p></div>
+      <div class="band-in home-obra-revista">
+        {% if obra.poemas %}
+          <div class="home-obra-seccion">
+            {% url 'content:poem_index' as poem_index %}
+            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Poemas" territorio="obra" url=poem_index only %}
+            <ul class="cuartillas">
+              {% for p in obra.poemas %}{% include "partials/_cuartilla.html" with p=p nivel=3 only %}{% endfor %}
+            </ul>
+            <p class="home-mas"><a href="{{ poem_index }}">Todos los poemas →</a></p>
+          </div>
+        {% endif %}
+        {% if obra.articles %}
+          <div class="home-obra-seccion">
+            {% url 'content:text_archive' as text_archive %}
+            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Textos" territorio="obra" url=text_archive only %}
+            <ul class="plana">
+              {% for a in obra.articles %}{% if forloop.first %}{% include "partials/_tarjeta.html" with a=a nivel=3 abre=True tamano="tarjeta-abre" only %}{% else %}{% include "partials/_tarjeta.html" with a=a nivel=3 tamano="tarjeta-plana" only %}{% endif %}{% endfor %}
+            </ul>
+            <p class="home-mas"><a href="{{ text_archive }}">Todos los textos →</a></p>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
   {% if tirada.registros %}
     {% include "site/partials/_tirada.html" with tirada=tirada only %}
   {% elif featured_poem %}
     {% comment %}
-       Sin registros destacados, el poema destacado del perfil, sobre el papel, a continuación
-       de la hoja: una banda de tinta rompería la portada (ver «Bandas de tinta, dos por página
-       como mucho» en docs/deferidos-y-decisiones.md).
+       Sin registros destacados, el poema destacado del perfil, sobre el papel, después de la
+       obra: una banda de tinta rompería la portada (ver «Bandas de tinta, dos por página como
+       mucho» en docs/deferidos-y-decisiones.md).
     {% endcomment %}
     <section class="home-block featured">
       <span class="kicker">Poema destacado</span>
@@ -121,40 +156,6 @@
             {% if next_event.registration_url %}<a href="{{ next_event.registration_url }}" rel="noopener" target="_blank">Inscripción ↗</a>{% endif %}
           {% endjoined %}
         </p>
-      </div>
-    </section>
-  {% endif %}
-
-  {% if obra.poemas or obra.articles %}
-    {% comment %}
-       La obra, como en una revista (ver «“La obra”, como una revista» en
-       docs/deferidos-y-decisiones.md): los últimos poemas en cuartillas, con sus primeros versos,
-       y debajo los últimos textos en una plana de tarjetas que abre con uno a lo ancho, el
-       último que tiene imagen (`build_obra`). Va antes que las integrantes.
-    {% endcomment %}
-    <section class="home-block band home-obra">
-      <div class="band-in"><p class="rotulo home-obra-cejilla">La obra</p></div>
-      <div class="band-in home-obra-revista">
-        {% if obra.poemas %}
-          <div class="home-obra-seccion">
-            {% url 'content:poem_index' as poem_index %}
-            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Poemas" territorio="obra" url=poem_index only %}
-            <ul class="cuartillas">
-              {% for p in obra.poemas %}{% include "partials/_cuartilla.html" with p=p nivel=3 only %}{% endfor %}
-            </ul>
-            <p class="home-mas"><a href="{{ poem_index }}">Todos los poemas →</a></p>
-          </div>
-        {% endif %}
-        {% if obra.articles %}
-          <div class="home-obra-seccion">
-            {% url 'content:text_archive' as text_archive %}
-            {% include "site/partials/_cabeza_de_seccion.html" with titulo="Textos" territorio="obra" url=text_archive only %}
-            <ul class="plana">
-              {% for a in obra.articles %}{% if forloop.first %}{% include "partials/_tarjeta.html" with a=a nivel=3 abre=True tamano="tarjeta-abre" only %}{% else %}{% include "partials/_tarjeta.html" with a=a nivel=3 tamano="tarjeta-plana" only %}{% endif %}{% endfor %}
-            </ul>
-            <p class="home-mas"><a href="{{ text_archive }}">Todos los textos →</a></p>
-          </div>
-        {% endif %}
       </div>
     </section>
   {% endif %}

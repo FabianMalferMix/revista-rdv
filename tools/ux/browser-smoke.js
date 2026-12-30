@@ -4,12 +4,14 @@
 // los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; lo que se
 // despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
-// cierre de la portada, de 320 a 1440 px; la obra de la portada (sus cuartillas, alineadas, y la
-// tarjeta que abre su plana), de 390 a 1366 px, y la frase más larga de una de sus tarjetas, que
-// cabe en su recuadro a cada ancho de 320 a 1600 px; el filete de los títulos de sección de la
-// portada que llevan a su página, a 951 y a 390 px; el pliego de abajo de la tirada que se
-// asoma al señalarlo, a los mismos anchos; el paso de una página a otra (la hoja que pasa, el
-// título que viaja y el fundido), a 951 y a 390 px, y las listas del panel, a 951 y a 1440 px.
+// cierre de la portada, de 320 a 1440 px; el orden de la portada (la obra tras la hoja, el aire
+// de cada bloque y la hoja que sube sobre la imagen), a 951 y a 390 px; la obra de la portada
+// (sus cuartillas, alineadas, y la tarjeta que abre su plana), de 390 a 1366 px, y la frase más
+// larga de una de sus tarjetas, que cabe en su recuadro a cada ancho de 320 a 1600 px; el filete
+// de los títulos de sección de la portada que llevan a su página, a 951 y a 390 px; el pliego de
+// abajo de la tirada que se asoma al señalarlo, a los mismos anchos; el paso de una página a otra
+// (la hoja que pasa, el título que viaja y el fundido), a 951 y a 390 px, y las listas del panel,
+// a 951 y a 1440 px.
 // Con los guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que
 // mide no se cumple, y también ante un error de página o de consola (salvo el aviso de `unload`
 // del panel de Django, más abajo), un recurso propio que no carga o una petición a un tercero que
@@ -631,6 +633,34 @@ function quoteSpare(quotes) {
       };
     });
   });
+}
+
+// La portada de arriba abajo: el aire de arriba de cada bloque del telón (`.home-block`), salvo
+// la banda que sigue a otra, que con ella es una sola superficie, y la próxima actividad, que es
+// un recuadro con su propio margen; dónde empieza su primer poema y si la obra va justo después
+// de la hoja.
+function measurePortada() {
+  const blocks = [...document.querySelectorAll('.portada-telon > .home-block')]
+    .filter((block) => !block.matches('.band + .band, .next-event'))
+    .map((block) => ({
+      name: [...block.classList].find((name) => !['home-block', 'band', 'sangre'].includes(name)),
+      air: parseFloat(getComputedStyle(block).paddingTop),
+    }));
+  const poem = document.querySelector('.home-obra .cuartilla');
+  const hoja = document.querySelector('.portada-telon > .hero');
+  return {
+    blocks,
+    firstPoem: poem ? poem.getBoundingClientRect().top + scrollY : null,
+    obraAfterHoja: Boolean(hoja?.nextElementSibling?.matches('.home-obra')),
+  };
+}
+
+// Dónde están, en la ventana, la imagen de la portada y la hoja que sube sobre ella.
+function portadaTops() {
+  return {
+    arte: document.querySelector('.portada-arte').getBoundingClientRect().top,
+    hoja: document.querySelector('.portada-telon > .hero').getBoundingClientRect().top,
+  };
 }
 
 // El paso de una página a otra (estados.css, «Entre páginas»), detenido en su primer cuadro: la
@@ -2326,6 +2356,45 @@ const CHECKS = [
         await noScripts.close();
       }
       expect(cuts, 'ningún título de carátula se corta: falta uno largo con el que probar el corte');
+    },
+  },
+  {
+    name: 'La obra va justo después de la hoja, y a 951 px su primer poema empieza antes de los 1500 px; cada bloque de la portada lleva arriba el mismo aire, y al bajar la hoja sube sobre la imagen de la portada, que se queda quieta (con «reducir movimiento», sube con la página)',
+    widths: [951, 390],
+    async run({ page }, width) {
+      const near = (a, b) => Math.abs(a - b) < 1;
+      for (const reducedMotion of ['no-preference', 'reduce']) {
+        const still = reducedMotion === 'reduce';
+        const label = `${width} px, ${still ? 'con' : 'sin'} «reducir movimiento»`;
+        await page.emulateMedia({ reducedMotion });
+        await visit(page, '/');
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        const portada = await page.evaluate(measurePortada);
+        expect(portada.obraAfterHoja, `${label}: la obra no va justo después de la hoja, y es lo primero que se lee tras la presentación del colectivo: en site/home.html, su bloque va tras el de «.hero»`);
+        if (width === 951) {
+          expect(
+            portada.firstPoem !== null && portada.firstPoem < 1500,
+            `${label}: el primer poema de la obra empieza a ${Math.round(portada.firstPoem)} px de alto, y se espera antes de los 1500, para que la obra se alcance con poco desplazamiento: algo entre la hoja y la obra la empuja hacia abajo (el aire de «.hero» o de «.home-obra», en componentes.css)`
+          );
+        }
+        // Control: hay bloques que comparar.
+        expect(portada.blocks.length >= 3, `${label}: la portada tiene ${portada.blocks.length} bloques que medir, y se esperan tres o más`);
+        expect(
+          new Set(portada.blocks.map((block) => block.air)).size === 1,
+          `${label}: los bloques de la portada no llevan arriba el mismo aire (${portada.blocks.map((block) => `${block.name}, ${block.air} px`).join('; ')}), y ese aire marca dónde empieza cada uno: en componentes.css, ningún bloque cambia el padding-top de «.home-block»`
+        );
+        const before = await page.evaluate(portadaTops);
+        await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+        const after = await page.evaluate(portadaTops);
+        expect(near(after.hoja, before.hoja - 600), `${label}: al bajar 600 px, la hoja sube ${Math.round(before.hoja - after.hoja)} px, y debía subir con la página: en componentes.css, «.portada-telon» no va fija`);
+        expect(
+          near(after.arte, still ? before.arte - 600 : before.arte),
+          still
+            ? `${label}: al bajar 600 px, la imagen de la portada sube ${Math.round(before.arte - after.arte)} px, y con «reducir movimiento» sube con la página: su position:sticky va dentro de «prefers-reduced-motion:no-preference», en componentes.css`
+            : `${label}: al bajar 600 px, la imagen de la portada se mueve ${Math.round(before.arte - after.arte)} px, y debía quedarse quieta bajo la hoja: revisa el position:sticky de «.portada-arte» en componentes.css`
+        );
+      }
     },
   },
   {

@@ -1089,13 +1089,16 @@ def site_pages(client, groups, editor, legal_pages, frozen_rate_limit_window):
     )
     client.logout()
 
-    # Sin registros destacados, la portada enseña el poema destacado; sin integrantes, la obra
-    # y el estante quedan seguidos; sin nada anunciado, la agenda enseña lo más reciente.
+    # Sin registros destacados, la portada enseña el poema destacado, tras la obra; sin nada
+    # anunciado, la agenda enseña lo más reciente. Y sin integrantes ni poema destacado, la obra
+    # y el estante quedan seguidos: dos bandas, una sola superficie.
     Recording.objects.update(featured=False)
     Contributor.objects.update(active=False)
     Event.objects.filter(starts_at__gte=timezone.now()).update(published=False)
     keep(client.get(reverse("site:home")))
     keep(client.get(reverse("agenda:agenda")))
+    SiteProfile.objects.update(featured_poem=None)
+    keep(client.get(reverse("site:home")))
     return pages
 
 

@@ -88,15 +88,16 @@ no una plantilla vacía.
       convocatoria, el sello «Convocatoria abierta». Desde 900 px la hoja es una lámina (D33):
       el manifiesto grande, en azul con grano, a la izquierda, y a la derecha un círculo de
       puntos magenta con el sello encima. El manifiesto termina en su primera pausa («…donde
-      no suelen llegar.»), no a media frase. Después, la tirada de registros («Registros»); la
-      obra, como una revista: los poemas en cuartillas y los textos en una plana (ver «La obra,
-      como una revista»); las integrantes («Las voces»), cinco a la vez y en relevo; las
-      publicaciones en un estante; y un cierre «Para programadores y jurados» con la última
-      actividad y «Actualizado el …». **Sin cifras ni listas de prensa o de aliados**: los
-      quitó el dueño del sitio y están en el dossier; el cierre solo lleva sus puertas, los
-      sellos de «Prensa y gestión». (Cambió con el rediseño UX, pasos 19 y 20, con la
-      portada como obra, D18, y con la obra como una revista, D49.)
-- [x] **La tirada de registros**, en la portada. Bajo la hoja, «Registros», que lleva a todos
+      no suelen llegar.»), no a media frase. Después, la obra, como una revista: los poemas en
+      cuartillas y los textos en una plana (ver «La obra, como una revista» y «La obra,
+      primero»); la tirada de registros («Registros»); la próxima actividad, si hay una; las
+      integrantes («Las voces»), cinco a la vez y en relevo; las publicaciones en un estante; y
+      un cierre «Para programadores y jurados» con la última actividad y «Actualizado el …».
+      **Sin cifras ni listas de prensa o de aliados**: los quitó el dueño del sitio y están en
+      el dossier; el cierre solo lleva sus puertas, los sellos de «Prensa y gestión». (Cambió
+      con el rediseño UX, pasos 19 y 20, con la portada como obra, D18, con la obra como una
+      revista, D49, y con la obra primero, D50.)
+- [x] **La tirada de registros**, en la portada. Bajo la obra, «Registros», que lleva a todos
       los registros como los demás títulos de sección (ver «Los títulos de sección de la
       portada»). Cada registro con la casilla «Destacado» marcada en el panel es un pliego,
       en el orden de su «Posición» (hasta cinco), y forman una pila: el de arriba con el
@@ -152,6 +153,13 @@ no una plantilla vacía.
       la sombra de su hoja, de su tapa o de su recuadro se vuelve magenta. Pulsar cualquier
       parte de una tarjeta o de una cuartilla abre su página, salvo la sección y los nombres,
       que llevan a lo suyo. Al final de cada una, «Todos los poemas →» y «Todos los textos →».
+- [ ] **La obra, primero** (D50), en la portada, a 951 px y en el teléfono. Bajo la hoja (la
+      de «Conócenos →»), lo primero es «La obra», con «Poemas» y «Textos»; después,
+      «Registros», la próxima actividad si hay una, «Las voces», «Publicaciones» y «Para
+      programadores y jurados». Sobre «Registros» queda el mismo aire que sobre los demás
+      títulos, sin pegarse a la obra. Al bajar desde arriba, la hoja sigue subiendo sobre la
+      imagen de la portada, que se queda quieta, como antes; con «reducir movimiento», la
+      imagen sube con la página.
 - [x] **`/textos/`** — Archivo de textos, con paginación. Prueba `?page=2`: la cuenta dice
       «13–24 de …», o solo la posición («13 de 13 textos») si la página tiene una sola pieza.
       `?page=999`, `?page=0`, `?page=01` y `?page=x` dan la página **404**, no un 500.
