@@ -1085,11 +1085,13 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 /* --borde: donde empieza el carril ancho; el primer pliego cae en la vertical de la portada.
    --corte: el aire que rodea al pliego, como el margen de un pliego sin refilar.
    --hueco: entre pliego y pliego, más que el borde y ese aire juntos, para que el pliego
-   anterior no asome por la izquierda. */
+   anterior no asome por la izquierda.
+   Arriba lleva el aire de los bloques de la portada (`.home-block`), como toda sección que
+   sigue a otra; abajo, menos: su hoja de contactos cierra el bloque. */
 .tirada{--borde:max(var(--gutter), (100cqi - var(--wide)) / 2); --corte:14px;
   --hueco:calc(var(--borde) + var(--corte) + 2px); --pliego:min(670px, (100cqi - 2 * var(--borde)) * .77);
   --margen:clamp(176px, 31%, 212px); container:tirada / inline-size;
-  padding-block:var(--s3)}
+  padding-bottom:var(--s3)}
 @media (max-width:719px){
   .tirada{--corte:10px; --pliego:calc(100cqi - var(--borde) - var(--hueco) - 26px)}
 }

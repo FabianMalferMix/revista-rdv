@@ -295,21 +295,37 @@ def test_home_caps_articles_and_links_to_archive(client):
     assert sopa.select_one(f'.home-obra a[href="{reverse("content:text_archive")}"]') is not None
 
 
-def test_el_orden_de_los_bloques(client):
-    """La obra va antes que las integrantes; después, las publicaciones, y el cierre, al
-    final."""
+@pytest.mark.parametrize("con_registros", [True, False])
+def test_el_orden_de_los_bloques(client, con_registros):
+    """Lo primero que se lee después de la hoja es la obra, los poemas y los textos: es lo que
+    el colectivo hace. Siguen los registros (sin registros destacados, el poema destacado), la
+    próxima actividad, las integrantes, las publicaciones y, al final, el cierre. La obra va
+    antes que las integrantes."""
     Contributor.objects.create(slug="m1", display_name="Integrante Uno", is_member=True)
     make_poem(status=PUBLICADO, published_at=timezone.now())
     make_article(status=PUBLICADO, published_at=timezone.now())
     make_publication(slug="uno", title="Uno")
     make_publication(slug="dos", title="Dos")
-    secciones = [
-        clase
-        for seccion in soup(client, reverse("site:home")).select("main section")
-        for clase in seccion["class"]
-        if clase.startswith("home-") and clase != "home-block"
+    make_event(slug="siguiente", title="Actividad Siguiente")
+    if con_registros:
+        make_recording(featured=True)
+    else:
+        profile = SiteProfile.load()
+        profile.featured_poem = make_published_poem(slug="destacado", title="Destacado")
+        profile.save()
+    bloques = [
+        next(clase for clase in seccion["class"] if clase not in {"home-block", "band", "sangre"})
+        for seccion in soup(client, reverse("site:home")).select(".portada-telon > section")
     ]
-    assert secciones == ["home-obra", "home-integrantes", "home-publicaciones", "home-cierre"]
+    assert bloques == [
+        "hero",
+        "home-obra",
+        "tirada" if con_registros else "featured",
+        "next-event",
+        "home-integrantes",
+        "home-publicaciones",
+        "home-cierre",
+    ]
 
 
 def test_cada_seccion_lleva_su_cejilla_y_su_territorio(client):
