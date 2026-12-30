@@ -1,9 +1,9 @@
 // Lo que comparten los guiones del sitio: la consulta de «reducir movimiento», si se puede animar,
-// las curvas de la hoja, el gesto de deslizar con el dedo y el montaje de cada componente. Es un
-// guion clásico, como los demás (sin módulos y sin compilar: el navegador lo ejecuta tal cual),
-// que base.html carga con defer antes que los guiones que lo usan. Todo queda en `window.common`
-// al final: si algo falla antes, no queda a medias, y cada guion que no lo encuentra deja su
-// componente como sin JavaScript.
+// las curvas y la duración de base de la hoja, el gesto de deslizar con el dedo y el montaje de
+// cada componente. Es un guion clásico, como los demás (sin módulos y sin compilar: el navegador
+// lo ejecuta tal cual), que base.html carga con defer antes que los guiones que lo usan. Todo
+// queda en `window.common` al final: si algo falla antes, no queda a medias, y cada guion que no
+// lo encuentra deja su componente como sin JavaScript.
 (() => {
   // Quien pidió menos movimiento: nada se anima y los cambios van al instante.
   const quieto = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,9 +12,11 @@
   // movimiento. Se pregunta en cada cambio: la preferencia puede cambiar con la página abierta.
   const canAnimate = () => !quieto.matches && typeof Element.prototype.animate === 'function';
 
-  // Las curvas viven en la hoja (tokens.css) y se leen al pedirlas, no al cargar este archivo:
-  // así solo calcula estilos la página que anima.
+  // Las curvas y la duración de base viven en la hoja (tokens.css) y se leen al pedirlas, no al
+  // cargar este archivo: así solo calcula estilos la página que anima.
   const rootStyle = () => getComputedStyle(document.documentElement);
+  // Una duración de la hoja («220ms» o «.22s»), en los milisegundos que pide element.animate().
+  const milliseconds = (value) => parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000);
 
   // Deslizar con el dedo (o el lápiz) sobre `surface`. Solo cuenta un gesto claramente
   // horizontal, de 40 px o más y una vez y media más ancho que alto: el vertical sigue bajando la
@@ -77,6 +79,10 @@
     // La de las transiciones del sitio.
     get SUAVE() {
       return rootStyle().getPropertyValue('--ease').trim();
+    },
+    // La duración de base de las transiciones del sitio (--dur-base), en milisegundos.
+    get DUR_BASE() {
+      return milliseconds(rootStyle().getPropertyValue('--dur-base'));
     },
     onSwipe,
     mountAll,

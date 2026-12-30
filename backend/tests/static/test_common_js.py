@@ -1,9 +1,9 @@
 """Lo que comparten los guiones del sitio vive en static/js/common.js: la consulta de «reducir
-movimiento», si se puede animar, las curvas de la hoja, el gesto de deslizar y el montaje de cada
-componente. Ningún otro guion lo copia, y common.js llega antes que los guiones que lo usan. Que
-montar dos veces no duplique escuchas, que lo que llega con htmx se monte, que el gesto sea solo
-del dedo, que con «reducir movimiento» nada se anime y que sin common.js la página siga usable lo
-mira la prueba de humo (tools/ux/browser-smoke.js)."""
+movimiento», si se puede animar, las curvas y la duración de base de la hoja, el gesto de deslizar
+y el montaje de cada componente. Ningún otro guion lo copia, y common.js llega antes que los
+guiones que lo usan. Que montar dos veces no duplique escuchas, que lo que llega con htmx se
+monte, que el gesto sea solo del dedo, que con «reducir movimiento» nada se anime y que sin
+common.js la página siga usable lo mira la prueba de humo (tools/ux/browser-smoke.js)."""
 
 import re
 

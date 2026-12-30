@@ -20,8 +20,8 @@ def taken_from_common(source):
 
 
 def shared_by_common():
-    """Lo que common.js deja en `window.common`: los ayudantes (`quieto,`) y las curvas de la
-    hoja (`get CURVA()`), cada una con la propiedad de la hoja que lee."""
+    """Lo que common.js deja en `window.common`: los ayudantes (`quieto,`) y lo que lee de la
+    hoja (`get CURVA()`: las curvas y la duración de base), cada uno con la propiedad que lee."""
     shared = re.search(
         r"window\.common = Object\.freeze\(\{(.*?)\n  \}\);", COMMON.read_text(), re.S
     )

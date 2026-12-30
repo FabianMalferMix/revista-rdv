@@ -137,6 +137,14 @@ no una plantilla vacía.
       sus sellos pasan a la tinta del de arriba y su imagen se ve llena, sin la trama de puntos,
       pero sin la sombra magenta del título, que sigue siendo solo del de arriba. En el teléfono
       no pasa nada al tocarlo, salvo lo de siempre: tocar un pliego de abajo lo trae arriba.
+- [ ] **Dos pasos seguidos en la tirada, sin saltos**, en la portada, a 951 px y en el
+      teléfono. Pulsa el tabulador hasta el título del pliego de arriba y pulsa dos veces
+      seguidas, rápido, la flecha derecha: el pliego que estaba subiendo no salta a su lugar,
+      sino que se desliza desde donde se veía, y mientras se mueven ningún pliego pasa de golpe
+      por encima de otro. Repite con la segunda pulsación un poco más tarde, cuando el primero
+      ya vuelve encima, y con la flecha izquierda. En el teléfono, desliza el dedo dos veces
+      seguidas sobre la pila. Con «reducir movimiento» activado, cada paso es de golpe, como
+      siempre.
 - [x] **`/textos/`** — Archivo de textos, con paginación. Prueba `?page=2`: la cuenta dice
       «13–24 de …», o solo la posición («13 de 13 textos») si la página tiene una sola pieza.
       `?page=999`, `?page=0`, `?page=01` y `?page=x` dan la página **404**, no un 500.
