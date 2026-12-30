@@ -126,6 +126,17 @@ no una plantilla vacía.
       color. Con el tabulador, el anillo de foco y el filete largo. Con «reducir movimiento»
       activado, el filete cambia de largo de golpe. En el teléfono no reacciona: tocar el
       título lleva a su página.
+- [ ] **El pliego de abajo se asoma** (D48), en la tirada de la portada, a 951 px y con el
+      ratón. Pasa el puntero sobre el pliego que asoma a la derecha del de arriba: se corre un
+      poco hacia la derecha, con suavidad, y vuelve al retirar el puntero. Sobre el de arriba no
+      pasa nada. Deja el puntero en la esquina de abajo a la izquierda de un pliego de abajo,
+      donde asoma bajo el de encima, y muévelo apenas: el pliego no tiembla. Pulsa uno mientras
+      está corrido: sale por la derecha y vuelve encima, sin un salto hacia atrás al empezar.
+      Con el segundo arriba, el primero asoma a la izquierda: al señalarlo se corre hacia la
+      izquierda. Con «reducir movimiento» activado, el pliego señalado no se mueve: su título y
+      sus sellos pasan a la tinta del de arriba y su imagen se ve llena, sin la trama de puntos,
+      pero sin la sombra magenta del título, que sigue siendo solo del de arriba. En el teléfono
+      no pasa nada al tocarlo, salvo lo de siempre: tocar un pliego de abajo lo trae arriba.
 - [x] **`/textos/`** — Archivo de textos, con paginación. Prueba `?page=2`: la cuenta dice
       «13–24 de …», o solo la posición («13 de 13 textos») si la página tiene una sola pieza.
       `?page=999`, `?page=0`, `?page=01` y `?page=x` dan la página **404**, no un 500.

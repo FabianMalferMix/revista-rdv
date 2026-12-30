@@ -1156,17 +1156,44 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
     grid-template-columns:minmax(0, 1fr); grid-template-rows:auto auto auto 1fr; grid-template-areas:"tipo" "titulo" "placa" "pie"}
 }
 /* La reimpresión: la tinta sube del papel en --dur-base y el magenta llega después, cuando la
-   tinta ya casi está. Y el acomodo de la pila: cada pliego se corre a su lugar en tres
+   tinta ya casi está. El acomodo de la pila: cada pliego se corre a su lugar en tres
    --dur-base (0,66 s), la excepción a «solo color» que lleva la pila; el que pasa arriba lo
-   reparte el guion. Con menos movimiento, todo de golpe. */
+   reparte el guion. Y el asomo (abajo), en una --dur-base. Mientras dura el reparto, el que
+   pasa arriba solo conserva la transición del asomo, que vuelve a cero desde donde estaba
+   mientras el reparto arranca (sin ella, saltaría hacia atrás); las de `translate` y `rotate`
+   le ganarían a la animación del guion. Con menos movimiento, todo de golpe. */
 @media (prefers-reduced-motion:no-preference){
   .tirada.con-js .pliego{transition:--tinta var(--dur-base) var(--ease), --trama var(--dur-base) var(--ease),
     --sello var(--dur-base) var(--ease),
     --sobre var(--dur-base) var(--ease) calc(var(--dur-base) - var(--dur-fast)),
-    translate calc(3 * var(--dur-base)) var(--ease), rotate calc(3 * var(--dur-base)) var(--ease)}
-  .tirada.con-js .pliego.pliego--repartiendo{transition-property:none}
+    translate calc(3 * var(--dur-base)) var(--ease), rotate calc(3 * var(--dur-base)) var(--ease),
+    transform var(--dur-base) var(--ease)}
+  .tirada.con-js .pliego.pliego--repartiendo{transition:transform var(--dur-base) var(--ease)}
   .tirada.con-js :is(.pliego-fechador, .pliego-tipo){
     transition:border-color var(--dur-base) var(--ease), outline-color var(--dur-base) var(--ease)}
+}
+/* El asomo (ver «El pliego de abajo se asoma al señalarlo» en docs/deferidos-y-decisiones.md):
+   el pliego de abajo que se señala con el ratón sale --s2 hacia el lado por el que sale al
+   pulsarlo (los que siguen, a la derecha; los ya vistos, a la izquierda) y vuelve al dejarlo.
+   El de arriba no se mueve. Va en `transform`, que se aplica después del giro: el pliego corre
+   a lo largo de sus propios bordes, y el reparto lee la posición sin el asomo. Solo con un
+   puntero que señala: en el teléfono, un toque no deja un pliego asomado. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .tirada.con-js .pliego[aria-current] ~ .pliego:hover{transform:translateX(var(--s2))}
+  .tirada.con-js .pliego:has(~ .pliego[aria-current]):hover{transform:translateX(calc(-1 * var(--s2)))}
+  /* La franja que deja al asomarse sigue siendo suya para el puntero. Girados, los pliegos de
+     abajo asoman por alguna esquina bajo el de encima: sin la franja, el puntero que señala esa
+     esquina quedaría fuera, el pliego volvería, lo encontraría otra vez y temblaría. */
+  .tirada.con-js .pliego:not([aria-current]):hover::before{content:""; position:absolute; inset-block:0; width:var(--s2)}
+  .tirada.con-js .pliego[aria-current] ~ .pliego:hover::before{right:100%}
+  .tirada.con-js .pliego:has(~ .pliego[aria-current]):hover::before{left:100%}
+}
+/* Con menos movimiento, el pliego señalado no se mueve: toma la tinta del de arriba (la placa
+   sin trama), sin su corrimiento magenta. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
+  .tirada.con-js .pliego:not([aria-current]):hover{--tinta:var(--ink); --trama:transparent; --sello:var(--ink)}
+  .tirada.con-js .pliego:not([aria-current]):hover :is(.pliego-fechador, .pliego-tipo){
+    border-color:var(--sello); outline-color:var(--sello)}
 }
 
 /* El colofón: el final de la tirada. */
