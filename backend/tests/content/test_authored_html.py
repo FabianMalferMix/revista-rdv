@@ -3,6 +3,8 @@
 Un cuerpo escrito sin pasar por `save()` (con `update()`, loaddata o una migración de datos) no
 mete en la ficha ni scripts ni atributos de htmx: el filtro `authored_html` lo depura al pintarlo,
 y su contenedor lleva `hx-disable`. Ninguna plantilla usa `|safe`: ese filtro es el único camino.
+Lo que se saca de un cuerpo como texto, como la frase de la tarjeta de un texto en la portada,
+se escapa al pintarlo.
 """
 
 import re
@@ -56,6 +58,21 @@ def test_a_page_body_written_without_save_is_cleaned_on_the_page(client):
     page = Page.objects.create(slug="aviso", title="Aviso", body="<p>x</p>", status="published")
     Page.objects.filter(pk=page.pk).update(body=HOSTILE)
     _assert_clean(_body(client.get(reverse("content:page_detail", args=["aviso"]))))
+
+
+@pytest.mark.django_db
+def test_the_quote_a_card_takes_from_a_body_reaches_the_home_escaped(client):
+    """La tarjeta de un texto sin imagen lleva una frase sacada de su cuerpo, y al leerla se
+    deshacen las entidades: el `&lt;script&gt;` que el editor guardó como texto vuelve a ser
+    `<script>`. La frase llega a la portada escapada otra vez; si no, lo que escribió una persona
+    sería código en la página que abre todo el que llega al sitio."""
+    body = "<p>&lt;script&gt;alert(1)&lt;/script&gt; y sigue el texto</p>"
+    publish(Article.objects.create(slug="frase", title="Frase", body=body))
+    page = client.get(reverse("site:home")).content.decode()
+    quote = BeautifulSoup(page, "html.parser").select_one(".home-obra .tarjeta-cita")
+    assert quote.get_text() == "<script>alert(1)</script> y sigue el texto"  # control
+    assert "<script>alert(1)</script>" not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; y sigue el texto" in page
 
 
 def test_no_template_marks_text_as_safe_by_hand():

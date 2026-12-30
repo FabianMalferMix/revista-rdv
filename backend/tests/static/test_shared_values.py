@@ -11,7 +11,7 @@ import re
 import pytest
 from django.conf import settings
 
-from apps.media.templatetags.images import GRIDS, SIZES, Grid, sizes
+from apps.media.templatetags.images import GRIDS, SIZES, TAPA_EN_TARJETA, Grid, sizes
 from config.breakpoints import (
     CARRIL_WIDE,
     CUTS,
@@ -281,23 +281,89 @@ def test_the_thumbnail_of_a_row_grows_where_its_list_puts_the_row_in_columns():
     assert {css.sizes_at(sizes("miniatura-fila"), v) for v in range(since, 3000, 7)} == {large}
 
 
-def test_beside_the_poems_the_list_of_texts_keeps_its_small_thumbnails():
-    """En la portada, desde que los poemas y los textos van lado a lado, cada lista tiene media
-    obra tras el hueco y en ningún ancho llega a FILAS_WIDE: la miniatura de un texto se queda
-    pequeña (`miniatura-obra`). Por debajo, la lista llena el carril y es la de cualquier fila."""
-    obra = css.rule((f"@media {from_cut(OBRA_WIDE)}",), ".home-obra-columnas:has(> :nth-child(2))")
-    assert FIXED.fullmatch(obra["grid-template-columns"]).group(1) == "2"
-    small = _px(css.rule((), ".fila-miniatura")["width"])
-    for viewport in range(OBRA_WIDE, 3000):
-        wide = WIDE_FROM_CARRIL if viewport >= CARRIL_WIDE else WIDE
-        half = (lane_px(viewport, wide) - css.length_at(obra["column-gap"], viewport)) / 2
-        assert half < FILAS_WIDE, f"a {viewport} px, la lista de textos mide {half:.1f}"
-        assert css.sizes_at(sizes("miniatura-obra"), viewport) == small, viewport
-    below_obra = [
-        css.sizes_at(sizes(slot), OBRA_WIDE - 1) for slot in ("miniatura-obra", "miniatura-fila")
-    ]
-    # Control: antes del corte, la lista llena un carril de FILAS_WIDE o más, y la miniatura crece.
-    assert below_obra[0] == below_obra[1] > small
+def _sheet_at(selector, viewport):
+    """Lo que la hoja declara para `selector` en una ventana de ese ancho: la regla de todos los
+    anchos y, encima, las de cada `@media (min-width)` que ya rige, en el orden de la hoja."""
+    found = []
+    for rule in css.rules():
+        if selector not in rule.selectors:
+            continue
+        if not rule.context:
+            since = 0
+        elif len(rule.context) == 1 and (cut := MIN_WIDTH.fullmatch(rule.context[0])):
+            since = int(cut.group(1))
+        else:
+            continue
+        if viewport >= since:
+            found.append(rule)
+    declared = {}
+    for rule in sorted(found, key=lambda rule: rule.position):
+        for declaration in rule.declarations:
+            if declaration.name == "gap":
+                declared["column-gap"] = css.resolve(declaration.value).split()[-1]
+            declared[declaration.name] = declaration.value
+    return declared
+
+
+def _lane_at(viewport):
+    return lane_px(viewport, WIDE_FROM_CARRIL if viewport >= CARRIL_WIDE else WIDE)
+
+
+def test_the_cards_of_the_plana_ask_for_their_column():
+    """La imagen de una tarjeta de la plana de textos mide su columna: el carril en el teléfono
+    y, desde que la plana va de a dos, la mitad tras el hueco. `sizes` no puede leer la hoja y
+    lo repite (`tarjeta-plana`): en cada ancho de ventana pide lo que mide la columna de la hoja
+    en el carril de la obra."""
+    counts = set()
+    for viewport in range(320, 3000):
+        plana = _sheet_at(".plana", viewport)
+        columns = plana["grid-template-columns"]
+        count = int(FIXED.fullmatch(columns).group(1)) if FIXED.fullmatch(columns) else 1
+        column = (_lane_at(viewport) - (count - 1) * _px(plana["column-gap"])) / count
+        assert css.sizes_at(sizes("tarjeta-plana"), viewport) == pytest.approx(column), viewport
+        counts.add(count)
+    # Control: se miran la plana de una columna y la de dos.
+    assert counts == {1, 2}
+
+
+def test_the_card_that_opens_the_plana_asks_for_its_part_of_the_lane():
+    """La tarjeta que abre la plana va a lo ancho: su imagen mide el carril y, desde que va al
+    lado de su texto, su columna de la rejilla de la tarjeta, tras el hueco (`tarjeta-abre`)."""
+    beside = set()
+    for viewport in range(320, 3000):
+        card = _sheet_at(".tarjeta--abre", viewport)
+        lane_width = _lane_at(viewport)
+        if card.get("display") == "grid":
+            image = _sheet_at(".tarjeta--abre > .tarjeta-imagen", viewport)
+            first = int(image["grid-column"]) - 1
+            fractions = [
+                float(f)
+                for f in re.findall(r"minmax\(0, ([\d.]+)fr\)", card["grid-template-columns"])
+            ]
+            width = (lane_width - _px(card["column-gap"])) * fractions[first] / sum(fractions)
+            beside.add(viewport)
+        else:
+            width = lane_width
+        assert css.sizes_at(sizes("tarjeta-abre"), viewport) == pytest.approx(width), viewport
+    # Control: va al lado de su texto desde OBRA_WIDE, y no antes.
+    assert min(beside) == OBRA_WIDE
+
+
+def test_the_cover_in_a_card_asks_for_its_part_of_the_card():
+    """Sin imagen, la tarjeta lleva la tapa de la obra que reseña, que mide una parte de la
+    tarjeta (`width` en porcentaje, en la hoja). `TAPA_EN_TARJETA` la repite, y cada
+    `tapa-<imagen>` pide esa parte de lo que pide la imagen de su tarjeta."""
+    width = css.rule((), ".tarjeta-imagen--tapa img")["width"]
+    assert float(width.removesuffix("%")) / 100 == pytest.approx(TAPA_EN_TARJETA)
+    cards = {slot for slot in SIZES if slot.startswith("tarjeta-")}
+    assert {slot for slot in SIZES if slot.startswith("tapa-tarjeta-")} == {
+        f"tapa-{slot}" for slot in cards
+    }
+    for slot in cards:
+        for viewport in (390, 720, 951, 1366, CARRIL_WIDE, 2560):
+            assert css.sizes_at(sizes(f"tapa-{slot}"), viewport) == pytest.approx(
+                TAPA_EN_TARJETA * css.sizes_at(sizes(slot), viewport)
+            ), (slot, viewport)
 
 
 def test_the_years_of_the_trajectory_go_beside_their_rows_where_the_rows_fit_in_columns():
@@ -349,17 +415,20 @@ def test_the_years_of_the_trajectory_go_beside_their_rows_where_the_rows_fit_in_
         # cada lado: Chrome pinta la imagen 2 px más estrecha que la columna, que es lo que pide.
         ("tapa-catalogo", 10, 1200, 253 + 2),
         ("tapa-editorial", 2, 951, 239.33 + 2),
-        # Una fila, antes y después de que su lista la ponga en columnas; en la portada, también
-        # al lado de los poemas.
+        # Una fila, antes y después de que su lista la ponga en columnas.
         ("miniatura-fila", None, 720, 56),
         ("miniatura-fila", None, 800, 72),
-        ("miniatura-obra", None, 860, 72),
-        ("miniatura-obra", None, 951, 56),
+        # Las tarjetas de la plana de textos de la portada: la que abre, al lado de su texto a
+        # 951 px y a lo ancho a 720; las demás, de a dos a 720 y a 951.
+        ("tarjeta-abre", None, 720, 662.39),
+        ("tarjeta-abre", None, 951, 487.02),
+        ("tarjeta-plana", None, 720, 311.2),
+        ("tarjeta-plana", None, 951, 417.45),
     ],
 )
 def test_each_image_of_a_grid_asks_for_what_chrome_paints(slot, pieces, viewport, painted):
-    """Lo que pide cada imagen de una rejilla o de una fila, contra lo que pintó Chrome en las
-    páginas de desarrollo, con tantas piezas, a ese ancho."""
+    """Lo que pide cada imagen de una rejilla, de una fila o de una tarjeta, contra lo que pintó
+    Chrome en las páginas de desarrollo, con tantas piezas, a ese ancho."""
     assert css.sizes_at(sizes(slot, pieces), viewport) == pytest.approx(painted, abs=0.05)
 
 

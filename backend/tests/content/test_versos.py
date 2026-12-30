@@ -1,14 +1,15 @@
 """Los filtros de los versos (apps/content/templatetags/versos.py): `versos` compone el poema
 verso a verso y por estrofas, escapando cada línea; `primeros_versos` y `primer_verso` citan su
-comienzo; `adelanto`, el de la portada, cita versos enteros y corta la prosa, y `primera_pausa`
-corta el manifiesto en su primera pausa.
+comienzo; `opening_verses`, el de la cuartilla de un poema, cita sus primeros versos tal como
+están escritos y corta la prosa, y `primera_pausa` corta el manifiesto en su primera pausa.
 """
 
 import pytest
 from django.utils.safestring import SafeString
 
 from apps.content.templatetags.versos import (
-    adelanto,
+    CUARTILLA_LETTERS,
+    opening_verses,
     primer_verso,
     primera_pausa,
     primeros_versos,
@@ -77,28 +78,45 @@ def test_primer_verso():
     assert primer_verso(None) == ""
 
 
-def test_el_adelanto_de_la_portada_cita_tres_versos_corrientes_enteros():
-    assert adelanto("Llueve sobre el patio\ny nadie\nlo escucha\ncuarto") == [
-        "Llueve sobre el patio",
-        "y nadie",
-        "lo escucha",
-    ]
+def test_la_cuartilla_cita_hasta_cinco_versos_con_su_sangria_y_sus_estrofas():
+    """La cuartilla de un poema enseña sus primeros versos como están escritos: con la sangría
+    y el salto entre estrofas, que `versos` compone. Una estrofa puede quedar a medias: lo que
+    cuenta son los primeros cinco versos, no las estrofas enteras."""
+    cuerpo = "\nUno\ndos\n\n\n    tres\n    cuatro\n    cinco\n    seis\n\nsiete"
+    assert opening_verses(cuerpo) == "Uno\ndos\n\n    tres\n    cuatro\n    cinco"
+    # Control: un poema más corto que la cuartilla se cita entero.
+    assert opening_verses("Uno\n\n  dos") == "Uno\n\n  dos"
 
 
-def test_el_adelanto_corta_los_versos_larguisimos_y_la_prosa():
-    """Un poema en prosa abre con un párrafo: la portada cita su arranque, cortado en una
-    palabra, y no tres párrafos enteros."""
+def test_la_cuartilla_corta_la_prosa_en_una_palabra():
+    """Un poema en prosa es un solo verso largo: la cuartilla cita su arranque, cortado en una
+    palabra y con puntos suspensivos, y no llena la portada con un párrafo."""
     prosa = "En el patio de la casa había un limonero " * 20
-    citado = adelanto(prosa)
-    assert len(citado) == 1 and citado[0].endswith("…")
-    assert len(citado[0]) <= 162 and not citado[0][:-1].endswith(" ")
-    assert prosa.startswith(citado[0][:-1]), "no cortó en una palabra"
+    citado = opening_verses(prosa)
+    assert "\n" not in citado and citado.endswith("…")
+    assert len(citado) <= CUARTILLA_LETTERS + 1 and not citado[:-1].endswith(" ")
+    assert prosa.startswith(citado[:-1]), "no cortó en una palabra"
 
 
-def test_el_adelanto_no_cita_un_resto_diminuto():
+def test_la_cuartilla_corta_el_verso_que_no_cabe_y_le_deja_su_sangria():
+    """Tras un verso largo, el que no cabe entero en las letras que quedan se corta en una
+    palabra, con la sangría que tenía."""
+    citado = opening_verses("a" * 100 + "\n    " + "palabra " * 10)
+    primero, segundo = citado.split("\n")
+    assert primero == "a" * 100
+    assert segundo == "    " + " ".join(["palabra"] * 6) + "…"
+
+
+def test_la_cuartilla_no_cita_un_resto_diminuto():
     """Si tras dos versos quedan menos de cuarenta letras, el tercero no se cita a medias."""
     cuerpo = "a" * 70 + "\n" + "b" * 60 + "\n" + "c " * 50
-    assert adelanto(cuerpo) == ["a" * 70, "b" * 60]
+    assert opening_verses(cuerpo) == "a" * 70 + "\n" + "b" * 60
+
+
+@pytest.mark.parametrize("cuerpo", ["", "   \n\n", None])
+def test_un_poema_sin_texto_no_tiene_nada_que_citar(cuerpo):
+    """Sin versos, la cuartilla no lleva hoja (la plantilla lo decide por la cita vacía)."""
+    assert opening_verses(cuerpo) == ""
 
 
 LARGA = " ".join(f"palabra{n}" for n in range(1, 41)) + "."

@@ -654,9 +654,11 @@ def _profile(featured_poem):
 
 def _work(members, guest):
     """Catorce textos y catorce poemas, para que los índices tengan dos páginas. Todos los textos
-    llevan sección, etiqueta y un cuerpo con cita, código y figura. El primero de cada uno, con
-    todo lo demás que puede llevar: título largo y colección; el texto, imagen con pie y obras
-    reseñadas con y sin tapa; el poema, epígrafe."""
+    llevan sección, etiqueta, extracto y un cuerpo con cita, código y figura. El primero de cada
+    uno, con todo lo demás que puede llevar: título largo y colección; el texto, imagen con pie y
+    obras reseñadas con y sin tapa; el poema, epígrafe. Los tres últimos textos, los de la
+    portada, llevan arriba de su tarjeta su imagen, la tapa de la obra que reseñan y la frase de
+    su extracto."""
     section = Section.objects.create(slug="resenas", name="Reseñas", description="Lecturas.")
     tag = Tag.objects.create(slug="poesia-chilena", name="poesía chilena")
     publisher = Publisher.objects.create(
@@ -709,6 +711,7 @@ def _work(members, guest):
         poems.append(poem)
     articles[0].authors.add(members[1])
     articles[0].reviewed_works.add(*reviewed)
+    articles[12].reviewed_works.add(reviewed[0])
     collection = Collection.objects.create(
         slug="antologia",
         title="Antología",

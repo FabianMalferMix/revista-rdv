@@ -5,7 +5,7 @@ constructores traen los datos y los indicadores, y los textos los escribe la pla
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Prefetch
 from django.utils import timezone
 
 from apps.agenda.models import Event, EventPhoto
@@ -163,20 +163,39 @@ def next_event():
     return Event.objects.upcoming().first()
 
 
+# La obra: tres poemas, una fila de cuartillas, y tres textos, el que abre la plana y una fila de
+# dos tarjetas.
+OBRA_POEMAS = 3
+OBRA_TEXTOS = 3
+
+
 @dataclass(frozen=True)
 class Obra:
-    """La obra: los últimos poemas, con sus primeros versos, y los últimos textos. El archivo de
-    cada uno vive en su índice."""
+    """La obra: los últimos poemas, en cuartillas, y los últimos textos, en tarjetas. La plana de
+    los textos abre con el último que tiene imagen, a lo ancho; los demás siguen por fecha. El
+    archivo de cada uno vive en su índice."""
 
     poemas: list[Poem]
-    articles: QuerySet
+    articles: list[Article]
 
 
 def build_obra():
     return Obra(
-        poemas=list(Poem.objects.published().for_listings().for_row()[:3]),
-        articles=Article.objects.published().for_listings().for_row()[:3],
+        poemas=list(Poem.objects.published().for_listings().for_card()[:OBRA_POEMAS]),
+        articles=_lead_first(
+            list(Article.objects.published().for_listings().for_card()[:OBRA_TEXTOS])
+        ),
     )
+
+
+def _lead_first(articles):
+    """Los textos con el primero que tiene imagen delante: abre la plana, y una tarjeta a lo
+    ancho se luce con una foto, no con una tapa ni con una cita. Sin ninguno con imagen, el
+    orden no cambia."""
+    lead = next((article for article in articles if article.cover_image_id), None)
+    if lead is None:
+        return articles
+    return [lead, *(article for article in articles if article is not lead)]
 
 
 @dataclass(frozen=True)

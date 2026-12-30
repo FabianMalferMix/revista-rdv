@@ -2,7 +2,7 @@
 
 Si la grabación de un poema publicado no está publicada, el HTML de la ficha (una página
 indexada) no lleva ni su enlace ni el del proveedor, y despublicar un registro lo retira de la
-ficha.
+ficha. Tampoco la anuncian la fila del índice de poemas ni la cuartilla de la portada.
 """
 
 import pytest
@@ -67,6 +67,18 @@ def test_la_tarjeta_del_listado_no_anuncia_registros_ineditos(client, publicado)
     _poema_con_registro(publicado=publicado)
     row = soup(client, reverse("content:poem_index")).select_one("li.fila--poema")
     marks = [mark.get_text(strip=True) for mark in row.select(".fila-marca")]
+    assert marks == (["♫ con registro"] if publicado else [])
+
+
+@pytest.mark.parametrize("publicado", [True, False])
+def test_la_cuartilla_de_la_portada_no_anuncia_registros_ineditos(client, publicado):
+    """En la portada, el pie de la cuartilla del poema dice «♫ con registro» si el registro está
+    publicado (el control), y nada si es inédito: quien busca la voz del colectivo encuentra los
+    poemas que se pueden escuchar, y la portada no anuncia lo que no se publicó."""
+    _poema_con_registro(publicado=publicado)
+    (cuartilla,) = soup(client, reverse("site:home")).select(".home-obra .cuartilla")
+    assert cuartilla.h3.get_text(strip=True) == "Umbral"
+    marks = [mark.get_text(strip=True) for mark in cuartilla.select(".fila-marca")]
     assert marks == (["♫ con registro"] if publicado else [])
 
 

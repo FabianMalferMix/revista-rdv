@@ -4,9 +4,11 @@
 // los títulos de sección (en las fichas, el dossier y la agenda), a 951 y a 390 px; lo que se
 // despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
-// cierre de la portada, de 320 a 1440 px; el filete de los títulos de sección de la portada que
-// llevan a su página, a 951 y a 390 px; el pliego de abajo de la tirada que se asoma al
-// señalarlo, a los mismos anchos; el paso de una página a otra (la hoja que pasa, el
+// cierre de la portada, de 320 a 1440 px; la obra de la portada (sus cuartillas, alineadas, y la
+// tarjeta que abre su plana), de 390 a 1366 px, y la frase más larga de una de sus tarjetas, que
+// cabe en su recuadro a cada ancho de 320 a 1600 px; el filete de los títulos de sección de la
+// portada que llevan a su página, a 951 y a 390 px; el pliego de abajo de la tirada que se
+// asoma al señalarlo, a los mismos anchos; el paso de una página a otra (la hoja que pasa, el
 // título que viaja y el fundido), a 951 y a 390 px, y las listas del panel, a 951 y a 1440 px.
 // Con los guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que
 // mide no se cumple, y también ante un error de página o de consola (salvo el aviso de `unload`
@@ -67,6 +69,9 @@ const WINDOWS = {
   // El primero en que los sellos del cierre de la portada van en una fila: donde menos sitio les
   // queda.
   900: { viewport: { width: 900, height: 900 } },
+  // El primero en que la plana y las cuartillas de la obra de la portada van de a dos: donde sus
+  // columnas son más angostas.
+  720: { viewport: { width: 720, height: 900 } },
 };
 // Lo que pide una imagen (`sizes`) vale si cae entre lo que mide su caja y lo que mide dibujada
 // (con object-fit puede desbordarla), con un 5 % y 2 px de margen. El navegador elige la copia más
@@ -536,6 +541,96 @@ function measureSeals() {
     spare: Math.round((room - used) * 10) / 10,
     control,
   };
+}
+
+// La obra de la portada: de cada cuartilla, dónde empieza (su fila), las cajas de su hoja, su
+// título, su firma y su pie, y lo que miden sus versos; de la tarjeta que abre la plana, la caja
+// de su imagen y la de su cuerpo. Antes de medir, la primera hoja suma un verso: así los versos
+// de una fila no miden lo mismo, y que sus títulos empiecen a la misma altura es cosa de la
+// rejilla.
+function measureObra() {
+  const cuartillas = [...document.querySelectorAll('.home-obra .cuartillas > .cuartilla')];
+  const opening = document.querySelector('.home-obra .plana > .tarjeta--abre');
+  const stanza = document.querySelector('.home-obra .cuartilla-hoja .estrofa');
+  if (!cuartillas.length || !opening || !stanza) return null;
+  const verse = document.createElement('span');
+  verse.className = 'verso';
+  verse.textContent = 'un verso de más, para que esta hoja lleve más que las otras';
+  stanza.append(verse);
+  const box = (element) => {
+    if (!element) return null;
+    const { top, right, bottom, left } = element.getBoundingClientRect();
+    return { top, right, bottom, left };
+  };
+  const verses = (sheet) => {
+    const stanzas = sheet ? [...sheet.querySelectorAll('.estrofa')] : [];
+    if (!stanzas.length) return 0;
+    return stanzas.at(-1).getBoundingClientRect().bottom - stanzas[0].getBoundingClientRect().top;
+  };
+  return {
+    cuartillas: cuartillas.map((li) => ({
+      name: li.querySelector('.cuartilla-titulo').textContent.trim(),
+      row: li.getBoundingClientRect().top,
+      hoja: box(li.querySelector('.cuartilla-hoja')),
+      titulo: box(li.querySelector('.cuartilla-titulo')),
+      firma: box(li.querySelector('.cuartilla-firma')),
+      pie: box(li.querySelector('.cuartilla-pie')),
+      verses: verses(li.querySelector('.cuartilla-hoja')),
+    })),
+    image: box(opening.querySelector('.tarjeta-imagen')),
+    body: box(opening.querySelector('.tarjeta-cuerpo')),
+  };
+}
+
+// La frase más larga que puede llevar una tarjeta de texto sin imagen ni tapa (`card_quote`, en
+// apps/content/templatetags/tarjetas.py: hasta CARD_QUOTE_LETTERS letras, más los puntos
+// suspensivos del corte), en tres hechuras que parten sus renglones de maneras distintas: muchas
+// palabras cortas, palabras muy largas y una mezcla. test_tarjetas.py las mide contra esa
+// constante.
+const LONGEST_QUOTES = [
+  'Oda a los que llegan tarde a la lectura con el paraguas goteando y el abrigo abierto y la disculpa ya preparada en la boca, que se quedan de pie junto…',
+  'La desterritorialización contemporánea del lenguaje poético latinoamericano supone, inevitablemente, una reconfiguración epistemológica imprescindible…',
+  'Nadie nos dijo que la poesía también era esto: llegar temprano, acomodar las sillas, probar el micrófono y esperar a que alguien, cualquiera, venga al…',
+];
+
+// Pone arriba de cada tarjeta de la plana de la portada, en lugar de lo que lleve, el recuadro de
+// la frase de un texto sin imagen ni tapa, todavía sin frase. Con el DOM y no con HTML: la CSP no
+// deja pasar atributos style, y el recuadro toma su medida de la hoja de estilos. Devuelve cuántas
+// tarjetas tiene la plana.
+function quoteBoxes() {
+  const cards = [...document.querySelectorAll('.home-obra .plana > .tarjeta')];
+  for (const card of cards) {
+    const box = card.querySelector('.tarjeta-imagen');
+    const quote = document.createElement('p');
+    quote.className = 'tarjeta-cita';
+    box.className = 'tarjeta-imagen tarjeta-imagen--cita';
+    box.replaceChildren(quote);
+  }
+  return cards.length;
+}
+
+// Lo que le sobra a cada recuadro de frase de la plana con cada frase de `quotes`, con la letra
+// que le toca a su ancho: a lo alto, entre su relleno y la frase (`high`), y a lo ancho, entre la
+// frase y lo que dibuja (`wide`), que una palabra más larga que el renglón desborda. Negativo, la
+// frase no cabe, y el recuadro, que no crece con ella, la corta.
+function quoteSpare(quotes) {
+  const boxes = [...document.querySelectorAll('.home-obra .plana .tarjeta-imagen--cita')];
+  return boxes.flatMap((box, card) => {
+    const quote = box.querySelector('.tarjeta-cita');
+    const style = getComputedStyle(box);
+    const room = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    return quotes.map((text, index) => {
+      quote.textContent = text;
+      return {
+        card,
+        index,
+        box: Math.round(box.getBoundingClientRect().width),
+        size: getComputedStyle(quote).fontSize,
+        high: Math.round((room - quote.getBoundingClientRect().height) * 10) / 10,
+        wide: quote.clientWidth - quote.scrollWidth,
+      };
+    });
+  });
 }
 
 // El paso de una página a otra (estados.css, «Entre páginas»), detenido en su primer cuadro: la
@@ -2234,6 +2329,111 @@ const CHECKS = [
     },
   },
   {
+    name: 'En la obra de la portada, las cuartillas de una fila alinean su hoja, su título, su firma y su pie, y la tarjeta que abre la plana va al lado de su imagen desde 900 px',
+    widths: [390, 720, 951, 1366],
+    async run({ page }, width) {
+      // De a una en el teléfono, de a dos desde 720 px y de a tres desde 900 (PHONE y OBRA_WIDE,
+      // en config/breakpoints.py), donde la tarjeta que abre la plana pasa al lado de su imagen.
+      const [perRow, beside] = { 390: [1, false], 720: [2, false], 951: [3, true], 1366: [3, true] }[width];
+      await visit(page, '/');
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const obra = await page.evaluate(measureObra);
+      expect(
+        obra,
+        '/: la obra de la portada no tiene cuartillas con versos o no tiene la tarjeta que abre su plana: en site/home.html, la primera tarjeta de «.plana» va con abre=True'
+      );
+      const rows = [];
+      for (const sheet of obra.cuartillas) {
+        const row = rows.find((other) => Math.abs(other[0].row - sheet.row) < 1);
+        if (row) row.push(sheet);
+        else rows.push([sheet]);
+      }
+      const names = (row) => row.map((sheet) => `«${sheet.name}»`).join(', ');
+      expect(
+        rows[0].length === perRow,
+        `${width} px: van ${rows[0].length} cuartillas en la primera fila (${names(rows[0])}) y se esperan ${perRow}: revisa las columnas de «.cuartillas» en componentes.css`
+      );
+      for (const sheet of obra.cuartillas) {
+        expect(
+          !sheet.hoja || sheet.hoja.bottom <= sheet.titulo.top + 0.5,
+          `${width} px: la hoja de «${sheet.name}» no va sobre su título: en componentes.css, «.cuartilla-hoja» sube con order y, en la rejilla, va en su primera fila`
+        );
+      }
+      if (perRow > 1) {
+        // Control: los versos de la primera fila no miden lo mismo, así que alinearla tiene mérito.
+        const verses = rows[0].map((sheet) => sheet.verses);
+        expect(
+          Math.max(...verses) - Math.min(...verses) > 1,
+          `${width} px: los versos de ${names(rows[0])} miden lo mismo aun con un verso de más en la primera: no hay desnivel que alinear`
+        );
+        const parts = { hoja: 'sus hojas', titulo: 'sus títulos', firma: 'sus firmas', pie: 'sus pies' };
+        for (const row of rows.filter((other) => other.length > 1)) {
+          for (const [part, label] of Object.entries(parts)) {
+            const tops = row.map((sheet) => sheet[part]?.top).filter((top) => top !== undefined);
+            expect(
+              Math.max(...tops) - Math.min(...tops) <= 0.5,
+              `${width} px: en la fila de ${names(row)}, ${label} empiezan a alturas distintas (${tops.map((top) => top.toFixed(1)).join(', ')} px): en componentes.css, cada parte de «.cuartilla» va en su fila de la rejilla que comparten (subgrid), con el mismo row-gap que «.cuartillas»`
+            );
+          }
+        }
+      }
+      const { image, body } = obra;
+      if (beside) {
+        expect(
+          image.right <= body.left + 0.5 && image.top < body.bottom && body.top < image.bottom,
+          `${width} px: la tarjeta que abre la plana no va al lado de su imagen (la imagen va de ${Math.round(image.left)} a ${Math.round(image.right)} px y el texto empieza en ${Math.round(body.left)}): revisa «.tarjeta--abre» desde 900 px en componentes.css`
+        );
+      } else {
+        expect(
+          image.bottom <= body.top + 0.5,
+          `${width} px: la tarjeta que abre la plana no lleva su imagen encima (la imagen acaba a ${Math.round(image.bottom)} px y el texto empieza a ${Math.round(body.top)}): bajo 900 px, «.tarjeta--abre» apila su imagen sobre su texto`
+        );
+      }
+    },
+  },
+  {
+    name: 'La frase más larga que puede llevar una tarjeta de la portada cabe entera en su recuadro, a cada ancho de ventana de 320 a 1600 px',
+    // Cada pasada barre su tramo de 2 en 2 px: la de 390, como un teléfono, de 320, el más
+    // angosto, a 718; la de 951, de 720, donde la plana pasa a dos columnas, a 1600, desde donde
+    // el carril no crece. La letra de la frase cambia con el ancho de su recuadro, así que un
+    // corte mal puesto se ve justo después de él.
+    widths: [390, 951],
+    async run({ page }, width) {
+      const [from, to] = width === 390 ? [320, 718] : [720, 1600];
+      const { height } = WINDOWS[width].viewport;
+      await visit(page, '/');
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const cards = await page.evaluate(quoteBoxes);
+      expect(cards >= 2, `/: la plana de la portada tiene ${cards} tarjetas, y con menos de dos no se mide la que la abre junto a otra`);
+      await page.setViewportSize({ width: from, height });
+      // Control: una frase ocho veces más larga no cabe en ningún recuadro, ni en el de la tarjeta
+      // que abre la plana a todo su ancho, y la medida lo ve.
+      const tooLong = Array(8).fill(LONGEST_QUOTES[0]).join(' ');
+      const control = await page.evaluate(quoteSpare, [tooLong]);
+      expect(control.every((spare) => spare.high < 0), `${from} px: una frase ocho veces más larga cabe en su recuadro: la medida no ve lo que no cabe`);
+      // De cada ancho y tarjeta en que no cabe, la frase a la que más le falta.
+      const cut = new Map();
+      for (let windowWidth = from; windowWidth <= to; windowWidth += 2) {
+        await page.setViewportSize({ width: windowWidth, height });
+        for (const spare of await page.evaluate(quoteSpare, LONGEST_QUOTES)) {
+          const lack = Math.max(-spare.high, -spare.wide);
+          const key = `${windowWidth} ${spare.card}`;
+          if (lack > 0.5 && !(cut.get(key)?.lack >= lack)) cut.set(key, { ...spare, windowWidth, lack });
+        }
+      }
+      const shown = [...cut.values()]
+        .slice(0, 4)
+        .map(
+          (spare) =>
+            `a ${spare.windowWidth} px, la tarjeta ${spare.card + 1} (recuadro de ${spare.box} px, letra de ${spare.size}) corta «${LONGEST_QUOTES[spare.index].slice(0, 24)}…» ${spare.lack} px a lo ${-spare.high === spare.lack ? 'alto' : 'ancho'}`
+        );
+      expect(
+        !cut.size,
+        `${shown.join('; ')}${cut.size > 4 ? `, y en ${cut.size - 4} anchos o tarjetas más` : ''}: en componentes.css, sube el ancho desde el que «.tarjeta-cita» pasa a esa letra (@container cita), o acorta CARD_QUOTE_LETTERS en apps/content/templatetags/tarjetas.py`
+      );
+    },
+  },
+  {
     name: 'Las palabras de los sellos del cierre de la portada van enteras, y la fila cabe en su caja',
     widths: [320, 390, 900, 951, 1440],
     async run({ page }) {
@@ -2531,6 +2731,25 @@ const CHECKS = [
       });
       expect(tarjeta, '/registros/: no hay una tarjeta con evento que medir');
       expect(JSON.stringify(tarjeta.at) === JSON.stringify(tarjeta.links), `/registros/: la tarjeta lleva a ${JSON.stringify(tarjeta.at)} y debía llevar a ${JSON.stringify(tarjeta.links)}`);
+      // En la obra de la portada, una tarjeta de texto con sección y firma, y una cuartilla con
+      // firma: la sección y la firma llevan a lo suyo; la imagen (o lo que vaya en su lugar), los
+      // versos y el pie, que no son enlaces, al texto o al poema.
+      await visit(page, '/');
+      const texto = await landings('.home-obra .tarjeta:has(.kicker a):has(.tarjeta-firma a)', {
+        sección: '.kicker a',
+        firma: '.tarjeta-firma a',
+        imagen: '.tarjeta-imagen',
+        pie: '.tarjeta-pie',
+      });
+      expect(texto, '/: no hay en la obra una tarjeta de texto con sección y firma que medir');
+      expect(JSON.stringify(texto.at) === JSON.stringify(texto.links), `/: la tarjeta de texto lleva a ${JSON.stringify(texto.at)} y debía llevar a ${JSON.stringify(texto.links)}`);
+      const poema = await landings('.home-obra .cuartilla:has(.cuartilla-firma a)', {
+        versos: '.cuartilla-hoja',
+        firma: '.cuartilla-firma a',
+        pie: '.cuartilla-pie',
+      });
+      expect(poema, '/: no hay en la obra una cuartilla con firma que medir');
+      expect(JSON.stringify(poema.at) === JSON.stringify(poema.links), `/: la cuartilla lleva a ${JSON.stringify(poema.at)} y debía llevar a ${JSON.stringify(poema.links)}`);
     },
   },
   {

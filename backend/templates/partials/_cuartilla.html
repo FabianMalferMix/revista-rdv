@@ -1,0 +1,22 @@
+{% load joined personas piece_title versos %}
+{% comment %}
+   Cuartilla de un poema: sus primeros versos en una hoja blanca (`opening_verses`, hasta cinco y
+   con sus estrofas), y debajo el título, quién firma y el pie (si tiene registro y la fecha). Los
+   versos no son decoración: son lo que se lee del poema sin abrirlo. En el DOM van después del
+   título, que es lo que lee primero un lector de pantalla, y suben con `order`. Toda la
+   cuartilla es el enlace del título (su ::after la cubre); las firmas quedan por encima y siguen
+   siendo enlaces propios. El título lleva `data-titulo-viaja`: al pulsarlo, viaja hasta ser el
+   de la página que abre (static/js/transitions.js).
+
+   Parámetros (se incluye con `only`):
+     p              el poema (obligatorio), de `published().for_card()`: trae las firmas con
+                    su ficha, el libro y el registro del que avisa el pie
+     nivel          el nivel de su título: 2 si no se da, bajo el h1 de la página; 3 bajo el
+                    título h2 de una sección
+{% endcomment %}
+<li class="cuartilla">
+  {% firstof nivel 2 as nivel %}<h{{ nivel }} class="cuartilla-titulo"><a class="enlace-total" href="{{ p.get_absolute_url }}" data-titulo-viaja>{% piece_title p %}</a></h{{ nivel }}>
+  {% with citados=p.body|opening_verses %}{% if citados %}<div class="cuartilla-hoja">{{ citados|versos }}</div>{% endif %}{% endwith %}
+  {% with firmas=p.bylines %}{% if firmas %}<p class="cuartilla-firma">{% people_names firmas %}</p>{% endif %}{% endwith %}
+  <p class="meta cuartilla-pie">{% joined %}{% if p.published_recording %}<span class="fila-marca">♫ con registro</span>{% endif %}{% part %}{% if p.published_at %}<time datetime="{{ p.published_at|date:'Y-m-d' }}">{{ p.published_at|date:"j M Y" }}</time>{% endif %}{% endjoined %}</p>
+</li>

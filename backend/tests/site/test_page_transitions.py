@@ -84,10 +84,10 @@ def test_the_neighbours_of_a_reading_say_which_comes_before_and_after(client):
 @pytest.mark.django_db
 def test_a_piece_title_in_a_list_is_marked_to_travel(client):
     """El título de una pieza lleva `data-titulo-viaja` en las listas desde las que viaja hasta
-    ser el de su página: los índices de poemas y de textos, el índice de un libro y los
-    resultados de la búsqueda. Lo demás no lo lleva, aunque vaya en la misma fila o en la misma
-    lista: la firma, que lleva a una persona, y el resultado que no es una pieza, como un
-    registro, cuya página no tiene un título adonde llegar."""
+    ser el de su página: los índices de poemas y de textos, la obra de la portada, el índice de
+    un libro y los resultados de la búsqueda. Lo demás no lo lleva, aunque vaya en la misma fila
+    o en la misma lista: la firma, que lleva a una persona, y el resultado que no es una pieza,
+    como un registro, cuya página no tiene un título adonde llegar."""
     author = Contributor.objects.create(slug="autora", display_name="La Autora", is_member=True)
     poem = make_published_poem(slug="marea-alta", title="Marea alta")
     PoemContributor.objects.create(poem=poem, contributor=author)
@@ -105,6 +105,9 @@ def test_a_piece_title_in_a_list_is_marked_to_travel(client):
     poems = links(reverse("content:poem_index"), ".fila a")
     assert poems[poem.get_absolute_url()] and not poems[author.get_absolute_url()]
     assert links(reverse("content:text_archive"), ".fila-titulo a")[article.get_absolute_url()]
+    obra = links(reverse("site:home"), ".home-obra a")
+    assert obra[poem.get_absolute_url()] and obra[article.get_absolute_url()]
+    assert not obra[author.get_absolute_url()]
     assert links(book.publication.get_absolute_url(), ".libro a")[in_book.get_absolute_url()]
     found = links(f"{reverse('site:search')}?q=marea", ".search-list a")
     assert found[poem.get_absolute_url()] and found[article.get_absolute_url()]

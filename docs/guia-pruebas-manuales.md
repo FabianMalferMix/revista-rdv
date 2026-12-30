@@ -89,13 +89,13 @@ no una plantilla vacía.
       el manifiesto grande, en azul con grano, a la izquierda, y a la derecha un círculo de
       puntos magenta con el sello encima. El manifiesto termina en su primera pausa («…donde
       no suelen llegar.»), no a media frase. Después, la tirada de registros («Registros»); la
-      obra (poemas con hasta tres de sus primeros versos —uno largo se corta con puntos
-      suspensivos— y textos); las integrantes («Las voces»), cinco a la vez y en relevo; las
+      obra, como una revista: los poemas en cuartillas y los textos en una plana (ver «La obra,
+      como una revista»); las integrantes («Las voces»), cinco a la vez y en relevo; las
       publicaciones en un estante; y un cierre «Para programadores y jurados» con la última
       actividad y «Actualizado el …». **Sin cifras ni listas de prensa o de aliados**: los
       quitó el dueño del sitio y están en el dossier; el cierre solo lleva sus puertas, los
-      sellos de «Prensa y gestión». (Cambió con el rediseño UX, pasos 19 y 20, y con la
-      portada como obra, D18.)
+      sellos de «Prensa y gestión». (Cambió con el rediseño UX, pasos 19 y 20, con la
+      portada como obra, D18, y con la obra como una revista, D49.)
 - [x] **La tirada de registros**, en la portada. Bajo la hoja, «Registros», que lleva a todos
       los registros como los demás títulos de sección (ver «Los títulos de sección de la
       portada»). Cada registro con la casilla «Destacado» marcada en el panel es un pliego,
@@ -137,6 +137,21 @@ no una plantilla vacía.
       sus sellos pasan a la tinta del de arriba y su imagen se ve llena, sin la trama de puntos,
       pero sin la sombra magenta del título, que sigue siendo solo del de arriba. En el teléfono
       no pasa nada al tocarlo, salvo lo de siempre: tocar un pliego de abajo lo trae arriba.
+- [ ] **La obra, como una revista** (D49), en la portada, a 951 px y en el teléfono. Bajo
+      «Poemas», tres cuartillas: cada una, una hoja blanca con sombra y los primeros versos del
+      poema (hasta cinco, con sus estrofas y su sangría), y debajo el título, quién firma y la
+      fecha, con «♫ con registro» delante si el poema tiene un registro publicado. Un poema en
+      prosa se corta con puntos suspensivos. A 951 px van de a tres y sus títulos empiezan a la
+      misma altura aunque las hojas lleven distinto número de versos; en el teléfono, una bajo
+      otra. Bajo «Textos», la plana: la abre, a lo ancho, el último texto que tiene imagen; a
+      951 px, con la imagen a la izquierda y el texto al lado. Después, los demás de a dos (en
+      el teléfono, uno bajo otro). La imagen va a una tinta y toma sus colores al pasar el
+      puntero. Un texto sin imagen lleva arriba la tapa del libro que reseña o, sin ella, una
+      frase del propio texto, en azul y entre comillas, en un recuadro blanco: entera, sin
+      cortarse por abajo ni por los lados. Al pasar el puntero por una cuartilla o una tarjeta,
+      la sombra de su hoja, de su tapa o de su recuadro se vuelve magenta. Pulsar cualquier
+      parte de una tarjeta o de una cuartilla abre su página, salvo la sección y los nombres,
+      que llevan a lo suyo. Al final de cada una, «Todos los poemas →» y «Todos los textos →».
 - [x] **`/textos/`** — Archivo de textos, con paginación. Prueba `?page=2`: la cuenta dice
       «13–24 de …», o solo la posición («13 de 13 textos») si la página tiene una sola pieza.
       `?page=999`, `?page=0`, `?page=01` y `?page=x` dan la página **404**, no un 500.
