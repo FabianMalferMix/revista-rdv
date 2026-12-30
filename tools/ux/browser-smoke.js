@@ -6,8 +6,9 @@
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
 // cierre de la portada, de 320 a 1440 px; el filete de los títulos de sección de la portada que
 // llevan a su página, a 951 y a 390 px; el pliego de abajo de la tirada que se asoma al
-// señalarlo, a los mismos anchos; el paso de una página a otra (la hoja que pasa, el
-// título que viaja y el fundido), a 951 y a 390 px, y las listas del panel, a 951 y a 1440 px.
+// señalarlo, y la tirada con dos pasos seguidos, a los mismos anchos; el paso de una página a
+// otra (la hoja que pasa, el título que viaja y el fundido), a 951 y a 390 px, y las listas del
+// panel, a 951 y a 1440 px.
 // Con los guiones de backend/static/js/ ejecutándose de verdad. Una comprobación falla si lo que
 // mide no se cumple, y también ante un error de página o de consola (salvo el aviso de `unload`
 // del panel de Django, más abajo), un recurso propio que no carga o una petición a un tercero que
@@ -675,6 +676,106 @@ function watchTiradaSheet([i, ms]) {
       else done(frames);
     })();
   });
+}
+
+// Abre la portada con la tirada apilada a la vista, quieta, y el puntero fuera de ella. Al
+// montarse, la pila se acomoda con su transición (también el de arriba se corre): un punto medido
+// antes de que termine cae, después, en otro pliego.
+async function openTirada(page, width, reducedMotion) {
+  await page.emulateMedia({ reducedMotion });
+  await visit(page, '/');
+  const track = page.locator('[data-tirada].con-js .tirada-pista');
+  expect((await track.count()) === 1, `${width} px: / no tiene la tirada apilada: registros.js no la montó`);
+  await page.evaluate(() => document.fonts.ready);
+  await track.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.mouse.move(0, 0);
+  const still = await until(
+    () => track.evaluate((element) => [...element.querySelectorAll('.pliego')].every((sheet) => !sheet.getAnimations().length)),
+    3000
+  );
+  expect(still, `${width} px: la pila de la tirada sigue moviéndose 3 s después de abrir la portada, y así no se puede medir: revisa sus transiciones en componentes.css`);
+}
+
+// En la página: detiene lo que se mueve en la tirada (el reparto, las alturas que sostiene y las
+// transiciones de la hoja) y lo lleva `ms` más allá: lo que acaba de empezar, a `ms` de su
+// comienzo, y lo que ya llevaba un rato, `ms` más adelante. Así una comprobación ve la pila en un
+// instante exacto, sin depender de los cuadros que alcance a dibujar el navegador.
+function holdTirada(ms) {
+  const clock = (window.tiradaClock ??= new WeakMap());
+  for (const animation of document.querySelector('[data-tirada].con-js').getAnimations({ subtree: true })) {
+    const at = (clock.get(animation) ?? 0) + ms;
+    animation.pause();
+    animation.currentTime = at;
+    clock.set(animation, at);
+  }
+}
+
+// En la página: cada pliego de la tirada, con el borde izquierdo de su caja, su altura en la pila
+// (z-index), si es el de arriba y si lo mueve el guion (la marca del reparto).
+function tiradaPile() {
+  return [...document.querySelectorAll('[data-tirada].con-js .pliego')].map((sheet) => ({
+    left: sheet.getBoundingClientRect().left,
+    z: Number(getComputedStyle(sheet).zIndex),
+    current: sheet.hasAttribute('aria-current'),
+    dealt: sheet.classList.contains('pliego--repartiendo'),
+  }));
+}
+
+// En la página: con la tirada detenida (holdTirada) justo después de un paso, la recorre de 4 en
+// 4 ms hasta un poco después de que termine el reparto (`end`, lo que dura la animación más larga
+// del guion) y la termina: `play()` la repetiría desde el comienzo, porque ya pasó su final. De
+// cada instante, el borde izquierdo y la altura de cada pliego; de cada par que cambia de orden,
+// desde las alturas de antes del paso (`heights`), en cuántos puntos se tapan a la vista: donde
+// están los dos y uno de ellos es el de más arriba. En los demás puntos los tapa un tercero o no
+// se tocan, y el cambio no se ve.
+function sweepTirada(heights) {
+  const sheets = [...document.querySelectorAll('[data-tirada].con-js .pliego')];
+  const animations = document
+    .querySelector('[data-tirada].con-js')
+    .getAnimations({ subtree: true })
+    .map((animation) => [animation, window.tiradaClock.get(animation) ?? 0]);
+  const end = Math.max(
+    ...animations
+      .filter(([animation, from]) => from === 0 && !(animation instanceof CSSTransition))
+      .map(([animation]) => animation.effect.getComputedTiming().endTime)
+  );
+  const seen = (a, b) => {
+    const [boxA, boxB] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    let points = 0;
+    for (let x = Math.max(boxA.left, boxB.left, 0); x < Math.min(boxA.right, boxB.right, innerWidth); x += 6) {
+      for (let y = Math.max(boxA.top, boxB.top, 0); y < Math.min(boxA.bottom, boxB.bottom, innerHeight); y += 6) {
+        const stack = document.elementsFromPoint(x, y);
+        if (!stack.some((element) => a.contains(element)) || !stack.some((element) => b.contains(element))) continue;
+        const first = stack.map((element) => element.closest('.pliego')).find(Boolean);
+        if (first === a || first === b) points++;
+      }
+    }
+    return points;
+  };
+  const frames = [];
+  const flips = [];
+  let last = { z: heights };
+  for (let t = 0; t <= end + 40; t += 4) {
+    for (const [animation, from] of animations) {
+      animation.pause();
+      animation.currentTime = from + t;
+    }
+    const frame = {
+      t,
+      left: sheets.map((sheet) => sheet.getBoundingClientRect().left),
+      z: sheets.map((sheet) => Number(getComputedStyle(sheet).zIndex)),
+    };
+    for (let a = 0; a < sheets.length; a++) {
+      for (let b = a + 1; b < sheets.length; b++) {
+        if (Math.sign(last.z[a] - last.z[b]) === Math.sign(frame.z[a] - frame.z[b])) continue;
+        flips.push({ t, over: frame.z[a] > frame.z[b] ? a : b, under: frame.z[a] > frame.z[b] ? b : a, seen: seen(sheets[a], sheets[b]) });
+      }
+    }
+    frames.push(frame);
+    last = frame;
+  }
+  for (const [animation] of animations) animation.finish();
+  return { frames, flips, end };
 }
 
 // Pulsa un enlace como quien lee, con el dedo en el teléfono y con el puntero en la pantalla
@@ -1663,23 +1764,7 @@ const CHECKS = [
       const sheet = (i) => page.evaluate(tiradaSheet, i);
       const root = (name) =>
         page.evaluate((name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)), name);
-      // Abre la portada con la pila a la vista, quieta, y el puntero fuera de ella. Al montarse,
-      // la pila se acomoda con su transición (también el de arriba se corre): un punto medido
-      // antes de que termine cae, después, en otro pliego.
-      const open = async (reducedMotion) => {
-        await page.emulateMedia({ reducedMotion });
-        await visit(page, '/');
-        const track = page.locator('[data-tirada].con-js .tirada-pista');
-        expect((await track.count()) === 1, `${width} px: / no tiene la tirada apilada: registros.js no la montó`);
-        await page.evaluate(() => document.fonts.ready);
-        await track.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-        await page.mouse.move(0, 0);
-        const still = await until(
-          () => track.evaluate((element) => [...element.querySelectorAll('.pliego')].every((sheet) => !sheet.getAnimations().length)),
-          3000
-        );
-        expect(still, `${width} px: la pila de la tirada sigue moviéndose 3 s después de abrir la portada, y no hay dónde señalar un pliego: revisa sus transiciones en componentes.css`);
-      };
+      const open = (reducedMotion) => openTirada(page, width, reducedMotion);
       const pointAt = async (i, what) => {
         const point = await page.evaluate(tiradaStripPoint, i);
         expect(point, `${width} px: no se ve ${what} junto al de arriba, a media altura: la pila cambió y esta comprobación no sabe dónde señalarlo; revisa tiradaStripPoint en browser-smoke.js`);
@@ -1800,6 +1885,84 @@ const CHECKS = [
         inked.hovered && inked.shift === 0 && inked.tinta === top.tinta && inked.sobre !== top.sobre,
         `${width} px: con «reducir movimiento», señalado, el segundo pliego se corre ${inked.shift} px, lleva la tinta ${inked.tinta} (la del de arriba es ${top.tinta}) y el corrimiento ${inked.sobre}: debe quedarse quieto y tomar la tinta del de arriba, sin el magenta, que es solo del de arriba. Revisa sus reglas en «(prefers-reduced-motion:reduce)» de componentes.css`
       );
+    },
+  },
+  {
+    name: 'Con dos pasos seguidos en la tirada, el pliego que se estaba repartiendo sigue desde donde se ve hasta su lugar nuevo, sin saltos y sin pasar de golpe por encima de otro',
+    widths: [951, 390],
+    async run({ page }, width) {
+      // La segunda flecha llega a los 150 ms del primer reparto, cuando el pliego que sube aún
+      // sale por su lado bajo el de arriba, y a los 400, cuando ya subió y vuelve encima. El
+      // tiempo de la tirada se detiene en cada instante (holdTirada), así que la medida no
+      // depende de los cuadros que alcance a dibujar el navegador.
+      const SCRIPT = 'marcar() y repartir() en static/js/registros.js';
+      for (const gap of [150, 400]) {
+        const at = `${width} px, con la segunda flecha a los ${gap} ms`;
+        await openTirada(page, width, 'no-preference');
+        await page.locator('[data-tirada] .pliego').first().locator('.pliego-titulo a').focus();
+        await page.keyboard.press('ArrowRight');
+        await page.evaluate(holdTirada, gap);
+        const before = await page.evaluate(tiradaPile);
+        expect(
+          before[1].current && before[1].dealt,
+          `${at}: el segundo pliego no está arriba repartiéndose, así que esta comprobación no ve dos pasos seguidos: revisa REPARTO y ${SCRIPT}`
+        );
+        await page.keyboard.press('ArrowRight');
+        await page.evaluate(holdTirada, 0);
+        const { frames, flips, end } = await page.evaluate(sweepTirada, before.map((sheet) => sheet.z));
+        const settled = await until(
+          () => page.evaluate(() => [...document.querySelectorAll('[data-tirada].con-js .pliego')].every((sheet) => !sheet.getAnimations().length)),
+          3000
+        );
+        const after = await page.evaluate(tiradaPile);
+        expect(settled && after[2].current, `${at}: la tirada no queda quieta con el tercer pliego arriba: revisa ${SCRIPT}`);
+        // La marca se va con el aviso de que terminó el último movimiento del pliego, y Chrome
+        // puede dar el movimiento por terminado al consultarlo entre dos cuadros, con el aviso aún
+        // por llegar en el siguiente: se le da un momento.
+        await until(() => page.evaluate(() => !document.querySelector('[data-tirada].con-js .pliego--repartiendo')), 1000);
+        const marked = (await page.evaluate(tiradaPile)).findIndex((sheet) => sheet.dealt);
+        expect(
+          marked < 0,
+          `${at}: quieta la pila, el pliego ${marked + 1} sigue con la marca del reparto (pliego--repartiendo), que le quita sus transiciones de componentes.css: la marca se va al terminar su último movimiento (fly() y release() en static/js/registros.js)`
+        );
+
+        // Del pliego que se estaba repartiendo: lo que avanza en 4 ms, también al pulsar, no
+        // llega a la cuarta parte de su camino. Control: el camino es largo.
+        const path = Math.abs(after[1].left - before[1].left);
+        const lefts = [before[1].left, ...frames.map((frame) => frame.left[1])];
+        let jump = 0;
+        let when = 0;
+        for (let k = 1; k < lefts.length; k++) {
+          const step = Math.abs(lefts[k] - lefts[k - 1]);
+          if (step > jump) [jump, when] = [step, frames[k - 1].t];
+        }
+        expect(
+          path > width / 8,
+          `${at}: el pliego que se estaba repartiendo recorre ${Math.round(path)} px hasta su lugar nuevo, y para ver un salto esta comprobación necesita un camino de más de ${width / 8}: la pila cambió; revisa esta comprobación`
+        );
+        expect(
+          jump < path / 4,
+          `${at}: el pliego que se estaba repartiendo avanza ${Math.round(jump)} px de golpe ${when ? `a los ${when} ms` : 'al pulsar'}, en un camino de ${Math.round(path)}: salta. Debe seguir desde donde se ve: ${SCRIPT} leen su lugar antes de terminar el reparto a medias y lo animan desde ahí`
+        );
+
+        // Hasta que el reparto termina, ningún pliego pasa por encima de otro donde se tapan a la
+        // vista. Al terminar, cada uno toma la altura de su lugar, como tras un paso suelto.
+        const shown = flips.find((flip) => flip.t < end && flip.seen > 0);
+        expect(
+          !shown,
+          shown &&
+            `${at}: ${shown.t ? `a los ${shown.t} ms` : 'al pulsar'} el pliego ${shown.over + 1} pasa de golpe por encima del ${shown.under + 1}, y se ve en ${shown.seen} puntos. Cada pliego conserva la altura que tiene en la pila: ${SCRIPT} la leen antes de terminar el reparto a medias`
+        );
+        // El que se estaba repartiendo ya está en su lugar cuando sube el que se reparte: así, con
+        // los cuadros que dibuje el navegador, tampoco lo pisa al subir.
+        const rise = flips.find((flip) => flip.over === 2 && flip.under === 1 && flip.t < end);
+        expect(rise, `${at}: mientras se reparte, el tercer pliego no sube encima del segundo, así que esta comprobación no ve si lo pisa al subir: revisa ${SCRIPT}`);
+        const away = Math.abs(frames.find((frame) => frame.t === rise.t).left[1] - after[1].left);
+        expect(
+          away < 2,
+          `${at}: a los ${rise.t} ms sube el tercer pliego, y el segundo, que se estaba repartiendo, aún está a ${Math.round(away)} px de su lugar: debe llegar antes, para que el que sube no lo pise. Su vuelta dura una --dur-base (fly() en repartir(), static/js/registros.js)`
+        );
+      }
     },
   },
   {

@@ -104,6 +104,13 @@ guiones ejecutándose de verdad. Comprueba que:
   esquina por la que asoma bajo el de encima, el pulso de la mano no lo hace temblar, y al
   pulsarlo asomado no retrocede antes de salir. Con «reducir movimiento» no se mueve y toma la
   tinta del de arriba, sin su magenta. A 390, el puntero encima no lo mueve ni lo entinta;
+- a 951 y a 390 px, con dos pasos seguidos en la tirada (la segunda flecha a los 150 y a los
+  400 ms del primer reparto), el pliego que se estaba repartiendo sigue desde donde se ve hasta
+  su lugar nuevo: no avanza de golpe, tampoco al pulsar; hasta que termina el reparto, ningún
+  pliego pasa por encima de otro donde se tapan a la vista, y el que se estaba repartiendo llega
+  a su lugar antes de que suba el que se reparte. Al terminar, ninguno queda con la marca del
+  reparto. Mide con el tiempo de la tirada detenido en cada instante, no con los cuadros que
+  alcanza a dibujar el navegador;
 - en el estante, el libro elegido gira desde el lomo en 900 ms y los demás se deslizan en 800, con
   la curva de la tirada (`--ease-tirada`); elegir otro antes de que termine corta el cambio a
   medias, y la página no se mueve;

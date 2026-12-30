@@ -10,9 +10,9 @@
   // Lo común llega antes, en common.js; sin él, la tirada queda como está: la fila con imán.
   const { common } = window;
   if (!common) return;
-  // La curva es la de la hoja (--ease-tirada en tokens.css), que lee common.js: la comparte el
-  // estante.
-  const { canAnimate, onSwipe, mountAll, CURVA } = common;
+  // Las curvas y la duración de base son las de la hoja (tokens.css), que lee common.js: la del
+  // reparto (--ease-tirada) la comparte el estante.
+  const { canAnimate, onSwipe, mountAll, CURVA, SUAVE, DUR_BASE } = common;
   // El reparto dura un poco más que el acomodo de los demás (la transición de `translate` en
   // componentes.css; tests/site/test_tirada.py compara las dos): el que pasa arriba sale de la pila
   // por su lado y vuelve encima, como una carta que se reparte.
@@ -34,12 +34,38 @@
     const { signal } = escuchas;
     let actual = -1;
 
+    // Lo que mueve el guion (el reparto, y la vuelta del que se repartía cuando llegó otro paso)
+    // lleva la marca `pliego--repartiendo`: le quita las transiciones de `translate` y `rotate`
+    // de componentes.css, que le ganarían a la animación. `fly` pone la marca, le pasa a
+    // `keyframesFor` el estilo del pliego en su lugar (con la marca, sin transición que lo
+    // retrase) y anima lo que devuelve, con el tiempo y la curva de `timing`. La marca se va al
+    // terminar el último movimiento del pliego: el aviso de uno anterior, que llega un cuadro
+    // después, no se la quita al que sigue.
+    const inFlight = new Map();
+    function release(p) {
+      inFlight.delete(p);
+      p.classList.remove('pliego--repartiendo');
+    }
+    function fly(p, timing, keyframesFor) {
+      p.classList.add('pliego--repartiendo');
+      const animation = p.animate(keyframesFor(getComputedStyle(p)), timing);
+      inFlight.set(p, animation);
+      const onEnd = () => { if (inFlight.get(p) === animation) release(p); };
+      animation.addEventListener('finish', onEnd);
+      animation.addEventListener('cancel', onEnd);
+    }
+
     // El reparto. Cada pliego conserva su altura en la pila hasta el final, así nadie salta por
     // encima de otro mientras se cruzan; el que pasa arriba sale por su lado (por la derecha si
     // viene de los que siguen, por la izquierda si viene de los ya vistos), sube cuando ya no
     // pisa a nadie y vuelve encima: un nivel sobre el más alto de la pila, el que le da la hoja
-    // al de arriba. Los demás se acomodan con la transición de componentes.css.
-    function repartir(desde, hacia, antes) {
+    // al de arriba. Con pasos seguidos, ese nivel crece uno por paso sin salir de la pila, que es
+    // su propio contexto de apilado (componentes.css). Los demás se acomodan con la transición de
+    // componentes.css, y el que se repartía cuando llegó este paso va a su lugar nuevo desde
+    // donde se veía, en una --dur-base y con la curva de las transiciones del sitio (--ease):
+    // llega antes de que suba el que se reparte (a los 0,43 de su reparto), y así no pasa uno
+    // sobre otro mientras se tapan.
+    function repartir(desde, hacia, antes, flying) {
       const entra = pliegos[hacia];
       const lado = hacia > desde ? 1 : -1;
       const onTop = Math.max(...antes.map((a) => Number(a.z) || 0)) + 1;
@@ -48,18 +74,23 @@
           p.animate([{ zIndex: antes[j].z }, { zIndex: antes[j].z }], { duration: REPARTO });
         }
       });
-      entra.classList.add('pliego--repartiendo');
-      const fin = getComputedStyle(entra);
-      const afuera = `calc(${fin.translate.split(' ')[0]} ${lado > 0 ? '+' : '-'} 105%) -3%`;
-      const giro = `${lado * 7}deg`;
-      const animacion = entra.animate([
-        { translate: antes[hacia].translate, rotate: antes[hacia].rotate, zIndex: antes[hacia].z },
-        { translate: afuera, rotate: giro, zIndex: antes[hacia].z, offset: 0.42 },
-        { translate: afuera, rotate: giro, zIndex: onTop, offset: 0.43 },
-        { translate: fin.translate, rotate: fin.rotate, zIndex: onTop },
-      ], { duration: REPARTO, easing: CURVA });
-      animacion.addEventListener('finish', () => entra.classList.remove('pliego--repartiendo'));
-      animacion.addEventListener('cancel', () => entra.classList.remove('pliego--repartiendo'));
+      pliegos.forEach((p, j) => {
+        if (j === hacia || !flying.includes(p)) return;
+        fly(p, { duration: DUR_BASE, easing: SUAVE }, (place) => [
+          { translate: antes[j].translate, rotate: antes[j].rotate },
+          { translate: place.translate, rotate: place.rotate },
+        ]);
+      });
+      fly(entra, { duration: REPARTO, easing: CURVA }, (fin) => {
+        const afuera = `calc(${fin.translate.split(' ')[0]} ${lado > 0 ? '+' : '-'} 105%) -3%`;
+        const giro = `${lado * 7}deg`;
+        return [
+          { translate: antes[hacia].translate, rotate: antes[hacia].rotate, zIndex: antes[hacia].z },
+          { translate: afuera, rotate: giro, zIndex: antes[hacia].z, offset: 0.42 },
+          { translate: afuera, rotate: giro, zIndex: onTop, offset: 0.43 },
+          { translate: fin.translate, rotate: fin.rotate, zIndex: onTop },
+        ];
+      });
     }
 
     // El pliego de arriba: lo marca aria-current (de ahí cuelgan la pila y las tintas en
@@ -67,14 +98,18 @@
     function marcar(i, avisar) {
       if (i === actual) return;
       const previo = actual;
-      // Un reparto a medias se termina antes del siguiente: cada uno sale de donde quedó.
-      pliegos.forEach((p) => p.getAnimations().forEach((a) => { if (!(a instanceof CSSTransition)) a.finish(); }));
+      // Dónde se ve cada pliego antes de tocar nada (su posición, su giro y su altura en la
+      // pila), también el que el guion mueve a medias: desde ahí sigue cada uno. Después, lo que
+      // movía el guion se termina; las transiciones de componentes.css siguen su curso.
       const antes = pliegos.map((p) => { const e = getComputedStyle(p); return { translate: e.translate, rotate: e.rotate, z: e.zIndex }; });
+      const flying = [...inFlight.keys()];
+      pliegos.forEach((p) => p.getAnimations().forEach((a) => { if (!(a instanceof CSSTransition)) a.finish(); }));
       actual = i;
       pliegos.forEach((p, j) => (j === i ? p.setAttribute('aria-current', 'true') : p.removeAttribute('aria-current')));
       contactos.forEach((c, j) => (j === i ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current')));
       if (avisar) anuncio.textContent = `Registro ${i + 1} de ${n}: ${titulos[i]}`;
-      if (previo >= 0 && canAnimate()) repartir(previo, i, antes);
+      if (previo >= 0 && canAnimate()) repartir(previo, i, antes, flying);
+      else flying.forEach(release);
     }
     function ir(i, avisar = true) {
       marcar(Math.max(0, Math.min(n - 1, i)), avisar);

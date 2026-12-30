@@ -1107,10 +1107,13 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    izquierda. Se ven los cinco a la vez. Sin JavaScript queda la fila con imán de arriba, para
    que todos se alcancen. Las posiciones salen de los hermanos del de arriba (:has para los ya
    vistos); el guion solo mueve aria-current y anima el reparto. touch-action deja el gesto
-   horizontal al guion (deslizar pasa de registro) y el vertical a la página. */
+   horizontal al guion (deslizar pasa de registro) y el vertical a la página. La pila es su
+   propio contexto de apilado (isolation): el reparto sube al de arriba un nivel sobre el más
+   alto, y con pasos seguidos ese nivel crece uno por paso, sin salir de la pila ni pasar por
+   encima de la cabecera. */
 .tirada.con-js .tirada-carril{overflow:clip; scroll-snap-type:none}
 .tirada.con-js .tirada-pista{display:grid; width:auto; max-width:calc(var(--wide) + 2 * var(--borde)); margin-inline:auto;
-  padding:calc(var(--corte) + 18px) var(--borde) calc(var(--corte) + 40px); touch-action:pan-y pinch-zoom}
+  padding:calc(var(--corte) + 18px) var(--borde) calc(var(--corte) + 40px); touch-action:pan-y pinch-zoom; isolation:isolate}
 .tirada.con-js .pliego{grid-area:1 / 1; --pliego:min(560px, 62cqi); --x:0px; --y:0px; --g:0deg; z-index:var(--z-pliego);
   translate:calc(66px + var(--x)) var(--y); rotate:var(--g); transform-origin:30% 100%; box-shadow:6px 6px 0 var(--line)}
 .tirada.con-js .pliego[aria-current]{z-index:calc(var(--z-pliego) + 9)}
@@ -1158,8 +1161,9 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
 /* La reimpresión: la tinta sube del papel en --dur-base y el magenta llega después, cuando la
    tinta ya casi está. El acomodo de la pila: cada pliego se corre a su lugar en tres
    --dur-base (0,66 s), la excepción a «solo color» que lleva la pila; el que pasa arriba lo
-   reparte el guion. Y el asomo (abajo), en una --dur-base. Mientras dura el reparto, el que
-   pasa arriba solo conserva la transición del asomo, que vuelve a cero desde donde estaba
+   reparte el guion, y con pasos seguidos también lleva a su lugar al que se estaba repartiendo.
+   Y el asomo (abajo), en una --dur-base. Mientras el guion mueve un pliego (pliego--repartiendo),
+   ese pliego solo conserva la transición del asomo, que vuelve a cero desde donde estaba
    mientras el reparto arranca (sin ella, saltaría hacia atrás); las de `translate` y `rotate`
    le ganarían a la animación del guion. Con menos movimiento, todo de golpe. */
 @media (prefers-reduced-motion:no-preference){
