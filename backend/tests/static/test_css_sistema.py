@@ -13,6 +13,7 @@ import re
 
 from django.conf import settings
 
+from config.breakpoints import ESTANTE_WIDE
 from tests import css
 
 DESKTOP = ("@media (min-width:900px)",)
@@ -870,15 +871,16 @@ def test_el_pie_queda_abajo_en_una_pagina_corta():
 
 def test_el_pie_usa_el_ancho_para_medir_menos_de_alto():
     """El orden del pie: la identidad, el mapa, el boletín y lo legal. Desde 900 px la
-    identidad va al lado de los grupos y el boletín comparte línea con lo legal; desde 1100,
-    tres columnas, con el boletín sobre lo legal. Entre 720 y 899 la identidad va sola en
-    su línea; por debajo de unos 780 px, con ella al lado, los grupos se saldrían de su
-    columna."""
+    identidad va al lado de los grupos y el boletín comparte línea con lo legal; desde
+    ESTANTE_WIDE, tres columnas, con el boletín sobre lo legal. Entre 720 y 899 la identidad
+    va sola en su línea; por debajo de unos 780 px, con ella al lado, los grupos se saldrían
+    de su columna, y por debajo de unos 1210, con el boletín también al lado. Que caben a cada
+    ancho lo mide la prueba de humo (tools/ux/browser-smoke.js)."""
     rejillas = {
         (): '"identidad" "mapa" "news" "legal"',
         ("@media (min-width:720px)",): '"identidad identidad" "mapa mapa" "news legal"',
         DESKTOP: '"identidad mapa mapa" "news news legal"',
-        ("@media (min-width:1100px)",): '"identidad mapa news" "identidad mapa legal"',
+        (f"@media (min-width:{ESTANTE_WIDE}px)",): '"identidad mapa news" "identidad mapa legal"',
     }
     for contexto, areas in rejillas.items():
         assert css.rule(contexto, ".site-foot > .wrap-wide")["grid-template-areas"] == areas

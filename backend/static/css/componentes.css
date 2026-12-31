@@ -1474,8 +1474,9 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    y lo legal. Desde 720 px, los cuatro grupos van en una fila, a la medida de su contenido,
    y el boletín y lo legal comparten otra. Desde 900 px la identidad va al lado de los grupos
    (por debajo de unos 780 px, con ella al lado, los grupos se saldrían de su columna). Desde
-   1100 px, todo en una fila: la identidad, los grupos y, a la derecha, el boletín con la
-   línea legal debajo. */
+   1400 px, todo en una fila: la identidad, los grupos y, a la derecha, el boletín con la
+   línea legal debajo. Con el boletín al lado, los grupos no caben en su columna por debajo de
+   unos 1210 px: el último se metería bajo el formulario. */
 .site-foot > .wrap-wide{display:grid; grid-template-columns:minmax(0,1fr);
   grid-template-areas:"identidad" "mapa" "news" "legal"; gap:var(--s3); align-items:start}
 .site-foot .newsletter{grid-area:news}
@@ -1495,7 +1496,7 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
      también el boletín, que va debajo de las dos, y a 951 px partiría el botón a otra línea. */
   .foot-identidad{margin-right:var(--s4)}
 }
-@media (min-width:1100px){
+@media (min-width:1400px){
   .site-foot > .wrap-wide{grid-template-columns:auto minmax(0,1fr) minmax(260px, 340px);
     column-gap:var(--s4); grid-template-areas:"identidad mapa news" "identidad mapa legal"}
   .foot-identidad{margin-right:0}
