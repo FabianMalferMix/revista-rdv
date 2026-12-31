@@ -6,7 +6,8 @@
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
 // cierre de la portada, de 320 a 1440 px; el orden de la portada (la obra tras la hoja, el aire
 // de cada bloque y la hoja que sube sobre la imagen), a 951 y a 390 px; las tarjetas y las
-// cuartillas de los índices de textos y de poemas, a 390, 951 y 1100 px; la obra de la portada
+// cuartillas de los índices de textos y de poemas, a 390, 951 y 1100 px; los grupos de enlaces
+// del pie, que caben en su columna a cada ancho de 320 a 1600 px; la obra de la portada
 // (sus cuartillas, alineadas, y la tarjeta que abre su plana), de 390 a 1366 px, y la frase más
 // larga de una de sus tarjetas, que cabe en su recuadro a cada ancho de 320 a 1600 px; el filete
 // de los títulos de sección de la portada que llevan a su página, a 951 y a 390 px; el pliego de
@@ -678,6 +679,23 @@ function measureIndexRows() {
   return {
     rows: rows.map((row, index) => ({ count: row.count, gap: index ? Math.round(row.top - rows[index - 1].bottom) : null, parts: row.parts })),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+}
+
+// El pie: cuánto se sale el más desbordado de sus grupos de enlaces de la columna del mapa, qué
+// otras piezas del pie toca alguno de ellos y si el boletín va en la misma fila que los grupos.
+function measureFoot() {
+  const foot = document.querySelector('.site-foot');
+  const box = (selector) => foot.querySelector(selector).getBoundingClientRect();
+  const column = box('.foot-groups');
+  const groups = [...foot.querySelectorAll('.foot-groups > .foot-group')].map((group) => group.getBoundingClientRect());
+  const meets = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const news = box('.newsletter');
+  return {
+    groups: groups.length,
+    spill: Math.round(Math.max(0, ...groups.map((group) => Math.max(group.right - column.right, column.left - group.left)))),
+    touched: ['.foot-identidad', '.newsletter', '.foot-legal'].filter((piece) => groups.some((group) => meets(group, box(piece)))),
+    oneRow: news.top < column.bottom && column.top < news.bottom,
   };
 }
 
@@ -2414,6 +2432,36 @@ const CHECKS = [
         expect(!loose.length, `${where}: las cuartillas de una fila no alinean ${loose.join('; ')}: en componentes.css, cada cuartilla va en la subrejilla de su lista`);
         expect(overflow <= 0, `${where}: la página desborda ${overflow} px a lo ancho`);
       }
+    },
+  },
+  {
+    name: 'En el pie, los cuatro grupos de enlaces caben en su columna a cada ancho de 320 a 1600 px: ninguno se sale de ella ni toca la identidad, el boletín o la línea legal',
+    widths: [1100],
+    async run({ page }) {
+      await visit(page, '/');
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const wrong = [];
+      const oneRow = [];
+      for (let width = 320; width <= 1600; width += 10) {
+        await page.setViewportSize({ width, height: 900 });
+        const foot = await page.evaluate(measureFoot);
+        expect(foot.groups === 4, `/, a ${width} px: el pie tiene ${foot.groups} grupos de enlaces, y se esperan cuatro que medir`);
+        if (foot.spill > 0 || foot.touched.length) {
+          const names = { '.foot-identidad': 'la identidad', '.newsletter': 'el boletín', '.foot-legal': 'la línea legal' };
+          const where = [foot.spill > 0 ? `se sale ${foot.spill} px de su columna` : '', foot.touched.length ? `toca ${foot.touched.map((piece) => names[piece]).join(' y ')}` : '']
+            .filter(Boolean)
+            .join(' y ');
+          wrong.push(`a ${width} px, un grupo ${where}`);
+        }
+        if (foot.oneRow) oneRow.push(width);
+      }
+      // Control: el barrido mide el pie con el boletín al lado de los grupos, donde más se estrecha
+      // la columna del mapa.
+      expect(oneRow.includes(1600), '/, a 1600 px: el boletín del pie no va en la fila de los grupos, y el barrido debía medir también esa fila, la más estrecha para ellos');
+      expect(
+        !wrong.length,
+        `/: en el pie, ${wrong.slice(0, 4).join('; ')}${wrong.length > 4 ? ` (y en ${wrong.length - 4} anchos más)` : ''}. Los grupos van a la medida de su contenido, y lo que no cabe queda bajo otra pieza del pie o fuera de la pantalla: en componentes.css, la fila única del pie («.site-foot > .wrap-wide» con «identidad mapa news») debe empezar en un ancho en que los cuatro quepan al lado del boletín`
+      );
     },
   },
   {

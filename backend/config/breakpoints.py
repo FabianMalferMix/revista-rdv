@@ -21,7 +21,7 @@ OBRA_WIDE = 900
 # Desde aquí, la tirada de la portada pone su hoja de contactos al lado de los pliegos, y el índice
 # de textos va de a tres.
 TIRADA_WIDE = 1100
-# Desde aquí, el estante de la portada pone sus libros más grandes.
+# Desde aquí, el estante de la portada pone sus libros más grandes, y el pie va en una sola fila.
 ESTANTE_WIDE = 1400
 # Desde aquí, el carril ancho pasa de WIDE a WIDE_FROM_CARRIL.
 CARRIL_WIDE = 1600

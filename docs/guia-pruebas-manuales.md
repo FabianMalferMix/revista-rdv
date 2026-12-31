@@ -330,6 +330,11 @@ no una plantilla vacía.
       tiene una partitura que se desplaza dentro de su caja. La crítica «Contra la lectura
       apurada…» tiene una columna izquierda más alta que la pantalla, que se recorre por
       dentro. `seed_textos_largos --borrar` los quita.
+- [ ] **El pie, a lo ancho.** En una ventana de escritorio, estírala despacio de 1100 a 1400 px
+      de ancho. Los cuatro grupos de enlaces del pie, de «El colectivo» a «Seguir», nunca se
+      meten bajo el formulario del boletín ni bajo «Privacidad · Cookies · Términos y
+      derechos»: hasta 1399 px, el boletín y esa línea van debajo de los grupos, como a 951;
+      desde 1400, todo va en una fila, con el boletín a la derecha.
 
 ### 1.6 Catálogo bibliográfico
 
