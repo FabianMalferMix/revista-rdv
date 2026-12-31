@@ -53,11 +53,14 @@ def _texto(slug, **extra):
 
 
 def test_la_fila_de_un_texto_ensena_su_imagen_a_una_tinta(client):
-    _texto("con-imagen", cover_image=make_image("portada"))
-    _texto("sin-imagen")
+    """En las listas que siguen en filas, como la de una sección, la fila de un texto con imagen
+    la enseña en miniatura a una tinta, decorativa; la de uno sin imagen no deja el hueco."""
+    seccion = Section.objects.create(slug="cronica", name="Crónica")
+    _texto("con-imagen", cover_image=make_image("portada"), section=seccion)
+    _texto("sin-imagen", section=seccion)
     filas = {
         f.select_one(".fila-titulo").get_text(strip=True): f
-        for f in soup(client, reverse("content:text_archive")).select("li.fila")
+        for f in soup(client, seccion.get_absolute_url()).select("li.fila")
     }
     con = filas["Texto con-imagen"]
     assert "fila--con-miniatura" in con["class"]

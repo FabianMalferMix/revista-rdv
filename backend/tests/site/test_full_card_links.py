@@ -15,13 +15,21 @@ from django.urls import reverse
 from apps.content.models import ArticleContributor, Section
 from apps.people.models import Contributor
 from tests import css
-from tests.factories import make_image, make_published_article, make_recording, soup
+from tests.factories import (
+    make_image,
+    make_published_article,
+    make_published_poem,
+    make_recording,
+    soup,
+)
 
 pytestmark = pytest.mark.django_db
 
 # El enlace principal de cada tarjeta, por la tarjeta.
 PRIMARY = {
     ".fila": ".fila-titulo a",
+    ".tarjeta": ".tarjeta-titulo a",
+    ".cuartilla": ".cuartilla-titulo a",
     ".member-card": ".member-card > a",
     ".recording-card": ".recording-card h2 a",
     ".pie-entidad li": ".pie-entidad a",
@@ -37,10 +45,13 @@ def test_the_main_link_of_every_card_is_the_full_card_link(client):
     )
     texto = make_published_article(slug="texto", section=Section.objects.create(slug="s", name="S"))
     ArticleContributor.objects.create(article=texto, contributor=firma)
+    make_published_poem(slug="poema")
     make_recording(slug="registro")
     seen = dict.fromkeys(PRIMARY, 0)
     for url in (
+        texto.section.get_absolute_url(),
         reverse("content:text_archive"),
+        reverse("content:poem_index"),
         reverse("people:member_index"),
         reverse("media:recording_index"),
         texto.get_absolute_url(),

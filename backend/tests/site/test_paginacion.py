@@ -51,7 +51,7 @@ def _count(nav):
 def test_una_sola_pagina_no_muestra_paginacion(client):
     _poemas(3)
     page = soup(client, reverse("content:poem_index"))
-    assert len(page.select("li.fila--poema")) == 3  # control: la lista está entera
+    assert len(page.select("li.cuartilla")) == 3  # control: la lista está entera
     assert page.select_one("nav.pagination") is None
 
 
@@ -110,10 +110,10 @@ def test_text_archive_paginates_full_list(client):
         make_published_article(slug=f"a{i}")
     url = reverse("content:text_archive")
     first = soup(client, url)
-    assert len(first.select("li.article-card")) == 12
+    assert len(first.select("li.tarjeta")) == 12
     assert _count(first.select_one("nav.pagination")) == "1–12 de 15 textos"
     last = soup(client, url, data={"page": "2"})
-    assert len(last.select("li.article-card")) == 3
+    assert len(last.select("li.tarjeta")) == 3
     assert _count(last.select_one("nav.pagination")) == "13–15 de 15 textos"
 
 

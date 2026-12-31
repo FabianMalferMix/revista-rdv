@@ -11,7 +11,16 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.content.models import ArticleContributor, EditorialStatus, Poem, PoemContributor
+from apps.content.models import (
+    ArticleContributor,
+    Collection,
+    CollectionArticle,
+    CollectionPoem,
+    EditorialStatus,
+    Poem,
+    PoemContributor,
+    PublishStatus,
+)
 from apps.people.models import Contributor
 from tests.factories import make_article, soup
 
@@ -82,9 +91,21 @@ def test_article_json_ld_lists_authors_in_order(client, texto):
     assert [a["name"] for a in articulo["author"]] == ORDEN
 
 
+def _coleccion():
+    return Collection.objects.create(
+        slug="a-varias-manos", title="A varias manos", status=PublishStatus.PUBLISHED
+    )
+
+
 def test_article_card_signs_in_order(client, texto):
+    """La tarjeta del índice de textos y la fila de una colección firman cada una con su
+    etiqueta, y las dos en el orden de la coautoría."""
     sopa = soup(client, reverse("content:text_archive"))
-    fila = next(f for f in sopa.select("li.fila") if "A cuatro manos" in f.get_text())
+    tarjeta = next(t for t in sopa.select("li.tarjeta") if "A cuatro manos" in t.get_text())
+    assert [a.get_text() for a in tarjeta.select(".tarjeta-firma a")] == ORDEN
+    coleccion = _coleccion()
+    CollectionArticle.objects.create(collection=coleccion, article=texto)
+    fila = soup(client, coleccion.get_absolute_url()).select_one("li.fila")
     assert [a.get_text() for a in fila.select(".fila-pie a")] == ORDEN
 
 
@@ -97,11 +118,17 @@ def test_rss_names_authors_in_order(client, texto):
 
 
 def test_poem_page_and_card_sign_in_order(client, poema):
+    """La ficha del poema, la cuartilla del índice de poemas y la fila de una colección firman en
+    el orden de la coautoría."""
     sopa = soup(client, poema.get_absolute_url())
     assert [a.get_text() for a in sopa.select(".lectura-firmas a")] == ORDEN
     assert _mas_de(sopa) == ORDEN
     indice = soup(client, reverse("content:poem_index"))
-    fila = next(f for f in indice.select("li.fila") if "A dos voces" in f.get_text())
+    cuartilla = next(c for c in indice.select("li.cuartilla") if "A dos voces" in c.get_text())
+    assert [a.get_text() for a in cuartilla.select(".cuartilla-firma a")] == ORDEN
+    coleccion = _coleccion()
+    CollectionPoem.objects.create(collection=coleccion, poem=poema, position=0)
+    fila = soup(client, coleccion.get_absolute_url()).select_one("li.fila")
     assert [a.get_text() for a in fila.select(".fila-pie a")] == ORDEN
 
 

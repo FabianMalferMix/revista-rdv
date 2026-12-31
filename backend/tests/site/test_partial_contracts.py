@@ -228,7 +228,6 @@ def pieces():
         "card_article": Article.objects.published().for_card().first(),
         "card_poem": Poem.objects.published().for_card().first(),
         "articles": Paginator(Article.objects.published().for_row(), 1).get_page(1),
-        "poems": Paginator(Poem.objects.published().for_row(), 1).get_page(1),
         "work": Work.objects.create(slug="obra", title="Obra", publication_year=2024),
         "photo": make_photo(event),
         "event": event,
@@ -265,6 +264,7 @@ SAMPLES = {
         "tamano": "tarjeta-abre",
         "nivel": 3,
         "abre": True,
+        "inmediata": True,
     },
     "partials/_cuartilla.html": lambda x: {"p": x["card_poem"], "nivel": 3},
     "partials/_publicaciones_de_persona.html": lambda x: {
@@ -296,7 +296,6 @@ SAMPLES = {
         "nivel": 3,
         "sin_firma_de": x["member"],
     },
-    "content/partials/_poem_list.html": lambda x: {"poems": x["poems"], "pagina": x["poems"]},
     "partials/_pagination.html": lambda x: {"pagina": x["articles"], "unidad": "textos"},
     "partials/_index_head.html": lambda x: {
         "titulo": "Integrantes",

@@ -102,9 +102,9 @@ def test_a_piece_title_in_a_list_is_marked_to_travel(client):
     def links(url, selector):
         return {a["href"]: a.has_attr(TRAVELS) for a in soup(client, url).select(selector)}
 
-    poems = links(reverse("content:poem_index"), ".fila a")
+    poems = links(reverse("content:poem_index"), ".cuartilla a")
     assert poems[poem.get_absolute_url()] and not poems[author.get_absolute_url()]
-    assert links(reverse("content:text_archive"), ".fila-titulo a")[article.get_absolute_url()]
+    assert links(reverse("content:text_archive"), ".tarjeta a")[article.get_absolute_url()]
     obra = links(reverse("site:home"), ".home-obra a")
     assert obra[poem.get_absolute_url()] and obra[article.get_absolute_url()]
     assert not obra[author.get_absolute_url()]
