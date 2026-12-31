@@ -32,11 +32,11 @@ def _neighbors(piece, listed):
 
 @require_safe
 def text_archive(request):
-    """Archivo completo de textos (reseñas, ensayos, entrevistas), paginado."""
+    """Archivo completo de textos (reseñas, ensayos, entrevistas), paginado, en tarjetas."""
     return render(
         request,
         "content/text_archive.html",
-        {"articles": paginate(request, Article.objects.published().for_listings().for_row())},
+        {"articles": paginate(request, Article.objects.published().for_listings().for_card())},
     )
 
 
@@ -128,10 +128,11 @@ def collection_index(request):
 
 @require_safe
 def poem_index(request):
+    """Índice de poemas, paginado, en cuartillas."""
     return render(
         request,
         "content/poem_index.html",
-        {"poems": paginate(request, Poem.objects.published().for_listings().for_row())},
+        {"poems": paginate(request, Poem.objects.published().for_listings().for_card())},
     )
 
 

@@ -358,8 +358,8 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    `order`. Toda la pieza es el enlace de su título (`.enlace-total`). La hoja de la cuartilla,
    el recuadro de la cita y la tapa son objetos sobre la página, como una cubierta: van en
    blanco, con la sombra plana de los objetos del sitio, que se tiñe de magenta al señalarlos. */
-.plana, .cuartillas{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr)}
-.plana{gap:var(--s5) var(--s4)}
+.plana, .cuartillas, .tarjetas{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr)}
+.plana, .tarjetas{gap:var(--s5) var(--s4)}
 .cuartillas{gap:var(--s5) var(--s4)}
 .tarjeta{display:flex; flex-direction:column; gap:var(--s2)}
 .tarjeta-cuerpo{display:flex; flex-direction:column; gap:10px}
@@ -410,18 +410,28 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
   background:var(--surface); box-shadow:6px 6px 0 var(--line); transition:box-shadow var(--dur-base) var(--ease);
   font-style:italic; font-size:var(--t2); line-height:var(--lh-verso); color:var(--ink)}
 .cuartilla-hoja .estrofa + .estrofa{margin-top:.7em}
-:is(.tarjeta, .cuartilla):is(:hover, :focus-within) :is(.tarjeta-imagen--tapa img, .tarjeta-imagen--cita, .cuartilla-hoja){
+/* Al señalar una tarjeta o una cuartilla con un puntero que se posa, o al llegar a uno de sus
+   enlaces con el teclado, la sombra de su hoja, de su tapa o de su recuadro pasa a magenta. En
+   una pantalla táctil no responde al toque: la sombra seguiría magenta al volver a la página, y
+   el paso a la página que abre empezaría con otra pantalla que la que se tocó. */
+:is(.tarjeta, .cuartilla):has(:focus-visible) :is(.tarjeta-imagen--tapa img, .tarjeta-imagen--cita, .cuartilla-hoja){
   box-shadow:6px 6px 0 var(--accent)}
+@media (hover:hover) and (pointer:fine){
+  :is(.tarjeta, .cuartilla):hover :is(.tarjeta-imagen--tapa img, .tarjeta-imagen--cita, .cuartilla-hoja){
+    box-shadow:6px 6px 0 var(--accent)}
+}
 .tarjeta--abre{grid-column:1 / -1}
 .tarjeta--abre .tarjeta-titulo{font-size:var(--t4)}
 /* De a dos desde 720 px y, desde 900, las cuartillas de a tres, con sus partes alineadas
    (subgrid): los versos, el título, la firma y el pie empiezan a la misma altura en las
    cuartillas de una fila. Entre las filas de la lista va el hueco de dentro de cada cuartilla:
    con subgrid, la diferencia entre los dos se repartiría dentro de las filas y separaría la
-   firma del pie. El aire entre una fila de cuartillas y la siguiente lo lleva arriba cada
-   cuartilla que empieza una fila. */
+   firma del pie. El aire entre una fila de cuartillas y la siguiente lo llevan arriba las
+   cuartillas de la segunda fila en adelante: desde la tercera de a dos y, desde 900 px, desde
+   la cuarta. */
 @media (min-width:720px){
-  .plana{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .plana, .tarjetas{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .tarjetas{row-gap:var(--s6)}
   .cuartillas{grid-template-columns:repeat(2, minmax(0,1fr)); row-gap:8px}
   .cuartilla{display:grid; grid-row:span 4; grid-template-rows:subgrid; row-gap:8px; align-content:start}
   .cuartilla-hoja{grid-row:1}
@@ -434,13 +444,22 @@ li:has(.enlace-total) a:not(.enlace-total){position:relative; z-index:var(--z-en
    el hueco: lo repite `_opening` (apps/media/templatetags/images.py) para pedir la imagen. */
 @media (min-width:900px){
   .cuartillas{grid-template-columns:repeat(3, minmax(0,1fr))}
-  .cuartilla:nth-child(n+3){margin-top:0}
+  .cuartilla:nth-child(3){margin-top:0}
   .tarjeta--abre{display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); column-gap:var(--s4); align-items:center}
   .tarjeta--abre > .tarjeta-imagen{grid-column:1; grid-row:1}
   .tarjeta--abre > .tarjeta-cuerpo{grid-column:2; grid-row:1; gap:var(--s2)}
   .tarjeta--abre .tarjeta-titulo{font-size:var(--t5)}
   .tarjeta--abre .dek{font-size:var(--t2)}
 }
+/* El índice de textos, en tarjetas como las de la plana: de a tres desde 1100 px, las más que
+   lleva una fila (`INDEX_CARD_COLUMNS`, en apps/media/templatetags/images.py, que mide sus
+   imágenes y cuenta las de la primera fila). */
+@media (min-width:1100px){
+  .tarjetas{grid-template-columns:repeat(3, minmax(0,1fr))}
+}
+/* Bajo la cabeza de un índice, las tarjetas y las cuartillas dejan aire antes de su primera
+   fila: sus recuadros blancos, a 32 px del filete, quedarían pegados a él. */
+.index-head + :is(.tarjetas, .cuartillas){margin-top:var(--s4)}
 .kicker a{color:var(--accent); text-decoration:none}
 .kicker a:hover{text-decoration:underline}
 /* Títulos que son enlaces. En reposo no se subrayan: ya se leen como título. Al pasar

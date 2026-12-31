@@ -14,10 +14,12 @@ hoja corta en cada corte y que sus carriles miden lo mismo que los de aquí.
 PHONE = 720
 # Desde aquí, la ficha de un texto o de un poema va a dos columnas: el ancla al lado del texto.
 LECTURA_SALA = 840
-# Desde aquí, la obra de la portada pone sus dos listas lado a lado, y un catálogo corto (cuatro
+# Desde aquí, la tarjeta que abre la obra de la portada va al lado de su imagen, las cuartillas
+# (las de la portada y las del índice de poemas) van de a tres, y un catálogo corto (cuatro
 # títulos o menos) llena su fila con columnas más anchas.
 OBRA_WIDE = 900
-# Desde aquí, la tirada de la portada pone su hoja de contactos al lado de los pliegos.
+# Desde aquí, la tirada de la portada pone su hoja de contactos al lado de los pliegos, y el índice
+# de textos va de a tres.
 TIRADA_WIDE = 1100
 # Desde aquí, el estante de la portada pone sus libros más grandes.
 ESTANTE_WIDE = 1400

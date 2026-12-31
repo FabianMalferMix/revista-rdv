@@ -11,7 +11,14 @@ import re
 import pytest
 from django.conf import settings
 
-from apps.media.templatetags.images import GRIDS, SIZES, TAPA_EN_TARJETA, Grid, sizes
+from apps.media.templatetags.images import (
+    GRIDS,
+    INDEX_CARD_COLUMNS,
+    SIZES,
+    TAPA_EN_TARJETA,
+    Grid,
+    sizes,
+)
 from config.breakpoints import (
     CARRIL_WIDE,
     CUTS,
@@ -326,6 +333,24 @@ def test_the_cards_of_the_plana_ask_for_their_column():
     assert counts == {1, 2}
 
 
+def test_the_cards_of_the_text_index_ask_for_their_column():
+    """La imagen de una tarjeta del índice de textos mide su columna: el carril en el teléfono y,
+    desde que el índice va de a dos o de a tres, su parte tras los huecos. `sizes` no puede leer
+    la hoja y lo repite (`tarjeta-indice`): en cada ancho de ventana pide lo que mide la columna
+    de la hoja. La vista cuenta las tarjetas de la primera fila con las columnas del índice más
+    ancho (`INDEX_CARD_COLUMNS`), y son las de la hoja."""
+    counts = set()
+    for viewport in range(320, 3000):
+        tarjetas = _sheet_at(".tarjetas", viewport)
+        columns = tarjetas["grid-template-columns"]
+        count = int(FIXED.fullmatch(columns).group(1)) if FIXED.fullmatch(columns) else 1
+        column = (_lane_at(viewport) - (count - 1) * _px(tarjetas["column-gap"])) / count
+        assert css.sizes_at(sizes("tarjeta-indice"), viewport) == pytest.approx(column), viewport
+        counts.add(count)
+    # Control: se miran el índice de una columna, el de dos y el de tres.
+    assert counts == {1, 2, INDEX_CARD_COLUMNS}
+
+
 def test_the_card_that_opens_the_plana_asks_for_its_part_of_the_lane():
     """La tarjeta que abre la plana va a lo ancho: su imagen mide el carril y, desde que va al
     lado de su texto, su columna de la rejilla de la tarjeta, tras el hueco (`tarjeta-abre`)."""
@@ -424,6 +449,12 @@ def test_the_years_of_the_trajectory_go_beside_their_rows_where_the_rows_fit_in_
         ("tarjeta-abre", None, 951, 487.02),
         ("tarjeta-plana", None, 720, 311.2),
         ("tarjeta-plana", None, 951, 417.45),
+        # Las del índice de textos: de a dos a 720 y a 951, y de a tres desde 1100.
+        ("tarjeta-indice", None, 720, 311.2),
+        ("tarjeta-indice", None, 951, 417.47),
+        ("tarjeta-indice", None, 1100, 310.67),
+        ("tarjeta-indice", None, 1366, 392.25),
+        ("tarjeta-indice", None, 1600, 453.33),
     ],
 )
 def test_each_image_of_a_grid_asks_for_what_chrome_paints(slot, pieces, viewport, painted):

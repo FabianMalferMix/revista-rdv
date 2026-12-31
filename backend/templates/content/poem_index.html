@@ -7,5 +7,17 @@
 
 {% block content %}
   {% include "partials/_index_head.html" with titulo="Poemas" territorio="obra" cuenta=poems.paginator.count singular="poema" plural="poemas" dek="Poemas de quienes integran el colectivo." subnav=subnav only %}
-  {% include "content/partials/_poem_list.html" with poems=poems pagina=poems only %}
+  {% comment %}
+     Los poemas, en las cuartillas de la obra de la portada (ver «Las listas, con las mismas
+     tarjetas» en docs/deferidos-y-decisiones.md): de a dos desde 720 px y de a tres desde 900;
+     en el teléfono, de a una.
+  {% endcomment %}
+  <ul class="cuartillas">
+    {% for p in poems %}
+      {% include "partials/_cuartilla.html" with p=p only %}
+    {% empty %}
+      <li class="empty">Aún no hay poemas publicados.</li>
+    {% endfor %}
+  </ul>
+  {% include "partials/_pagination.html" with pagina=poems unidad="poemas" only %}
 {% endblock %}

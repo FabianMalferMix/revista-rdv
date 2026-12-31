@@ -14,11 +14,14 @@
      a              el texto (obligatorio), de `published().for_card()`: trae la sección, la
                     imagen, el libro, las firmas con su ficha y las obras reseñadas con su tapa
      tamano         el nombre de lo que mide su imagen en `{% sizes %}` (obligatorio):
-                    «tarjeta-abre» la que abre la plana, «tarjeta-plana» las demás. La tapa se
-                    mide con el mismo nombre y «tapa-» delante
+                    «tarjeta-abre» la que abre la plana, «tarjeta-plana» las demás y
+                    «tarjeta-indice» las del índice de textos. La tapa se mide con el mismo
+                    nombre y «tapa-» delante
      nivel          el nivel de su título: 2 si no se da, bajo el h1 de la página; 3 bajo el
                     título h2 de una sección
      abre           la tarjeta que abre la plana: a lo ancho y, con sitio, al lado de su imagen
+     inmediata      su imagen se carga de inmediato, sin esperar a acercarse: la de las
+                    tarjetas de la primera fila de un índice, a la vista al abrir la página
 {% endcomment %}
 <li class="tarjeta{% if abre %} tarjeta--abre{% endif %}">
   <div class="tarjeta-cuerpo">
@@ -32,6 +35,6 @@
   {% if media.kind == "cita" %}
     <div class="tarjeta-imagen tarjeta-imagen--cita" aria-hidden="true"><p class="tarjeta-cita">{{ media.quote }}</p></div>
   {% else %}
-    <div class="tarjeta-imagen{% if media.kind == 'tapa' %} tarjeta-imagen--tapa{% else %} riso-duo{% endif %}" aria-hidden="true">{% responsive_img media.asset sizes=media.sizes decorativa=True %}</div>
+    <div class="tarjeta-imagen{% if media.kind == 'tapa' %} tarjeta-imagen--tapa{% else %} riso-duo{% endif %}" aria-hidden="true">{% if inmediata %}{% responsive_img media.asset sizes=media.sizes decorativa=True lazy=False %}{% else %}{% responsive_img media.asset sizes=media.sizes decorativa=True %}{% endif %}</div>
   {% endif %}
 </li>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load tarjetas %}
 
 {% block title %}Textos{% endblock %}
 {% block description %}Reseñas, ensayos y entrevistas del colectivo.{% endblock %}
@@ -7,5 +8,18 @@
 
 {% block content %}
   {% include "partials/_index_head.html" with titulo="Textos" territorio="obra" cuenta=articles.paginator.count singular="texto" plural="textos" dek="Reseñas, ensayos y entrevistas del colectivo." subnav=subnav only %}
-  {% include "partials/_article_list.html" with articles=articles pagina=articles nivel=2 only %}
+  {% comment %}
+     Los textos, en las tarjetas de la obra de la portada (ver «Las listas, con las mismas
+     tarjetas» en docs/deferidos-y-decisiones.md): de a dos desde 720 px y de a tres desde 1100;
+     en el teléfono, de a una. Las de la primera fila al ancho en que más lleva cargan su imagen
+     de inmediato (`in_first_row`).
+  {% endcomment %}
+  <ul class="tarjetas">
+    {% for a in articles %}
+      {% include "partials/_tarjeta.html" with a=a tamano="tarjeta-indice" inmediata=forloop.counter|in_first_row only %}
+    {% empty %}
+      <li class="empty">Aún no hay publicaciones aquí.</li>
+    {% endfor %}
+  </ul>
+  {% include "partials/_pagination.html" with pagina=articles unidad="textos" only %}
 {% endblock %}

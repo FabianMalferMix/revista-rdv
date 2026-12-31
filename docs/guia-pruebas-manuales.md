@@ -150,9 +150,11 @@ no una plantilla vacía.
       puntero. Un texto sin imagen lleva arriba la tapa del libro que reseña o, sin ella, una
       frase del propio texto, en azul y entre comillas, en un recuadro blanco: entera, sin
       cortarse por abajo ni por los lados. Al pasar el puntero por una cuartilla o una tarjeta,
-      la sombra de su hoja, de su tapa o de su recuadro se vuelve magenta. Pulsar cualquier
-      parte de una tarjeta o de una cuartilla abre su página, salvo la sección y los nombres,
-      que llevan a lo suyo. Al final de cada una, «Todos los poemas →» y «Todos los textos →».
+      la sombra de su hoja, de su tapa o de su recuadro se vuelve magenta; con el teclado (Tab),
+      la de la que tiene el foco. En el teléfono, tocarla no la tiñe: abre su página. Pulsar
+      cualquier parte de una tarjeta o de una cuartilla abre su página, salvo la sección y los
+      nombres, que llevan a lo suyo. Al final de cada una, «Todos los poemas →» y «Todos los
+      textos →».
 - [ ] **La obra, primero** (D50), en la portada, a 951 px y en el teléfono. Bajo la hoja (la
       de «Conócenos →»), lo primero es «La obra», con «Poemas» y «Textos»; después,
       «Registros», la próxima actividad si hay una, «Las voces», «Publicaciones» y «Para
@@ -163,8 +165,20 @@ no una plantilla vacía.
 - [x] **`/textos/`** — Archivo de textos, con paginación. Prueba `?page=2`: la cuenta dice
       «13–24 de …», o solo la posición («13 de 13 textos») si la página tiene una sola pieza.
       `?page=999`, `?page=0`, `?page=01` y `?page=x` dan la página **404**, no un 500.
-- [x] **`/poemas/`** — Índice de poemas. Cada fila cita el **primer verso** del poema y se
-      pulsa entera; el nombre de quien firma es su propio enlace.
+- [ ] **`/poemas/`** — Índice de poemas, en las cuartillas de la portada (D53): cada una con los
+      primeros versos del poema, y se pulsa entera; el nombre de quien firma es su propio enlace.
+      De a tres a 951 px, de a dos a 720 y una bajo otra en el teléfono. Con más de doce poemas,
+      `?page=2` sigue la cuenta.
+- [ ] **Los textos en tarjetas** (D53), en `/textos/`, a 951 px, a 1100 o más y en el teléfono.
+      Bajo el título, las tarjetas de la portada: cada texto con su imagen a una tinta o, sin
+      ella, la tapa del libro que reseña o una frase suya en azul; debajo la sección, el título,
+      la bajada, quién firma, los minutos y la fecha. De a dos a 951 px, de a tres desde 1100 y
+      una bajo otra en el teléfono, con el mismo aire entre una fila y la siguiente. La primera
+      fila no se pega a la línea bajo el título: deja aire, igual que en `/poemas/`. La página
+      es más larga que antes (a 951 px, unos 4550 px la primera): se baja más, pero cada texto
+      se ve. Pulsar cualquier parte de una tarjeta abre el texto, salvo la sección y los nombres.
+      Las demás listas de textos (una sección como `/seccion/resenas/`, una etiqueta, una
+      colección, la página de una persona o de una obra) siguen en filas.
 
 ### 1.2 Fichas de contenido
 
@@ -564,9 +578,9 @@ Con `editora`:
 
 Ahora el libro fuera de su página. Con `editora`:
 
-- [x] En la ficha del poema «I» del libro, marca «Sale también en las listas y en la portada» y
-      guarda. Sin sesión, en `/poemas/` su fila dice «I · Libro de prueba», con el nombre del libro
-      en letra fina y más clara; las de los poemas sueltos, solo su título.
+- [ ] En la ficha del poema «I» del libro, marca «Sale también en las listas y en la portada» y
+      guarda. Sin sesión, en `/poemas/` su cuartilla dice «I · Libro de prueba», con el nombre del
+      libro en letra fina y más clara; las de los poemas sueltos, solo su título.
 - [x] En **Colecciones**, pon ese poema en una colección publicada: en su página, la fila dice
       también «I · Libro de prueba».
 

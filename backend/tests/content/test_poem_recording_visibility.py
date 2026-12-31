@@ -9,7 +9,13 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.content.models import EditorialStatus, Poem
+from apps.content.models import (
+    Collection,
+    CollectionPoem,
+    EditorialStatus,
+    Poem,
+    PublishStatus,
+)
 from apps.media.models import Recording
 from tests.factories import soup
 
@@ -62,12 +68,20 @@ def test_despublicar_retira_la_grabacion_de_la_ficha(client):
 
 @pytest.mark.parametrize("publicado", [True, False])
 def test_la_tarjeta_del_listado_no_anuncia_registros_ineditos(client, publicado):
-    """La fila del poema avisa «con registro» si el registro está publicado (el control), y no si
-    es inédito."""
-    _poema_con_registro(publicado=publicado)
-    row = soup(client, reverse("content:poem_index")).select_one("li.fila--poema")
-    marks = [mark.get_text(strip=True) for mark in row.select(".fila-marca")]
-    assert marks == (["♫ con registro"] if publicado else [])
+    """La cuartilla del índice de poemas y la fila de una colección avisan «con registro» si el
+    registro está publicado (el control), y no si es inédito."""
+    poem, _ = _poema_con_registro(publicado=publicado)
+    collection = Collection.objects.create(
+        slug="voces", title="Voces", status=PublishStatus.PUBLISHED
+    )
+    CollectionPoem.objects.create(collection=collection, poem=poem, position=0)
+    for url, card in (
+        (reverse("content:poem_index"), "li.cuartilla"),
+        (collection.get_absolute_url(), "li.fila--poema"),
+    ):
+        row = soup(client, url).select_one(card)
+        marks = [mark.get_text(strip=True) for mark in row.select(".fila-marca")]
+        assert marks == (["♫ con registro"] if publicado else []), url
 
 
 @pytest.mark.parametrize("publicado", [True, False])

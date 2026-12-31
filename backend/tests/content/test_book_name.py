@@ -106,8 +106,12 @@ def _title(link):
 
 
 def _rows(page):
-    """El título de cada fila de la página, como lo da `_title`."""
-    return [_title(link) for link in page.select(".fila-titulo a")]
+    """El título de cada pieza de las listas de la página (sus filas, sus tarjetas y sus
+    cuartillas), como lo da `_title`."""
+    return [
+        _title(link)
+        for link in page.select(".fila-titulo a, .tarjeta-titulo a, .cuartilla-titulo a")
+    ]
 
 
 def _named(title):

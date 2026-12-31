@@ -41,6 +41,13 @@ def _column(count, gap, width=LANE):
 PLANA_GAP = 40
 
 
+# Las columnas del índice de textos (`.tarjetas`, en la hoja) desde TIRADA_WIDE: las más que lleva
+# una fila. Las imágenes de las tarjetas de su primera fila, a la vista al abrir la página, se
+# cargan de inmediato, sin esperar a acercarse: `in_first_row` (apps/content/templatetags/
+# tarjetas.py) las cuenta con este número.
+INDEX_CARD_COLUMNS = 3
+
+
 def _opening(width):
     """La imagen de la tarjeta que abre la plana (`.tarjeta--abre`), al lado de su texto: siete
     doceavos de `width`, tras el hueco entre la imagen y el texto."""
@@ -144,6 +151,16 @@ SIZES = {
         ],
         _column(2, PLANA_GAP),
     ),
+    # Las tarjetas del índice de textos (`.tarjetas`): de a dos desde PHONE y de a
+    # INDEX_CARD_COLUMNS desde TIRADA_WIDE, con el hueco de la plana.
+    "tarjeta-indice": (
+        [
+            (below(PHONE), LANE),
+            (below(TIRADA_WIDE), _column(2, PLANA_GAP)),
+            (from_cut(CARRIL_WIDE), _column(INDEX_CARD_COLUMNS, PLANA_GAP, LANE_FROM_CARRIL)),
+        ],
+        _column(INDEX_CARD_COLUMNS, PLANA_GAP),
+    ),
 }
 
 # La tapa de la obra reseñada en la tarjeta de un texto sin imagen (`.tarjeta-imagen--tapa img`):
@@ -152,7 +169,7 @@ SIZES = {
 TAPA_EN_TARJETA = 0.39
 SIZES |= {
     f"tapa-{slot}": _scaled(SIZES[slot], TAPA_EN_TARJETA)
-    for slot in ("tarjeta-abre", "tarjeta-plana")
+    for slot in ("tarjeta-abre", "tarjeta-plana", "tarjeta-indice")
 }
 
 

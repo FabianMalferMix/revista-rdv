@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 
 from django import template
 
-from apps.media.templatetags.images import sizes
+from apps.media.templatetags.images import INDEX_CARD_COLUMNS, sizes
 
 register = template.Library()
 
@@ -35,6 +35,14 @@ class CardMedia:
     asset: object = None
     sizes: str = ""
     quote: str = ""
+
+
+@register.filter
+def in_first_row(position):
+    """Si la tarjeta de esa posición del índice de textos (`forloop.counter`, desde 1) va en su
+    primera fila al ancho en que más lleva (`INDEX_CARD_COLUMNS`): se ve al abrir la página, y su
+    imagen se carga de inmediato, porque una imagen perezosa a la vista se pinta tarde."""
+    return position <= INDEX_CARD_COLUMNS
 
 
 @register.simple_tag

@@ -5,7 +5,8 @@
 // despliega de un libro en la ficha de una persona, a los mismos anchos; la carátula de los
 // registros, a 951, a 390 y a 320 px (el teléfono más angosto); las palabras de los sellos del
 // cierre de la portada, de 320 a 1440 px; el orden de la portada (la obra tras la hoja, el aire
-// de cada bloque y la hoja que sube sobre la imagen), a 951 y a 390 px; la obra de la portada
+// de cada bloque y la hoja que sube sobre la imagen), a 951 y a 390 px; las tarjetas y las
+// cuartillas de los índices de textos y de poemas, a 390, 951 y 1100 px; la obra de la portada
 // (sus cuartillas, alineadas, y la tarjeta que abre su plana), de 390 a 1366 px, y la frase más
 // larga de una de sus tarjetas, que cabe en su recuadro a cada ancho de 320 a 1600 px; el filete
 // de los títulos de sección de la portada que llevan a su página, a 951 y a 390 px; el pliego de
@@ -74,6 +75,8 @@ const WINDOWS = {
   // El primero en que la plana y las cuartillas de la obra de la portada van de a dos: donde sus
   // columnas son más angostas.
   720: { viewport: { width: 720, height: 900 } },
+  // El primero en que el índice de textos va de a tres: donde sus tarjetas son más angostas.
+  1100: { viewport: { width: 1100, height: 900 } },
 };
 // Lo que pide una imagen (`sizes`) vale si cae entre lo que mide su caja y lo que mide dibujada
 // (con object-fit puede desbordarla), con un 5 % y 2 px de margen. El navegador elige la copia más
@@ -652,6 +655,29 @@ function measurePortada() {
     blocks,
     firstPoem: poem ? poem.getBoundingClientRect().top + scrollY : null,
     obraAfterHoja: Boolean(hoja?.nextElementSibling?.matches('.home-obra')),
+  };
+}
+
+// Las filas de las tarjetas o de las cuartillas de un índice: dónde empieza cada fila, cuántas
+// piezas lleva, el aire que la separa de la anterior (`gap`) y, en las cuartillas, dónde empieza
+// cada parte de cada una (la hoja, el título, la firma y el pie), que una fila alinea.
+function measureIndexRows() {
+  const items = [...document.querySelectorAll('main :is(.tarjetas, .cuartillas) > :is(.tarjeta, .cuartilla)')];
+  const rows = [];
+  for (const item of items) {
+    const box = item.getBoundingClientRect();
+    const top = box.top + scrollY;
+    let row = rows.find((candidate) => Math.abs(candidate.top - top) < 2);
+    if (!row) rows.push((row = { top, bottom: 0, count: 0, parts: [] }));
+    row.count += 1;
+    row.bottom = Math.max(row.bottom, box.bottom + scrollY);
+    if (item.matches('.cuartilla')) {
+      row.parts.push(['hoja', 'titulo', 'firma', 'pie'].map((part) => item.querySelector(`.cuartilla-${part}`).getBoundingClientRect().top + scrollY));
+    }
+  }
+  return {
+    rows: rows.map((row, index) => ({ count: row.count, gap: index ? Math.round(row.top - rows[index - 1].bottom) : null, parts: row.parts })),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
 }
 
@@ -2126,7 +2152,7 @@ const CHECKS = [
       // El índice de los poemas, arriba; el de un libro, bajando hasta él, y los resultados de la
       // lupa, con su panel abierto en la cabecera.
       const steps = [
-        ['/poemas/', '.fila-titulo a[data-titulo-viaja]', false],
+        ['/poemas/', '.cuartilla-titulo a[data-titulo-viaja]', false],
         ['/publicacion/demo-lengua-de-sal/', '.libro a[data-titulo-viaja]', true],
         ['/textos/', '.busqueda-resultados a[data-titulo-viaja]', false],
       ];
@@ -2356,6 +2382,38 @@ const CHECKS = [
         await noScripts.close();
       }
       expect(cuts, 'ningún título de carátula se corta: falta uno largo con el que probar el corte');
+    },
+  },
+  {
+    name: 'En los índices, los textos van en tarjetas y los poemas en cuartillas: de a una en el teléfono, de a dos los textos y de a tres los poemas a 951 px, y de a tres desde 1100; las cuartillas de una fila alinean sus partes, entre fila y fila queda siempre el mismo aire y nada desborda',
+    widths: [390, 951, 1100],
+    async run({ page }, width) {
+      const perRow = { '/textos/': { 390: 1, 951: 2, 1100: 3 }, '/poemas/': { 390: 1, 951: 3, 1100: 3 } };
+      for (const [route, counts] of Object.entries(perRow)) {
+        await visit(page, route);
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        const { rows, overflow } = await page.evaluate(measureIndexRows);
+        const where = `${route}, a ${width} px`;
+        // Control: hay al menos dos filas que comparar.
+        expect(rows.length >= 2, `${where}: la lista tiene ${rows.length} filas, y se esperan dos o más que comparar`);
+        expect(
+          rows[0].count === counts[width],
+          `${where}: la primera fila lleva ${rows[0].count} piezas y debía llevar ${counts[width]}: en componentes.css, revisa las columnas de «.tarjetas» y de «.cuartillas», y que una cuartilla de la primera fila no lleve el aire de arriba de las demás filas`
+        );
+        const gaps = rows.slice(1).map((row) => row.gap);
+        expect(
+          new Set(gaps).size === 1 && gaps[0] >= 40,
+          `${where}: entre fila y fila quedan ${gaps.join(', ')} px, y se espera siempre el mismo aire, de 40 px o más, para que se lea dónde termina una pieza y empieza la de abajo: en componentes.css, revisa el hueco de la lista y el margen de arriba de las cuartillas desde la segunda fila`
+        );
+        const loose = rows.flatMap((row, index) =>
+          ['hoja', 'título', 'firma', 'pie'].filter((part, at) => {
+            const tops = row.parts.map((parts) => parts[at]);
+            return tops.length && Math.max(...tops) - Math.min(...tops) > 1;
+          }).map((part) => `fila ${index + 1}, ${part}`)
+        );
+        expect(!loose.length, `${where}: las cuartillas de una fila no alinean ${loose.join('; ')}: en componentes.css, cada cuartilla va en la subrejilla de su lista`);
+        expect(overflow <= 0, `${where}: la página desborda ${overflow} px a lo ancho`);
+      }
     },
   },
   {
@@ -2779,17 +2837,17 @@ const CHECKS = [
           },
           [card, pieces]
         );
-      // Una fila de texto con sección, firma y miniatura: la sección y la firma llevan a lo suyo;
-      // la fecha y la miniatura, que no son enlaces, al texto.
-      await visit(page, '/textos/');
+      // Una fila de texto con sección, firma y miniatura, en una sección, que sigue en filas: la
+      // sección y la firma llevan a lo suyo; la fecha y la miniatura, que no son enlaces, al texto.
+      await visit(page, '/seccion/resenas/');
       const fila = await landings('.fila:has(.kicker a):has(.fila-pie a):has(.fila-miniatura)', {
         sección: '.kicker a',
         firma: '.fila-pie a',
         fecha: '.fila-fecha',
         miniatura: '.fila-miniatura',
       });
-      expect(fila, '/textos/: no hay una fila con sección, firma y miniatura que medir');
-      expect(JSON.stringify(fila.at) === JSON.stringify(fila.links), `/textos/: la fila lleva a ${JSON.stringify(fila.at)} y debía llevar a ${JSON.stringify(fila.links)}`);
+      expect(fila, '/seccion/resenas/: no hay una fila con sección, firma y miniatura que medir');
+      expect(JSON.stringify(fila.at) === JSON.stringify(fila.links), `/seccion/resenas/: la fila lleva a ${JSON.stringify(fila.at)} y debía llevar a ${JSON.stringify(fila.links)}`);
       // Una tarjeta de registro con su evento: el evento lleva al evento; la miniatura y la marca ▶
       // de su esquina, que va por encima de la capa del enlace, al registro.
       await visit(page, '/registros/');
